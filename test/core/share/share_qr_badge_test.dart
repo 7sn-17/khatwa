@@ -11,6 +11,14 @@ void main() {
     expect(palette.gradientStart, isNot(palette.gradientEnd));
     expect(palette.gradientStart.computeLuminance(), lessThan(0.2));
     expect(palette.gradientEnd.computeLuminance(), lessThan(0.35));
+    expect(palette.waveLight, isNot(palette.waveDark));
+  });
+
+  test('the dark palette swaps to bright modules on a dark tile', () {
+    final palette = ShareQrPalette.dark;
+    expect(palette.background.computeLuminance(), lessThan(0.1));
+    expect(palette.gradientStart.computeLuminance(), greaterThan(0.7));
+    expect(palette.waveLight, isNot(palette.waveDark));
   });
 
   testWidgets('paints the QR matrix, icon and name inside the clearing', (
@@ -67,7 +75,7 @@ void main() {
                 (x < 7 && y < 7) ||
                 (x >= qr.size - 7 && y < 7) ||
                 (x < 7 && y >= qr.size - 7);
-            final clearing = x >= 10 && x < 23 && y >= 10 && y < 23;
+            final clearing = x >= 12 && x < 21 && y >= 12 && y < 21;
             if (finder || clearing) continue;
             final lum = luminanceAt(40 + (x + 0.5) * 10, 40 + (y + 0.5) * 10);
             if (qr.isDark(x, y)) {
@@ -104,7 +112,7 @@ void main() {
         var foundEnd = false;
         for (var y = qr.size - 1; y >= 20 && !foundEnd; y--) {
           for (var x = qr.size - 1; x >= 20 && !foundEnd; x--) {
-            final clearing = x >= 10 && x < 23 && y >= 10 && y < 23;
+            final clearing = x >= 12 && x < 21 && y >= 12 && y < 21;
             final finder =
                 (x < 7 && y < 7) ||
                 (x >= qr.size - 7 && y < 7) ||
@@ -144,9 +152,10 @@ void main() {
                   gradientStart: Color(0xFF0A3A33),
                   gradientMid: Color(0xFF0E5A4F),
                   gradientEnd: Color(0xFF1E7E65),
+                  waveLight: Color(0xFFFFFFFF),
+                  waveDark: Color(0xFF04231D),
                   nameColor: Color(0xFF0A3A33),
                   borderColor: Color(0x66C08A2E),
-                  iconRing: Color(0xFFC08A2E),
                 ),
               ),
             ),

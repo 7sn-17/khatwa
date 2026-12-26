@@ -60,7 +60,6 @@ void main() {
     for (final value in <String>[
       l10n.rankingHelpWirdPageValue,
       l10n.rankingHelpPointBacklogValue,
-      l10n.rankingHelpWirdFinishValue,
       l10n.rankingHelpExtraPageValue,
       l10n.rankingHelpAdhkarMorningValue,
       l10n.rankingHelpAdhkarEveningValue,

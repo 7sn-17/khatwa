@@ -19,6 +19,7 @@ import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/reading_direction.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_done_card.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_glass_sheet.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
@@ -27,8 +28,10 @@ import 'package:khatwa/features/mushaf/presentation/reader_chrome.dart';
 import 'package:khatwa/features/mushaf/presentation/recitation_card.dart';
 import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
@@ -124,7 +127,8 @@ class MushafReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<MushafReaderScreen> createState() => _MushafReaderScreenState();
 }
 
-class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
+class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
+    with WidgetsBindingObserver {
   /// How long the overlay stays after the last tap.
   static const Duration _chromeLinger = Duration(seconds: 4);
 
@@ -189,7 +193,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   double _warmPixelRatio = 1;
 
   Timer? _hideTimer;
+  Timer? _warmDelay;
   bool _chromeVisible = true;
+  bool _chromeHiddenForDrag = false;
+  bool _dragChromeCandidate = false;
   bool _zoomed = false;
   bool _gestureActive = false;
   _ReaderPanel _panel = _ReaderPanel.none;
@@ -237,6 +244,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// Stops any pending or in-flight neighbour warm-up. Called on the gesture
   /// path so rasterising a neighbour never competes with the member's finger.
   void _cancelWarm() {
+    _warmDelay?.cancel();
+    _warmDelay = null;
     _warmTimer?.cancel();
     _warmTimer = null;
     _warmGeneration++;
@@ -268,6 +277,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
     // The member's own position first — the page on the phone, which is what
@@ -314,11 +324,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // Mushaf pages are big scans: a handful in the cache is plenty, and capping
     // it is what keeps a long reading session flat in memory.
     PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
-    _scheduleNeighbourWarm(_page);
     // The two images a page can carry, decoded before a page that needs one
     // is swiped to: a first decode inside the turn is one more hitch in it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _recordLivePage(_page);
+      // Let the route entrance finish before rasterising neighbours; warming
+      // on the opening frame was competing with the page transition itself.
+      _warmDelay?.cancel();
+      _warmDelay = Timer(const Duration(milliseconds: 320), () {
+        if (mounted && _panel == _ReaderPanel.none) {
+          _scheduleNeighbourWarm(_page);
+        }
+      });
       for (final asset in const <String>[
         'assets/images/basmala.png',
         'assets/images/surah_header_light.png',
@@ -341,7 +359,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
+    _warmDelay?.cancel();
     _warmTimer?.cancel();
     _warmGeneration++;
     _transform
@@ -349,6 +369,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
       ..dispose();
     _pages.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      // Leaving the app must keep the page the member actually reached, even
+      // before the turn's settle callback has had a chance to finish.
+      unawaited(_remember(_page));
+      _recordLivePage(_page);
+    }
   }
 
   /// Starts the recitation at [location], keeping the member's place after it.
@@ -428,9 +461,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   void _onPageChanged(int index) {
     final page = clampMushafPage(index + 1);
     _page = page;
-    // While the chrome is hidden nothing visible depends on the page number,
-    // so the halfway point of a drag does not rebuild the reader at all.
-    if (_chromeVisible || _panel != _ReaderPanel.none) {
+    // While the finger is turning a page the chrome steps aside and nothing
+    // visible depends on the page number; rebuilding the reader at the halfway
+    // point of a drag was one more hitch inside the swipe. The settle commits
+    // the page and refreshes the chrome once.
+    if (!_gestureActive && (_chromeVisible || _panel != _ReaderPanel.none)) {
       setState(() {});
     }
     // The reading position and the wird's progress are committed when the pages
@@ -493,6 +528,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // timer rebuilding while the finger is turning the page.
     _cancelWarm();
     _hideTimer?.cancel();
+    _dragChromeCandidate =
+        !_zoomed && _chromeVisible && _panel == _ReaderPanel.none;
     _dragFromPage = (_pages.page ?? (_page - 1).toDouble()).round();
     _dragFrom = _pages.hasClients ? _pages.position.pixels : 0;
   }
@@ -504,11 +541,20 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// (owner, 2026-12-17: «متناسق مع حركة اليد»). The pager is the thing that
   /// moves, so the page under the finger is the page that arrives, and nothing
   /// is rebuilt per frame to do it.
+  ///
+  /// The moment a real drag begins, the glass chrome steps aside: a blur layer
+  /// recomputing over a moving page on every frame was the cost that made the
+  /// swipe feel heavy. It returns smoothly when the page settles.
   void _onGestureUpdate(ScaleUpdateDetails details) {
     _swipe += _direction.isVertical
         ? details.focalPointDelta.dy
         : details.focalPointDelta.dx;
     if (_zoomed || !_pages.hasClients) return;
+    if (_dragChromeCandidate && _swipe.abs() > 6) {
+      _dragChromeCandidate = false;
+      _chromeHiddenForDrag = true;
+      setState(() => _chromeVisible = false);
+    }
     final position = _pages.position;
     final target = (_dragFrom + _travel).clamp(
       position.minScrollExtent,
@@ -535,16 +581,25 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     _gestureActive = false;
     final travel = _travel;
     _swipe = 0;
-    if (_zoomed || !_pages.hasClients) return;
+    if (_zoomed || !_pages.hasClients) {
+      _finishDragChrome();
+      return;
+    }
     final position = _pages.position;
     final viewport = position.viewportDimension;
-    if (viewport <= 0) return;
+    if (viewport <= 0) {
+      _finishDragChrome();
+      return;
+    }
     final flick = _direction.isVertical
         ? details.velocity.pixelsPerSecond.dy
         : details.velocity.pixelsPerSecond.dx;
     final flung = _direction.reversed ? flick : -flick;
     final page = _pages.page;
-    if (page == null) return;
+    if (page == null) {
+      _finishDragChrome();
+      return;
+    }
 
     final thrown = flung.abs() >= _flickVelocity ? (flung > 0 ? 1.0 : -1.0) : 0;
     final settle = travel / viewport + thrown * _flickWeight;
@@ -564,7 +619,20 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     // halfway point of a drag, so recording there would count a page the member
     // pulled back.
     _commitPage(clampMushafPage(target + 1));
+    _finishDragChrome();
     if (_chromeVisible && _panel == _ReaderPanel.none) _scheduleHide();
+  }
+
+  /// Brings the chrome back after a page drag and refreshes its page label.
+  void _finishDragChrome() {
+    _dragChromeCandidate = false;
+    if (!mounted) return;
+    if (_chromeHiddenForDrag) {
+      _chromeHiddenForDrag = false;
+      setState(() => _chromeVisible = true);
+    } else if (_chromeVisible) {
+      setState(() {});
+    }
   }
 
   /// Records the page the member has settled on: the account's reading
@@ -755,21 +823,19 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// Jumps to a bookmarked ayah and marks it, so the member sees where they
   /// landed (the same selection the reader's own double tap makes).
   Future<void> _openBookmarkAyah(String location) async {
-    final runtime = await ref.read(qcfRuntimeProvider.future);
-    final ayahs = await runtime.index.ensure();
-    if (!mounted) return;
-    for (final ayah in ayahs) {
-      if (ayah.location != location) continue;
-      if (!_transform.value.isIdentity()) {
-        _transform.value = Matrix4.identity();
-        _zoomed = false;
-      }
-      _cancelWarm();
-      setState(() => _seed = QcfSeed(location));
-      _onSelect();
-      if (ayah.page != _page) _goTo(ayah.page);
-      return;
+    final ayah = await ref.read(qcfAyahAtProvider(location).future);
+    if (!mounted || ayah == null) return;
+    if (!_transform.value.isIdentity()) {
+      _transform.value = Matrix4.identity();
+      _zoomed = false;
     }
+    _cancelWarm();
+    setState(() {
+      _seed = QcfSeed(location);
+      _panel = _ReaderPanel.none;
+      _chromeVisible = false;
+    });
+    if (ayah.page != _page) _goTo(ayah.page);
   }
 
   /// Picks one direction outright (the quick-settings sheet).
@@ -787,11 +853,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   Future<void> _sharePage() async {
     final l10n = AppLocalizations.of(context);
     KhatwaToast.show(context, title: l10n.readerSharePreparing);
-    final file = await renderPageForSharing(
-      _captureKeyFor(_page),
-      page: _page,
-      appName: l10n.appName,
-    );
+    final file = await renderPageForSharing(_captureKeyFor(_page), page: _page);
     if (!mounted) return;
     if (file == null) {
       KhatwaToast.show(
@@ -939,13 +1001,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   /// The progress pill's settings button: existing reading settings.
   Future<void> _openQuickSettings() async {
     _closePanel();
-    await showKhatwaModalBottomSheet<void>(
+    final theme = _readerTheme;
+    await showMushafGlassSheet<void>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      theme: theme,
+      maxHeightFactor: 0.55,
       builder: (_) => _ReaderSettingsSheet(
+        theme: theme,
         direction: ref.read(readingDirectionControllerProvider),
         onDirection: (direction) => unawaited(_setDirection(direction)),
       ),
@@ -997,7 +1059,35 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   ///
   /// Both are *positions*, never page turns: a set of the pages really shown
   /// cannot count one twice, whichever way the member reads.
+  /// Sends the page actually reached to the server as live reading progress.
+  ///
+  /// Only an assignment's own pages count; the server validates ownership,
+  /// day and range, and the call is idempotent per page. Fail-soft: the
+  /// reader never waits on the network.
+  void _recordLivePage(int page) {
+    final assignmentId = widget.assignmentId;
+    if (assignmentId == null) return;
+    if (widget.wirdPages.isNotEmpty && !widget.wirdPages.contains(page)) {
+      return;
+    }
+    final now = DateTime.now();
+    unawaited(
+      ref
+          .read(readingActivitySyncProvider)
+          .recordPage(
+            PageReadEvent(
+              page: page,
+              shownAt: now,
+              completedAt: now,
+              groupId: widget.groupId,
+              assignmentId: assignmentId,
+            ),
+          ),
+    );
+  }
+
   void _noteReading(int page) {
+    _recordLivePage(page);
     if (widget.wirdPages.isNotEmpty) {
       final before = _wirdReading.reachedPage;
       _wirdReading.saw(page);
@@ -1182,16 +1272,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
         // The zoomable page owns every gesture; the pager only ever
         // moves when this screen asks it to (see _onGestureEnd).
         physics: const NeverScrollableScrollPhysics(),
-        // Build, lay out and load the fonts of two pages either side,
-        // while the member is still reading the page on screen. One page
-        // either side was not enough: the moment a drag moved, the cache
-        // window shifted and the page two away was created *during* the
-        // turn — its pack read, its font inflated and registered, its
-        // eighty text runs built, all competing with the finger. Two
-        // pages of cache moves that work to the settle before it, and
-        // the window is still bounded: five page trees, never the mushaf.
+        // Keep one page either side built and font-ready — enough for the next
+        // swipe — without laying out five full pages on the opening frame.
+        // The neighbour warm-up stages the next page's glyphs after the route
+        // settles, so the opening and the swipe both stay light.
         allowImplicitScrolling: true,
-        scrollCacheExtent: const ScrollCacheExtent.viewport(2),
+        scrollCacheExtent: const ScrollCacheExtent.viewport(1),
         itemCount: kMushafPageCount,
         onPageChanged: _onPageChanged,
         itemBuilder: (context, index) => _MushafPageText(
@@ -1309,6 +1395,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
     return KhatwaBackScope(
       child: Scaffold(
+        // The panels are positioned above the keyboard themselves; resizing
+        // the whole body as well double-counted the inset and pushed the
+        // go-to panel off the top of the screen while typing.
+        resizeToAvoidBottomInset: false,
         // The letterbox around a page follows the reader-only theme, never the
         // app's own background.
         backgroundColor: theme.bg.last,
@@ -1628,25 +1718,30 @@ class _MazayadaBar extends StatelessWidget {
 /// where the reader stands.
 class _ReaderSettingsSheet extends StatelessWidget {
   const _ReaderSettingsSheet({
+    required this.theme,
     required this.direction,
     required this.onDirection,
   });
 
+  final ReaderTheme theme;
   final ReadingDirection direction;
   final ValueChanged<ReadingDirection> onDirection;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = KhatwaTokens.of(context);
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.62);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
     final labels = <ReadingDirection, String>{
       ReadingDirection.down: l10n.scrollDown,
       ReadingDirection.right: l10n.scrollRight,
       ReadingDirection.left: l10n.scrollLeft,
     };
     return SafeArea(
+      top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1656,7 +1751,7 @@ class _ReaderSettingsSheet extends StatelessWidget {
                 width: 44,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: tokens.line,
+                  color: fg.withValues(alpha: 0.26),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -1664,17 +1759,31 @@ class _ReaderSettingsSheet extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               l10n.readerQuickSettings,
-              style: KhatwaText.rowTitle(tokens.ink),
+              style: TextStyle(
+                fontFamily: 'IBM Plex Sans Arabic',
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: fg,
+              ),
             ),
             const SizedBox(height: 2),
-            Text(l10n.scrollDirectionSub, style: KhatwaText.body(tokens.muted)),
+            Text(
+              l10n.scrollDirectionSub,
+              style: TextStyle(
+                fontFamily: 'IBM Plex Sans Arabic',
+                fontSize: 13,
+                height: 1.5,
+                color: muted,
+              ),
+            ),
             const SizedBox(height: 8),
             for (final entry in labels.entries)
               _ReaderMenuRow(
+                theme: theme,
                 icon: entry.key.icon,
                 label: entry.value,
                 trailing: entry.key == direction
-                    ? Icon(Lu.check, size: 18, color: tokens.pri)
+                    ? Icon(Lu.check, size: 18, color: active)
                     : null,
                 onTap: () {
                   // Persisted the moment it is picked: it survives a relaunch
@@ -1694,12 +1803,14 @@ class _ReaderSettingsSheet extends StatelessWidget {
 /// mark (the chosen direction).
 class _ReaderMenuRow extends StatelessWidget {
   const _ReaderMenuRow({
+    required this.theme,
     required this.icon,
     required this.label,
     required this.onTap,
     this.trailing,
   });
 
+  final ReaderTheme theme;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -1707,28 +1818,45 @@ class _ReaderMenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = KhatwaTokens.of(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-          child: Row(
-            children: <Widget>[
-              Icon(icon, size: 20, color: tokens.muted),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KhatwaText.rowTitle(tokens.ink),
+    final fg = readerChromeFg(theme);
+    final muted = fg.withValues(alpha: 0.62);
+    final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: fg.withValues(alpha: theme.glassDark ? 0.075 : 0.055),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: fg.withValues(alpha: theme.glassDark ? 0.16 : 0.12),
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(
+              children: <Widget>[
+                Icon(icon, size: 20, color: active),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'IBM Plex Sans Arabic',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
                 ),
-              ),
-              ?trailing,
-            ],
+                ?trailing,
+              ],
+            ),
           ),
         ),
       ),

@@ -32,11 +32,22 @@ class ReadingActivitySync {
     }
   }
 
-  /// Records one 30-second page display; queues it when offline.
+  /// Records one page actually shown in a wird assignment; queues it offline.
+  ///
+  /// Old queued events without an assignment id use the legacy no-op call
+  /// once and are then dropped instead of being retried forever.
   Future<void> recordPage(PageReadEvent event) async {
+    final assignmentId = event.assignmentId;
     try {
-      await _repository.recordPageDisplay(event);
-      _onChanged();
+      if (assignmentId == null || assignmentId.isEmpty) {
+        await _repository.recordPageDisplay(event);
+        return;
+      }
+      final inserted = await _repository.recordReadingPage(
+        assignmentId: assignmentId,
+        page: event.page,
+      );
+      if (inserted) _onChanged();
     } on ReadingActivityRejected {
       // A permanent refusal is dropped.
     } on Object {
@@ -81,9 +92,17 @@ class ReadingActivitySync {
     var sent = false;
     for (final item in raw) {
       final event = PageReadEvent.fromJson(item);
+      final assignmentId = event.assignmentId;
       try {
-        await _repository.recordPageDisplay(event);
-        sent = true;
+        if (assignmentId == null || assignmentId.isEmpty) {
+          await _repository.recordPageDisplay(event);
+          continue;
+        }
+        final inserted = await _repository.recordReadingPage(
+          assignmentId: assignmentId,
+          page: event.page,
+        );
+        if (inserted) sent = true;
       } on ReadingActivityRejected {
         // Drop permanently refused events.
       } on Object {

@@ -46,33 +46,35 @@ class ReaderGlass extends StatelessWidget {
     final tintedTop = Color.lerp(
       Colors.white,
       theme.accent,
-      dark ? 0.10 : 0.05,
+      dark ? 0.13 : 0.04,
     )!;
     final tintedBottom = Color.lerp(
       Colors.white,
       theme.accent,
-      dark ? 0.06 : 0.03,
+      dark ? 0.07 : 0.02,
     )!;
-    final border = Color.lerp(Colors.white, theme.accent, 0.12)!;
+    final border = Color.lerp(Colors.white, theme.accent, 0.10)!;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 34, sigmaY: 34),
+        // Stronger frosted glass: a deep blur under a more translucent tint
+        // and a brighter luminous edge, still with no drop shadow.
+        filter: ImageFilter.blur(sigmaX: 46, sigmaY: 46),
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
               colors: <Color>[
-                tintedTop.withValues(alpha: dark ? 0.20 : 0.78),
-                tintedBottom.withValues(alpha: dark ? 0.09 : 0.58),
+                tintedTop.withValues(alpha: dark ? 0.44 : 0.72),
+                tintedBottom.withValues(alpha: dark ? 0.28 : 0.50),
               ],
             ),
             border: Border.all(
-              color: border.withValues(alpha: dark ? 0.28 : 0.9),
-              width: 0.8,
+              color: border.withValues(alpha: dark ? 0.34 : 0.92),
+              width: 1.0,
             ),
           ),
           child: child,
@@ -957,7 +959,7 @@ class _GlassActionButton extends StatelessWidget {
 }
 
 /// The floating glass progress pill: settings, emerald scrubber, page number.
-class ReaderProgressPill extends StatelessWidget {
+class ReaderProgressPill extends StatefulWidget {
   const ReaderProgressPill({
     required this.theme,
     required this.page,
@@ -976,8 +978,30 @@ class ReaderProgressPill extends StatelessWidget {
   final VoidCallback onQuickSettings;
 
   @override
+  State<ReaderProgressPill> createState() => _ReaderProgressPillState();
+}
+
+class _ReaderProgressPillState extends State<ReaderProgressPill> {
+  late final ValueNotifier<int> _shownPage = ValueNotifier<int>(widget.page);
+
+  @override
+  void didUpdateWidget(covariant ReaderProgressPill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page) {
+      _shownPage.value = widget.page;
+    }
+  }
+
+  @override
+  void dispose() {
+    _shownPage.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final theme = widget.theme;
     final fg = readerChromeFg(theme);
     final active = theme.glassDark ? kReaderEmeraldBright : kReaderEmerald;
     return ReaderGlass(
@@ -994,7 +1018,7 @@ class ReaderProgressPill extends StatelessWidget {
               child: Material(
                 color: Colors.transparent,
                 child: InkResponse(
-                  onTap: onQuickSettings,
+                  onTap: widget.onQuickSettings,
                   radius: 20,
                   child: Padding(
                     padding: const EdgeInsets.all(4),
@@ -1011,11 +1035,12 @@ class ReaderProgressPill extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: _ReaderPageScrubber(
-              page: page,
+              page: widget.page,
               theme: theme,
-              onSeek: onSeek,
-              onSeekStart: onSeekStart,
-              onSeekEnd: onSeekEnd,
+              onPreview: (page) => _shownPage.value = page,
+              onSeek: widget.onSeek,
+              onSeekStart: widget.onSeekStart,
+              onSeekEnd: widget.onSeekEnd,
             ),
           ),
           const SizedBox(width: 8),
@@ -1025,7 +1050,11 @@ class ReaderProgressPill extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               color: active.withValues(alpha: theme.glassDark ? 0.22 : 0.12),
             ),
-            child: Text('$page', style: _ui(13, active, FontWeight.w700)),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _shownPage,
+              builder: (context, page, _) =>
+                  Text('$page', style: _ui(13, active, FontWeight.w700)),
+            ),
           ),
         ],
       ),
@@ -1037,6 +1066,7 @@ class _ReaderPageScrubber extends StatefulWidget {
   const _ReaderPageScrubber({
     required this.page,
     required this.theme,
+    required this.onPreview,
     required this.onSeek,
     required this.onSeekStart,
     required this.onSeekEnd,
@@ -1044,6 +1074,7 @@ class _ReaderPageScrubber extends StatefulWidget {
 
   final int page;
   final ReaderTheme theme;
+  final ValueChanged<int> onPreview;
   final ValueChanged<int> onSeek;
   final VoidCallback onSeekStart;
   final VoidCallback onSeekEnd;
@@ -1094,11 +1125,17 @@ class _ReaderPageScrubberState extends State<_ReaderPageScrubber> {
           max: kMushafPageCount.toDouble(),
           divisions: kMushafPageCount - 1,
           label: _labelFor(value.round()),
-          onChanged: (next) => setState(() => _seeking = next),
+          onChanged: (next) {
+            final page = next.round();
+            setState(() => _seeking = next);
+            widget.onPreview(page);
+          },
           onChangeStart: (_) => widget.onSeekStart(),
           onChangeEnd: (next) {
+            final page = next.round();
             setState(() => _seeking = null);
-            widget.onSeek(next.round());
+            widget.onPreview(page);
+            widget.onSeek(page);
             widget.onSeekEnd();
           },
         ),

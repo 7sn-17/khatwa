@@ -164,6 +164,11 @@ void main() {
       );
       for (final reciter in kReciters) {
         expect(reciter.name.trim(), isNotEmpty);
+        expect(
+          reciter.photoUrl?.trim() ?? '',
+          isNotEmpty,
+          reason: '${reciter.name} needs a portrait',
+        );
       }
     });
 

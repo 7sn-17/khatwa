@@ -16,10 +16,10 @@ import 'package:share_plus/share_plus.dart';
 /// Paints one dhikr as the card image that the share sheet sends.
 ///
 /// The image is drawn with a `PictureRecorder` rather than captured from the
-/// reading list: it is always complete, never clipped by the viewport, and its
-/// footer pairs the app QR badge (icon, name and website) with the dhikr's
-/// collection name and repetition count. Light and dark follow the active
-/// production tokens passed in `palette`.
+/// reading list: it is always complete, never clipped by the viewport. The
+/// category title sits big and bold at the top with the repetition count under
+/// it, the dhikr fills the centre, and the unified app QR badge sits at the
+/// bottom-right with colours that follow the member's light/dark mode.
 abstract final class AdhkarCardShare {
   const AdhkarCardShare._();
 
@@ -107,53 +107,56 @@ abstract final class AdhkarCardShare {
             textAlign: TextAlign.center,
           )..layout(maxWidth: width - padding * 2));
 
-    // The QR badge already carries the app icon and name, so the footer plate
-    // keeps only the dhikr's collection name (when it adds information) and
-    // its repetition count. No repeated mark beside it.
-    const qrSize = 172.0;
-    const footerMargin = 38.0;
-    const plateGap = 20.0;
-    const availablePlateWidth = width - footerMargin * 2 - qrSize - plateGap;
-    const maxTextWidth = availablePlateWidth - 44;
+    // Header: the category title big and bold, then the repetition count,
+    // both centred at the top of the card.
     final headingText = title?.trim() ?? '';
-    final heading = headingText.isEmpty || headingText == appName.trim()
-        ? null
-        : headingText;
+    final heading =
+        headingText.isEmpty || headingText == appName.trim()
+              ? null
+              : TextPainter(
+                  text: TextSpan(
+                    text: headingText,
+                    style: TextStyle(
+                      fontFamily: 'IBM Plex Sans Arabic',
+                      fontSize: 44,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  ellipsis: '…',
+                )
+          ..layout(maxWidth: width - padding * 2);
     final countText = item.repeat == 1
         ? 'تُقال مرة واحدة'
         : 'تُقال ${_arabicDigits(item.repeat)} مرات';
-    final footerHeading = heading == null
-        ? null
-        : (TextPainter(
-            text: TextSpan(
-              text: heading,
-              style: TextStyle(
-                fontFamily: 'IBM Plex Sans Arabic',
-                fontSize: 29,
-                fontWeight: FontWeight.w800,
-                color: palette.textPrimary,
-              ),
-            ),
-            textDirection: TextDirection.rtl,
-            maxLines: 1,
-            ellipsis: '…',
-          )..layout(maxWidth: maxTextWidth));
-    final footerCount = TextPainter(
+    final subtitle = TextPainter(
       text: TextSpan(
         text: countText,
         style: TextStyle(
           fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: 23,
+          fontSize: 28,
           fontWeight: FontWeight.w600,
+          height: 1.3,
           color: palette.softGold,
         ),
       ),
       textDirection: TextDirection.rtl,
+      textAlign: TextAlign.center,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: maxTextWidth);
+    )..layout(maxWidth: width - padding * 2);
 
-    const topInset = 160.0;
+    const topInset = 58.0;
+    const headerGap = 8.0;
+    final headerHeight =
+        (heading == null ? 0.0 : heading.height + headerGap) + subtitle.height;
+    final bodyTop = topInset + headerHeight + 36;
+    const qrMargin = 36.0;
+    const qrSize = 152.0;
     const footerGap = 28.0;
     const landscapeHeight = width * AdhkarAssets.landscapeHeightRatio;
     final block =
@@ -164,8 +167,8 @@ abstract final class AdhkarCardShare {
     // Height follows the text: a short dhikr no longer sits inside a tall
     // empty card. The artwork remains a compact foot band, never a void.
     final height = math.max<double>(
-      620,
-      topInset + block + footerGap + landscapeHeight,
+      680,
+      bodyTop + block + footerGap + landscapeHeight,
     );
 
     ui.Image? landscape;
@@ -217,7 +220,7 @@ abstract final class AdhkarCardShare {
       }
 
       // The approved landscape slice sits at the foot of the card, dimmed so
-      // the words and the footer stay clear.
+      // the words and the badge stay clear.
       if (landscape != null) {
         final dst = Rect.fromLTWH(
           0,
@@ -244,10 +247,16 @@ abstract final class AdhkarCardShare {
           ..restore();
       }
 
-      // The dhikr itself: the body area is measured from the top inset to the
-      // artwork band, so the gaps above and below are proportional to the
-      // actual text rather than a fixed 1180 px canvas.
-      const bodyTop = topInset;
+      // Header: category title and repetition count at the top.
+      var headerY = topInset;
+      if (heading != null) {
+        heading.paint(canvas, Offset((width - heading.width) / 2, headerY));
+        headerY += heading.height + headerGap;
+      }
+      subtitle.paint(canvas, Offset((width - subtitle.width) / 2, headerY));
+
+      // The dhikr itself: the body area is measured from the header to the
+      // artwork band, so the gaps are proportional to the actual text.
       final bodyBottom = height - landscapeHeight - footerGap;
       final bodyHeight = math.max(block, bodyBottom - bodyTop);
       var y = bodyTop + (bodyHeight - block) / 2;
@@ -270,61 +279,20 @@ abstract final class AdhkarCardShare {
         notePainter.paint(canvas, Offset((width - notePainter.width) / 2, y));
       }
 
-      // The footer: the unified QR badge on the left (RTL end) and the dhikr's
-      // collection name + repetition count on a quiet plate to its right, both
-      // inside the artwork band.
-      final double textWidth = math.max(
-        footerHeading?.width ?? 0.0,
-        footerCount.width,
-      );
-      final plateW = math.max<double>(textWidth + 44, 240);
-      final plateH = footerHeading == null ? 96.0 : 112.0;
-      final footerBottom = height - 34;
-      final plate = RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          width - plateW - footerMargin,
-          footerBottom - plateH,
-          plateW,
-          plateH,
-        ),
-        const Radius.circular(24),
-      );
-      canvas
-        ..drawRRect(
-          plate,
-          Paint()..color = palette.card.withValues(alpha: 0.94),
-        )
-        ..drawRRect(
-          plate,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2
-            ..color = palette.divider,
-        );
+      // Bottom-right corner: the unified QR badge, light/dark aware.
+      final darkCard = palette.card.computeLuminance() < 0.5;
       paintShareQrBadge(
         canvas,
         rect: Rect.fromLTWH(
-          footerMargin,
-          footerBottom - qrSize,
+          width - qrMargin - qrSize,
+          height - 34 - qrSize,
           qrSize,
           qrSize,
         ),
         appName: appName,
         appIcon: appIcon,
-      );
-      final textX = width - plateW - footerMargin + 22;
-      final footerTextHeight =
-          (footerHeading == null ? 0.0 : footerHeading.height + 4) +
-          footerCount.height;
-      final footerTop = footerBottom - plateH + (plateH - footerTextHeight) / 2;
-      if (footerHeading != null) {
-        footerHeading.paint(canvas, Offset(textX, footerTop));
-      }
-      footerCount.paint(
-        canvas,
-        Offset(
-          textX,
-          footerTop + (footerHeading == null ? 0.0 : footerHeading.height + 4),
+        palette: ShareQrPalette.of(
+          darkCard ? Brightness.dark : Brightness.light,
         ),
       );
 

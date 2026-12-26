@@ -57,8 +57,8 @@ abstract final class PrayerTimesShare {
   /// Export width in pixels.
   static const double width = 1080;
 
-  /// Export height in pixels.
-  static const double height = 1600;
+  /// Export height in pixels — compact, with no dead space under the card.
+  static const double height = 1280;
 
   /// Renders the artwork to a complete PNG file, or null on any failure.
   static Future<File?> render({
@@ -122,8 +122,8 @@ abstract final class PrayerTimesShare {
         );
 
       const sans = AppTheme.fontFamily;
-      double y = 94;
-      const ruleWidth = 160.0;
+      double y = 56;
+      const ruleWidth = 150.0;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(
@@ -135,26 +135,26 @@ abstract final class PrayerTimesShare {
         ),
         Paint()..color = tokens.gold2.withValues(alpha: 0.9),
       );
-      y += 34;
+      y += 28;
 
       final title = _text(
         'مواقيت الصلاة',
         TextStyle(
           fontFamily: sans,
-          fontSize: 58,
+          fontSize: 54,
           fontWeight: FontWeight.w800,
           color: tokens.ink,
         ),
         maxWidth: width - 160,
       );
       title.paint(canvas, Offset((width - title.width) / 2, y));
-      y += title.height + 16;
+      y += title.height + 12;
 
       final date = _text(
         data.dateLabel,
         TextStyle(
           fontFamily: sans,
-          fontSize: 31,
+          fontSize: 29,
           fontWeight: FontWeight.w500,
           color: tokens.ink.withValues(alpha: 0.82),
         ),
@@ -162,7 +162,7 @@ abstract final class PrayerTimesShare {
         maxLines: 1,
       );
       date.paint(canvas, Offset((width - date.width) / 2, y));
-      y += date.height + 8;
+      y += date.height + 6;
 
       final hijriLabel = data.hijriLabel?.trim();
       if (hijriLabel != null && hijriLabel.isNotEmpty) {
@@ -170,7 +170,7 @@ abstract final class PrayerTimesShare {
           hijriLabel,
           TextStyle(
             fontFamily: sans,
-            fontSize: 29,
+            fontSize: 27,
             fontWeight: FontWeight.w600,
             color: tokens.gold2,
           ),
@@ -178,9 +178,9 @@ abstract final class PrayerTimesShare {
           maxLines: 1,
         );
         hijri.paint(canvas, Offset((width - hijri.width) / 2, y));
-        y += hijri.height + 18;
+        y += hijri.height + 14;
       } else {
-        y += 10;
+        y += 8;
       }
 
       final locationText = data.location.trim().isEmpty
@@ -190,23 +190,23 @@ abstract final class PrayerTimesShare {
         locationText,
         TextStyle(
           fontFamily: sans,
-          fontSize: 35,
+          fontSize: 33,
           fontWeight: FontWeight.w700,
           color: tokens.ink,
         ),
         maxWidth: width - 310,
-        maxLines: 2,
+        maxLines: 1,
       );
-      const pinSize = 38.0;
-      const pinGap = 14.0;
-      final pillHeight = math.max<double>(location.height + 34, 78);
-      const pillWidth = width - 150;
+      const pinSize = 36.0;
+      const pinGap = 12.0;
+      final pillHeight = math.max<double>(location.height + 28, 68);
+      const pillWidth = width - 180;
       final pillRect = Rect.fromCenter(
         center: Offset(width / 2, y + pillHeight / 2),
         width: pillWidth,
         height: pillHeight,
       );
-      final pill = RRect.fromRectAndRadius(pillRect, const Radius.circular(30));
+      final pill = RRect.fromRectAndRadius(pillRect, const Radius.circular(28));
       canvas
         ..drawRRect(
           pill,
@@ -242,13 +242,15 @@ abstract final class PrayerTimesShare {
           y + (pillHeight - location.height) / 2,
         ),
       );
-      y += pillHeight + 44;
+      y += pillHeight + 28;
 
-      // The five prayer times in one calm, high-contrast panel.
-      const cardLeft = 72.0;
-      const cardRight = width - 72;
-      const rowHeight = 124.0;
-      const cardPad = 24.0;
+      // The five prayer times in one compact, high-contrast panel: the time
+      // on the left and the prayer name flush to the right edge, with no
+      // icon discs crowding the row.
+      const cardLeft = 92.0;
+      const cardRight = width - 92;
+      const rowHeight = 104.0;
+      const cardPad = 18.0;
       final cardTop = y;
       final cardHeight = rowHeight * obligatoryPrayers.length + cardPad * 2;
       final cardRect = Rect.fromLTWH(
@@ -257,7 +259,7 @@ abstract final class PrayerTimesShare {
         cardRight - cardLeft,
         cardHeight,
       );
-      final card = RRect.fromRectAndRadius(cardRect, const Radius.circular(40));
+      final card = RRect.fromRectAndRadius(cardRect, const Radius.circular(34));
       canvas
         ..drawRRect(
           card,
@@ -275,13 +277,13 @@ abstract final class PrayerTimesShare {
           card,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
+            ..strokeWidth = 2.0
             ..color = tokens.gold.withValues(alpha: 0.50),
         )
         ..drawRRect(
           RRect.fromRectAndRadius(
-            cardRect.deflate(7),
-            const Radius.circular(34),
+            cardRect.deflate(6),
+            const Radius.circular(29),
           ),
           Paint()
             ..style = PaintingStyle.stroke
@@ -296,10 +298,10 @@ abstract final class PrayerTimesShare {
         if (i > 0) {
           canvas.drawRect(
             Rect.fromLTWH(
-              cardLeft + 34,
+              cardLeft + 28,
               rowTop,
-              cardRight - cardLeft - 68,
-              1.1,
+              cardRight - cardLeft - 56,
+              1.0,
             ),
             Paint()..color = tokens.line.withValues(alpha: 0.9),
           );
@@ -308,73 +310,49 @@ abstract final class PrayerTimesShare {
           prayer.arabic,
           TextStyle(
             fontFamily: sans,
-            fontSize: 38,
+            fontSize: 36,
             fontWeight: FontWeight.w700,
             color: tokens.ink,
           ),
-          maxWidth: 330,
+          maxWidth: 300,
           align: TextAlign.right,
           maxLines: 1,
         );
         name.paint(
           canvas,
-          Offset(cardRight - 38 - 330, rowTop + (rowHeight - name.height) / 2),
+          Offset(
+            cardRight - 30 - name.width,
+            rowTop + (rowHeight - name.height) / 2,
+          ),
         );
         final timeText = time == null ? '—' : formatTimeAr(time);
         final timePainter = _text(
           timeText,
           TextStyle(
             fontFamily: sans,
-            fontSize: 40,
+            fontSize: 38,
             fontWeight: FontWeight.w800,
             color: tokens.gold2,
             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
-          maxWidth: 340,
+          maxWidth: 300,
           align: TextAlign.left,
           maxLines: 1,
         );
         timePainter.paint(
           canvas,
-          Offset(cardLeft + 38, rowTop + (rowHeight - timePainter.height) / 2),
+          Offset(cardLeft + 30, rowTop + (rowHeight - timePainter.height) / 2),
         );
-        // The prayer's own glyph in a soft gold disc between the time and the
-        // name: Fajr dawn, Dhuhr sun, Asr afternoon sun, Maghrib sunset, Isha
-        // crescent.
-        final iconCenter = Offset(
-          cardRight - 38 - 330 - 48,
-          rowTop + rowHeight / 2,
-        );
-        canvas
-          ..drawCircle(
-            iconCenter,
-            32,
-            Paint()..color = tokens.gold.withValues(alpha: 0.14),
-          )
-          ..drawCircle(
-            iconCenter,
-            32,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.4
-              ..color = tokens.gold.withValues(alpha: 0.42),
-          );
-        _drawPrayerIcon(canvas, prayer, iconCenter, tokens.gold2);
       }
 
-      // Footer: one unified QR badge carries the app icon, its name and the
-      // website, so the footer no longer repeats a separate mark lockup.
-      const qrSize = 224.0;
-      const qrRect = Rect.fromLTWH(
-        (width - qrSize) / 2,
-        height - qrSize - 30,
-        qrSize,
-        qrSize,
-      );
+      // Footer: one unified QR badge, compact and centred under the card.
+      const qrSize = 190.0;
+      final qrTop = height - qrSize - 26;
+      final qrRect = Rect.fromLTWH((width - qrSize) / 2, qrTop, qrSize, qrSize);
       canvas.drawRect(
         Rect.fromCenter(
-          center: Offset(width / 2, qrRect.top - 26),
-          width: 190,
+          center: Offset(width / 2, qrRect.top - 22),
+          width: 170,
           height: 2,
         ),
         Paint()..color = tokens.gold.withValues(alpha: 0.45),
@@ -384,6 +362,7 @@ abstract final class PrayerTimesShare {
         rect: qrRect,
         appName: data.appName,
         appIcon: appIcon,
+        palette: ShareQrPalette.dark,
       );
 
       final image = await recorder.endRecording().toImage(
@@ -496,113 +475,4 @@ void _drawLocationPin(Canvas canvas, Offset center, double size, Color color) {
   canvas
     ..drawPath(path, paint)
     ..drawCircle(Offset(cx, cy - 4 * scale), 4.6 * scale, paint);
-}
-
-/// Draws the five prayer marks with simple vector strokes (no font needed, so
-/// the PNG stays complete offline on every device).
-void _drawPrayerIcon(Canvas canvas, Prayer prayer, Offset c, Color color) {
-  final paint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 2.8
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round
-    ..color = color;
-  switch (prayer) {
-    case Prayer.sunrise:
-    case Prayer.fajr:
-      // Dawn: sun rising over the horizon.
-      canvas
-        ..drawLine(
-          Offset(c.dx - 16, c.dy + 10),
-          Offset(c.dx + 16, c.dy + 10),
-          paint,
-        )
-        ..drawArc(
-          Rect.fromCircle(center: Offset(c.dx, c.dy + 10), radius: 10),
-          math.pi,
-          math.pi,
-          false,
-          paint,
-        )
-        ..drawLine(Offset(c.dx, c.dy - 13), Offset(c.dx, c.dy - 7), paint)
-        ..drawLine(
-          Offset(c.dx - 12, c.dy - 7),
-          Offset(c.dx - 8, c.dy - 2),
-          paint,
-        )
-        ..drawLine(
-          Offset(c.dx + 12, c.dy - 7),
-          Offset(c.dx + 8, c.dy - 2),
-          paint,
-        );
-    case Prayer.dhuhr:
-      // Midday: full sun with eight rays.
-      canvas.drawCircle(c, 9, paint);
-      for (var i = 0; i < 8; i++) {
-        final a = i * math.pi / 4;
-        canvas.drawLine(
-          Offset(c.dx + math.cos(a) * 14, c.dy + math.sin(a) * 14),
-          Offset(c.dx + math.cos(a) * 19, c.dy + math.sin(a) * 19),
-          paint,
-        );
-      }
-    case Prayer.asr:
-      // Afternoon: sun lower with diagonal rays.
-      canvas.drawCircle(Offset(c.dx - 3, c.dy - 2), 9, paint);
-      for (final a in <double>[-2.4, -1.9, -1.2, -0.6, -0.1]) {
-        canvas.drawLine(
-          Offset(c.dx - 3 + math.cos(a) * 13, c.dy - 2 + math.sin(a) * 13),
-          Offset(c.dx - 3 + math.cos(a) * 18, c.dy - 2 + math.sin(a) * 18),
-          paint,
-        );
-      }
-    case Prayer.maghrib:
-      // Sunset: sun sinking below the horizon.
-      canvas
-        ..drawLine(
-          Offset(c.dx - 16, c.dy - 5),
-          Offset(c.dx + 16, c.dy - 5),
-          paint,
-        )
-        ..drawArc(
-          Rect.fromCircle(center: Offset(c.dx, c.dy - 5), radius: 10),
-          0,
-          math.pi,
-          false,
-          paint,
-        )
-        ..drawLine(Offset(c.dx, c.dy + 8), Offset(c.dx, c.dy + 14), paint)
-        ..drawLine(
-          Offset(c.dx - 12, c.dy + 2),
-          Offset(c.dx - 8, c.dy + 7),
-          paint,
-        )
-        ..drawLine(
-          Offset(c.dx + 12, c.dy + 2),
-          Offset(c.dx + 8, c.dy + 7),
-          paint,
-        );
-    case Prayer.isha:
-      // Night: crescent moon and one small star.
-      final moon = Path()
-        ..moveTo(c.dx + 3, c.dy - 15)
-        ..cubicTo(
-          c.dx - 13,
-          c.dy - 12,
-          c.dx - 17,
-          c.dy + 7,
-          c.dx - 4,
-          c.dy + 14,
-        )
-        ..cubicTo(c.dx - 10, c.dy + 6, c.dx - 8, c.dy - 7, c.dx + 3, c.dy - 15)
-        ..close();
-      canvas
-        ..drawPath(moon, paint)
-        ..drawCircle(
-          Offset(c.dx + 10, c.dy - 7),
-          2.1,
-          paint..style = PaintingStyle.fill,
-        )
-        ..drawCircle(Offset(c.dx + 15, c.dy + 3), 1.6, paint);
-  }
 }

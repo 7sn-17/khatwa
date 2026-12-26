@@ -26,7 +26,6 @@ import 'package:material_ui/material_ui.dart';
 const List<String> _shareImageSources = <String>[
   'lib/features/azkar_lab/reading/adhkar_share_image.dart',
   'lib/features/mushaf/presentation/share_ayah_card.dart',
-  'lib/features/mushaf/presentation/mushaf_share_image.dart',
   'lib/features/prayer/presentation/prayer_share_image.dart',
   'lib/ui/screens/khatmah/certificate_sheet.dart',
 ];
@@ -105,10 +104,16 @@ void main() {
     expect(file.path, endsWith('/share/khatwa-ayah.png'));
   });
 
-  testWidgets('the page share appends a QR footer below the untouched page', (
+  testWidgets('the page share is the clean page with no footer or QR', (
     tester,
   ) async {
-    final dir = Directory.systemTemp.createTempSync('khatwa_page_qr_');
+    final source = File(
+      'lib/features/mushaf/presentation/mushaf_share_image.dart',
+    ).readAsStringSync();
+    expect(source.contains('share_qr_badge'), isFalse);
+    expect(source.contains('paintShareQrBadge'), isFalse);
+    expect(source.contains('footerHeight'), isFalse);
+    final dir = Directory.systemTemp.createTempSync('khatwa_page_share_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final key = GlobalKey();
     await tester.pumpWidget(
@@ -138,8 +143,8 @@ void main() {
     final bytes = file!.readAsBytesSync();
     final (width, height) = _pngSize(bytes);
     expect(width, 400);
-    // 520 page + (180 QR + 44 footer padding).
-    expect(height, 744);
+    // Exactly the captured page: no footer, margin or badge is appended.
+    expect(height, 520);
     expect(file.parent.path, dir.path);
     expect(file.path, contains('khatwa-page-'));
     expect(file.path, endsWith('.png'));

@@ -47,8 +47,14 @@ Session? session(Ref ref) {
 /// so the UI never depends on the backend. Kept alive so a long-lived provider
 /// (the reading position) can follow an account switch.
 @Riverpod(keepAlive: true)
-User? currentUser(Ref ref) =>
-    ref.watch(authStateChangesProvider).value?.session?.user;
+User? currentUser(Ref ref) {
+  // Keep watching the stream for sign-in/sign-out, but answer synchronously
+  // from the restored session on the very first build (the same rule as
+  // `session`): a reader opened before the stream's first event must already
+  // know whose reading position it is saving.
+  ref.watch(authStateChangesProvider);
+  return ref.watch(authRepositoryProvider).currentSession?.user;
+}
 
 /// What the app needs about the signed-in user, with no Supabase type leaking
 /// into the UI: id, Google name, Google picture URL and the account email.

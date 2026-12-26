@@ -7,10 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 /// The colours of one shared QR badge.
 ///
-/// The gradient, quiet tile, border and icon ring are all parameters so the
-/// badge can always be re-coloured from the app palette without touching its
-/// geometry or scannability. [khatwa] is the default: the app's deep emerald
-/// to emerald gradient on a white quiet tile, with a gold ring.
+/// The gradient, quiet tile, wave and border are all parameters so the badge
+/// can always be re-coloured from the app palette without touching its geometry
+/// or scannability. [khatwa] is the default light palette: the app's deep
+/// emerald-to-emerald gradient with a soft white and black wave on a light
+/// quiet tile. [dark] is the matching night palette.
 class ShareQrPalette {
   /// Creates a palette.
   const ShareQrPalette({
@@ -18,12 +19,13 @@ class ShareQrPalette {
     required this.gradientStart,
     required this.gradientMid,
     required this.gradientEnd,
+    required this.waveLight,
+    required this.waveDark,
     required this.nameColor,
     required this.borderColor,
-    required this.iconRing,
   });
 
-  /// Quiet tile behind the code and the centre medallion.
+  /// Quiet tile behind the code and the centre mark.
   final Color background;
 
   /// Gradient start (top-left).
@@ -35,29 +37,45 @@ class ShareQrPalette {
   /// Gradient end (bottom-right).
   final Color gradientEnd;
 
+  /// Light wave tone laid over the green gradient.
+  final Color waveLight;
+
+  /// Dark wave tone laid over the green gradient.
+  final Color waveDark;
+
   /// App-name ink under the icon.
   final Color nameColor;
 
-  /// Hairline around the rounded tile and centre clearing.
+  /// Hairline around the rounded quiet tile.
   final Color borderColor;
 
-  /// Ring around the centred app icon.
-  final Color iconRing;
-
-  /// The default Khatwa palette, derived from the production tokens only.
+  /// The default light Khatwa palette, derived from the production tokens.
   static final ShareQrPalette khatwa = ShareQrPalette(
     background: KhatwaColors.lightCard,
     gradientStart: KhatwaColors.heroDeep,
     gradientMid: KhatwaColors.emerald,
-    gradientEnd: Color.lerp(
-      KhatwaColors.emerald,
-      KhatwaColors.successBright,
-      0.24,
-    )!,
+    gradientEnd: const Color(0xFF1E8A70),
+    waveLight: Colors.white,
+    waveDark: const Color(0xFF04231D),
     nameColor: KhatwaColors.heroDeep,
-    borderColor: KhatwaColors.gold.withValues(alpha: 0.38),
-    iconRing: KhatwaColors.gold,
+    borderColor: KhatwaColors.gold.withValues(alpha: 0.32),
   );
+
+  /// The night palette: a dark quiet tile with bright mint modules.
+  static final ShareQrPalette dark = ShareQrPalette(
+    background: KhatwaColors.darkCard,
+    gradientStart: const Color(0xFFF2FFF9),
+    gradientMid: const Color(0xFFB7F7E3),
+    gradientEnd: KhatwaColors.emeraldBright,
+    waveLight: Colors.white,
+    waveDark: const Color(0xFF04241E),
+    nameColor: KhatwaColors.darkInk,
+    borderColor: KhatwaColors.gold.withValues(alpha: 0.42),
+  );
+
+  /// The matching palette for [brightness].
+  static ShareQrPalette of(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : khatwa;
 }
 
 /// The measured geometry of one square QR badge.
@@ -81,13 +99,16 @@ class ShareQrGeometry {
       modules * module,
       modules * module,
     );
-    // 13×13 modules in the middle, centred on the code: enough room for the
-    // app icon and its name while keeping finders, timing and alignment clear.
+    // A compact 9×9-module clearing in the middle, fitted around the app
+    // icon and name: enough room for both while keeping finders, timing and
+    // alignment clear and leaving more of the code intact.
+    const clearingModules = 9;
+    const clearingStart = (modules - clearingModules) ~/ 2;
     final clearingRect = Rect.fromLTWH(
-      qrRect.left + 10 * module,
-      qrRect.top + 10 * module,
-      13 * module,
-      13 * module,
+      qrRect.left + clearingStart * module,
+      qrRect.top + clearingStart * module,
+      clearingModules * module,
+      clearingModules * module,
     );
     return ShareQrGeometry._(
       badgeRect: badgeRect,
@@ -133,8 +154,8 @@ ShareQrCenterLayout _centerLayout(
   String appName,
   ShareQrPalette palette,
 ) {
-  final maxTextWidth = clearing.width * 0.82;
-  var fontSize = clearing.width * 0.21;
+  final maxTextWidth = clearing.width * 0.86;
+  var fontSize = clearing.width * 0.20;
   TextPainter measure(double size) => TextPainter(
     text: TextSpan(
       text: appName,
@@ -156,8 +177,8 @@ ShareQrCenterLayout _centerLayout(
     fontSize *= maxTextWidth / name.width;
     name = measure(fontSize);
   }
-  final iconSize = clearing.width * 0.50;
-  final gap = clearing.width * 0.055;
+  final iconSize = clearing.width * 0.44;
+  final gap = clearing.width * 0.05;
   final total = iconSize + gap + name.height;
   final top = clearing.top + (clearing.height - total) / 2;
   final iconRect = Rect.fromCenter(
@@ -233,7 +254,10 @@ void paintShareQrBadge(
     ..strokeCap = StrokeCap.round
     ..isAntiAlias = true;
 
-  // Finder patterns: rounded outer ring, quiet inner ring, centre dot.
+  // Finder centres: rounded outer ring, quiet inner ring, centre dot. They are
+  // painted in one layer with the modules so the wave overlay lands only on
+  // the code itself and never on the white quiet areas.
+  final finders = <(Rect, Rect)>[];
   for (final origin in <Offset>[
     Offset.zero,
     Offset((qr.size - 7).toDouble(), 0),
@@ -246,21 +270,28 @@ void paintShareQrBadge(
       module * 7,
     );
     final inner = outer.deflate(module);
-    canvas
-      ..drawRRect(
-        RRect.fromRectAndRadius(outer, Radius.circular(module * 2)),
-        fill,
-      )
-      ..drawRRect(
-        RRect.fromRectAndRadius(inner, Radius.circular(module * 1.35)),
-        Paint()..color = colors.background,
-      )
-      ..drawCircle(outer.center, module * 1.5, fill);
+    finders.add((outer, inner));
   }
 
   bool inFinder(int x, int y) {
     final last = qr.size - 7;
     return (x < 7 && y < 7) || (x >= last && y < 7) || (x < 7 && y >= last);
+  }
+
+  canvas.saveLayer(qrRect, Paint());
+  for (final (outer, _) in finders) {
+    final ring = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(RRect.fromRectAndRadius(outer, Radius.circular(module * 2)))
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          outer.deflate(module),
+          Radius.circular(module * 1.35),
+        ),
+      );
+    canvas
+      ..drawPath(ring, fill)
+      ..drawCircle(outer.center, module * 1.5, fill);
   }
 
   // Rounded modules: one dot per dark module plus rounded bridges to its
@@ -283,26 +314,61 @@ void paintShareQrBadge(
     }
   }
 
-  // Centre clearing: clean quiet patch for the app icon and name.
+  // The gradient carries a soft white and black wave over the green; srcATop
+  // keeps every wave pixel inside the modules and finders, never the quiet
+  // tile around them.
+  _paintRibbon(
+    canvas,
+    qrRect,
+    vertical: 0.30,
+    amplitude: 0.085,
+    thickness: qrRect.width * 0.10,
+    color: colors.waveLight,
+    alpha: 0.22,
+    flip: false,
+  );
+  _paintRibbon(
+    canvas,
+    qrRect,
+    vertical: 0.62,
+    amplitude: 0.070,
+    thickness: qrRect.width * 0.075,
+    color: colors.waveLight,
+    alpha: 0.10,
+    flip: true,
+  );
+  _paintRibbon(
+    canvas,
+    qrRect,
+    vertical: 0.50,
+    amplitude: 0.090,
+    thickness: qrRect.width * 0.11,
+    color: colors.waveDark,
+    alpha: 0.24,
+    flip: true,
+  );
+  canvas.restore();
+
+  // Carve the finders' white inner rings after the wave so they stay crisp.
+  for (final (_, inner) in finders) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(inner, Radius.circular(module * 1.35)),
+      Paint()..color = colors.background,
+    );
+  }
+
+  // Compact centre clearing: no visible frame, just a fitted quiet patch.
   final clearing = geometry.clearingRect;
   final clearingRRect = RRect.fromRectAndRadius(
     clearing,
-    Radius.circular(clearing.width * 0.26),
+    Radius.circular(clearing.width * 0.30),
   );
-  canvas
-    ..drawRRect(clearingRRect, Paint()..color = colors.background)
-    ..drawRRect(
-      clearingRRect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max<double>(1, module * 0.07)
-        ..color = colors.borderColor,
-    );
+  canvas.drawRRect(clearingRRect, Paint()..color = colors.background);
 
   final center = _centerLayout(clearing, appName, colors);
   if (drawIcon) {
     final iconRect = center.iconRect;
-    final iconRadius = Radius.circular(iconRect.width * 0.28);
+    final iconRadius = Radius.circular(iconRect.width * 0.26);
     final iconRRect = RRect.fromRectAndRadius(iconRect, iconRadius);
     if (appIcon != null) {
       canvas
@@ -321,17 +387,55 @@ void paintShareQrBadge(
         )
         ..restore();
     }
-    canvas.drawRRect(
-      iconRRect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max<double>(1.2, iconRect.width * 0.04)
-        ..color = colors.iconRing,
-    );
   }
   if (drawName) {
     center.namePainter.paint(canvas, center.nameOffset);
   }
+}
+
+/// One soft wave ribbon laid across the QR code with [BlendMode.srcATop].
+void _paintRibbon(
+  Canvas canvas,
+  Rect rect, {
+  required double vertical,
+  required double amplitude,
+  required double thickness,
+  required Color color,
+  required double alpha,
+  required bool flip,
+}) {
+  final w = rect.width;
+  final h = rect.height;
+  final base = rect.top + h * vertical;
+  final amp = h * amplitude * (flip ? -1 : 1);
+  final path = Path()
+    ..moveTo(rect.left - w * 0.08, base + amp)
+    ..cubicTo(
+      rect.left + w * 0.22,
+      base - amp,
+      rect.left + w * 0.36,
+      base + amp * 1.25,
+      rect.left + w * 0.52,
+      base,
+    )
+    ..cubicTo(
+      rect.left + w * 0.70,
+      base - amp * 1.1,
+      rect.left + w * 0.82,
+      base + amp,
+      rect.right + w * 0.08,
+      base - amp * 0.6,
+    );
+  canvas.drawPath(
+    path,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = thickness
+      ..strokeCap = StrokeCap.round
+      ..color = color.withValues(alpha: alpha)
+      ..blendMode = BlendMode.srcATop
+      ..isAntiAlias = true,
+  );
 }
 
 /// A widget wrapper for [paintShareQrBadge] used inside Flutter artwork (the
@@ -357,7 +461,7 @@ class ShareQrBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = palette ?? ShareQrPalette.khatwa;
+    final colors = palette ?? ShareQrPalette.of(Theme.of(context).brightness);
     final geometry = ShareQrGeometry.of(Rect.fromLTWH(0, 0, size, size));
     final center = _centerLayout(geometry.clearingRect, appName, colors);
     return SizedBox.square(
@@ -371,26 +475,12 @@ class ShareQrBadge extends StatelessWidget {
           ),
           Positioned.fromRect(
             rect: center.iconRect,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(
-                  center.iconRect.width * 0.28,
-                ),
-                border: Border.all(
-                  color: colors.iconRing,
-                  width: math.max<double>(1.2, center.iconRect.width * 0.04),
-                ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(
-                  center.iconRect.width * 0.28,
-                ),
-                child: Image.asset(
-                  'assets/icon/app_icon.png',
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.high,
-                ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(center.iconRect.width * 0.26),
+              child: Image.asset(
+                'assets/icon/app_icon.png',
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
               ),
             ),
           ),

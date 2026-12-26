@@ -179,6 +179,38 @@ void main() {
     expect(cancelled, 1);
   });
 
+  testWidgets('the progress pill page number follows the finger live', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        SizedBox(
+          width: 360,
+          child: ReaderProgressPill(
+            theme: readerThemeLight,
+            page: 20,
+            onSeek: (_) {},
+            onSeekStart: () {},
+            onSeekEnd: () {},
+            onQuickSettings: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('20'), findsOneWidget);
+    final slider = find.byType(Slider);
+    final gesture = await tester.startGesture(tester.getCenter(slider));
+    await gesture.moveBy(const Offset(70, 0));
+    await tester.pump();
+    final preview = tester.widget<Slider>(slider).value.round();
+    expect(preview, isNot(20));
+    expect(find.text('$preview'), findsOneWidget);
+    expect(find.text('20'), findsNothing);
+    await gesture.up();
+    await tester.pump();
+  });
+
   testWidgets('top chrome leaves exactly 6dp between title and tools', (
     tester,
   ) async {

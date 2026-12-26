@@ -7,6 +7,7 @@ import 'package:khatwa/features/mushaf/application/tafsir_providers.dart';
 import 'package:khatwa/features/mushaf/data/qcf_data.dart';
 import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_glass_sheet.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/tafsir_highlight.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -28,17 +29,16 @@ Future<void> showTafsirSheet(
   ReaderTheme? readerTheme,
 }) {
   if (locations.isEmpty) return Future<void>.value();
-  final dark =
-      readerTheme?.isDark ?? Theme.of(context).brightness == Brightness.dark;
-  return showKhatwaModalBottomSheet<void>(
+  final theme = readerTheme ?? mushafGlassThemeOf(context);
+  return showMushafGlassSheet<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: dark ? const Color(0xFF12211C) : const Color(0xFFFDFEFD),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+    theme: theme,
+    maxHeightFactor: 0.84,
+    builder: (context) => TafsirSheet(
+      locations: locations,
+      page: page,
+      readerTheme: readerTheme ?? theme,
     ),
-    builder: (context) =>
-        TafsirSheet(locations: locations, page: page, readerTheme: readerTheme),
   );
 }
 
@@ -75,6 +75,46 @@ class TafsirAyah {
   /// The ayah's plain text, whole — including when the mushaf splits it
   /// across two printed pages.
   String get text => words.map((word) => word.text).join(' ');
+}
+
+/// The copied/shared text for one tafsir entry: the ayah plus its selected
+/// tafsir, with the book named as the member sees it in the picker.
+String tafsirShareText({
+  required AppLocalizations l10n,
+  required bool arabic,
+  required TafsirAyah? entry,
+  required TafsirManifest? manifest,
+  required String? sourceId,
+}) {
+  if (entry == null) return '';
+  final names = mushafSurahNames(l10n);
+  final name = entry.surah >= 1 && entry.surah <= names.length
+      ? names[entry.surah - 1]
+      : '';
+  final source = manifest?.byId(sourceId ?? '');
+  final book = source?.shortNameFor(arabic: arabic) ?? '';
+  final buffer = StringBuffer()
+    ..writeln('$name ${entry.ayah}')
+    ..writeln(entry.text)
+    ..writeln();
+  if (book.isNotEmpty) {
+    buffer
+      ..writeln(book)
+      ..writeln();
+  }
+  buffer.writeln(entry.tafsir ?? l10n.tafsirMissing);
+  if (source != null) {
+    buffer
+      ..writeln()
+      ..writeln(
+        l10n.tafsirEdition(
+          source.publisherFor(arabic: arabic),
+          source.editionFor(arabic: arabic),
+        ),
+      )
+      ..writeln(l10n.tafsirAttribution);
+  }
+  return buffer.toString().trim();
 }
 
 /// The tafsir sheet: ONE ayah at a time, in the approved v4 composition.
@@ -202,35 +242,15 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     return entries[_index.clamp(0, entries.length - 1)];
   }
 
-  /// The whole copied/shared message: the shown ayah, its tafsir, and the
-  /// source it came from.
-  String _asText(AppLocalizations l10n, bool arabic) {
-    final entry = _current;
-    if (entry == null) return '';
-    final names = mushafSurahNames(l10n);
-    final name = entry.surah >= 1 && entry.surah <= names.length
-        ? names[entry.surah - 1]
-        : '';
-    final buffer = StringBuffer()
-      ..writeln('$name ${entry.ayah}')
-      ..writeln(entry.text)
-      ..writeln()
-      ..writeln(entry.tafsir ?? l10n.tafsirMissing);
-    final source = _manifest?.byId(_sourceId ?? '');
-    if (source != null) {
-      buffer
-        ..writeln()
-        ..writeln(_edition(l10n, source, arabic))
-        ..writeln(l10n.tafsirAttribution);
-    }
-    return buffer.toString().trim();
-  }
-
-  String _edition(AppLocalizations l10n, TafsirSource source, bool arabic) =>
-      l10n.tafsirEdition(
-        source.publisherFor(arabic: arabic),
-        source.editionFor(arabic: arabic),
-      );
+  /// The whole copied/shared message: the shown ayah, the tafsir the member
+  /// selected (named as الميسّر / المختصر), and the source it came from.
+  String _asText(AppLocalizations l10n, bool arabic) => tafsirShareText(
+    l10n: l10n,
+    arabic: arabic,
+    entry: _current,
+    manifest: _manifest,
+    sourceId: _sourceId,
+  );
 
   Future<void> _copy(bool arabic) async {
     if (_current == null) return;
@@ -281,101 +301,93 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.78,
         ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
-          child: ColoredBox(
-            color: colors.sheet,
-            child: Stack(
-              children: <Widget>[
-                Positioned(
-                  top: -90,
-                  right: -70,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 230,
-                      height: 230,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: <Color>[
-                            colors.emerald.withValues(
-                              alpha: dark ? 0.30 : 0.10,
-                            ),
-                            colors.emerald.withValues(alpha: 0),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: -70,
-                  left: -80,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 200,
-                      height: 200,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: <Color>[
-                            colors.gold.withValues(alpha: dark ? 0.16 : 0.08),
-                            colors.gold.withValues(alpha: 0),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Center(
-                        child: Container(
-                          width: 44,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: colors.border,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      _Header(
-                        title: l10n.tafsirTitle,
-                        subtitle: _surahLabel(l10n),
-                        manifest: manifest,
-                        sourceId: _sourceId,
-                        arabic: arabic,
-                        colors: colors,
-                        onPick: _pick,
-                        onCopy: () => unawaited(_copy(arabic)),
-                        onShare: () => unawaited(_share(arabic)),
-                        copyTooltip: l10n.copy,
-                        shareTooltip: l10n.share,
-                      ),
-                      const SizedBox(height: 22),
-                      Flexible(child: _body(l10n, colors)),
-                      if (_entries != null && _entries!.length > 1) ...<Widget>[
-                        const SizedBox(height: 16),
-                        _AyahNav(
-                          entries: _entries!,
-                          index: _index,
-                          colors: colors,
-                          previousTooltip: l10n.readerPrevAyah,
-                          nextTooltip: l10n.readerNextAyah,
-                          onSelect: _selectAyah,
-                        ),
+        child: Stack(
+          children: <Widget>[
+            Positioned(
+              top: -90,
+              right: -70,
+              child: IgnorePointer(
+                child: Container(
+                  width: 230,
+                  height: 230,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: <Color>[
+                        colors.emerald.withValues(alpha: dark ? 0.24 : 0.08),
+                        colors.emerald.withValues(alpha: 0),
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              top: -70,
+              left: -80,
+              child: IgnorePointer(
+                child: Container(
+                  width: 200,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: <Color>[
+                        colors.gold.withValues(alpha: dark ? 0.14 : 0.07),
+                        colors.gold.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: colors.border.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _Header(
+                    title: l10n.tafsirTitle,
+                    subtitle: _surahLabel(l10n),
+                    manifest: manifest,
+                    sourceId: _sourceId,
+                    arabic: arabic,
+                    colors: colors,
+                    onPick: _pick,
+                    onCopy: () => unawaited(_copy(arabic)),
+                    onShare: () => unawaited(_share(arabic)),
+                    copyTooltip: l10n.copy,
+                    shareTooltip: l10n.share,
+                  ),
+                  const SizedBox(height: 18),
+                  Flexible(child: _body(l10n, colors)),
+                  if (_entries != null && _entries!.length > 1) ...<Widget>[
+                    const SizedBox(height: 14),
+                    _AyahNav(
+                      entries: _entries!,
+                      index: _index,
+                      colors: colors,
+                      previousTooltip: l10n.readerPrevAyah,
+                      nextTooltip: l10n.readerNextAyah,
+                      onSelect: _selectAyah,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/tafsir_providers.dart';
+import 'package:khatwa/features/mushaf/data/qcf_data.dart';
+import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
 import 'package:khatwa/features/mushaf/data/tafsir_store.dart';
 import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -215,6 +217,35 @@ void main() {
     );
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2));
+  });
+
+  testWidgets('shared tafsir text includes the ayah and names the book', (
+    tester,
+  ) async {
+    await tester.pumpWidget(sheet());
+    await settle(tester);
+    final l10n = AppLocalizations.of(tester.element(find.byType(TafsirSheet)));
+    final manifest = TafsirManifest.fromJson(
+      jsonDecode(_manifest) as Map<String, Object?>,
+    );
+    const entry = TafsirAyah(
+      location: '2:1',
+      surah: 2,
+      ayah: 1,
+      words: <QcfAyahWord>[],
+      tafsir: 'تفسير المختصر للآية الأولى',
+    );
+    final text = tafsirShareText(
+      l10n: l10n,
+      arabic: true,
+      entry: entry,
+      manifest: manifest,
+      sourceId: 'mukhtasar',
+    );
+    expect(text, contains('البقرة 1'));
+    expect(text, contains('المختصر'));
+    expect(text, contains('تفسير المختصر للآية الأولى'));
+    expect(text, contains('مركز تفسير'));
   });
 
   testWidgets('a large system font wraps, it never overflows', (tester) async {

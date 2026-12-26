@@ -108,19 +108,25 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   /// button never invents a page.
   Future<void> _openTodaysWird() async {
     final l10n = AppLocalizations.of(context);
+    String? groupId;
+    String? assignmentId;
     int? startPage;
+    int? endPage;
     try {
       final group = await ref.read(currentGroupProvider.future);
       if (group != null) {
         final view = await ref.read(todayWirdProvider(group.id).future);
+        groupId = group.id;
+        assignmentId = view.assignment?.id;
         startPage = view.startPage;
+        endPage = view.endPage;
       }
     } on Object {
       // Offline with nothing cached: fall through to the honest note.
       startPage = null;
     }
     if (!mounted) return;
-    if (startPage == null) {
+    if (startPage == null || groupId == null) {
       KhatwaToast.show(
         context,
         title: l10n.noWirdYet,
@@ -130,7 +136,18 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
       );
       return;
     }
-    unawaited(_openPage(startPage));
+    final first = startPage;
+    final last = endPage ?? startPage;
+    unawaited(
+      openMushafReader(
+        context,
+        initialPage: first,
+        wirdPages: <int>[for (var page = first; page <= last; page++) page],
+        wirdStart: first,
+        assignmentId: assignmentId,
+        groupId: groupId,
+      ),
+    );
   }
 
   void _openSurah(int surah) {
@@ -335,6 +352,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                               showMushafBookmarksSheet(
                                 context,
                                 onOpenPage: _openPage,
+                                onOpenAyah: (location) =>
+                                    unawaited(_openAyahLocation(location)),
                               ),
                             ),
                             onLastReading: () => _openPage(currentPage),

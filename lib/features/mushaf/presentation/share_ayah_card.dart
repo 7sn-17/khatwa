@@ -40,7 +40,7 @@ abstract final class MushafAyahCard {
 
   /// The QR badge's size: the app icon and name live inside its centre, so
   /// the card carries one unified mark instead of repeating both.
-  static const double qrSize = 220;
+  static const double qrSize = 196;
 
   /// The slogan's type size.
   static const double sloganSize = 28;
@@ -199,6 +199,7 @@ abstract final class MushafAyahCard {
         rect: Rect.fromLTWH((width - qrSize) / 2, qrY, qrSize, qrSize),
         appName: appName,
         appIcon: icon,
+        palette: ShareQrPalette.khatwa,
       );
       sloganPainter.paint(
         canvas,

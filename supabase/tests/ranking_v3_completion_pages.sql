@@ -98,8 +98,8 @@ begin
     into x, y, z, w
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('1.1 a completed 5-page wird credits 5 pages and 21 points at once',
-    x = 5 and y = 21 and z = 5 and w = 1,
+  values ('1.1 a completed 5-page wird credits 5 pages and 11 points at once',
+    x = 5 and y = 11 and z = 5 and w = 1,
     format('pages=%s points=%s wird_pages=%s streak=%s', x, y, z, w));
 
   -- Completing again is idempotent and changes nothing.
@@ -128,7 +128,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('2.1 a completed 4-page bid credits 4 extra pages immediately',
-    x = 9 and y = 25 and z = 4 and w = 4,
+    x = 9 and y = 15 and z = 4 and w = 4,
     format('pages=%s points=%s extra_pages=%s extra_points=%s',
       x, y, z, w));
 
@@ -178,7 +178,7 @@ begin
   execute 'reset role';
   insert into t_check (name, ok, detail)
   values ('3.4 the points board follows the completed day',
-    fr.place = 1 and fr.value = 25, format('place=%s value=%s',
+    fr.place = 1 and fr.value = 15, format('place=%s value=%s',
       fr.place, fr.value));
 
   perform set_config('request.jwt.claims',
@@ -203,7 +203,7 @@ begin
   from public.global_points_days where user_id = ub and day = today;
   insert into t_check (name, ok, detail)
   values ('4.1 the same page completed in two groups counts once',
-    x = 5 and y = 21 and z = 5,
+    x = 5 and y = 11 and z = 5,
     format('pages=%s points=%s wird_pages=%s', x, y, z));
 
   -- ===== 5. Undo takes the credited pages back ============================
@@ -223,7 +223,7 @@ begin
   from public.global_points_days where user_id = uc and day = today;
   insert into t_check (name, ok, detail)
   values ('5.1 undo removes the completed pages and points from the day',
-    x = 5 and y = 21 and z = 0 and w = 0,
+    x = 5 and y = 11 and z = 0 and w = 0,
     format('before=%s/%s after=%s/%s', x, y, z, w));
 
   -- ===== 6. Frozen days cannot be completed ==============================
@@ -266,7 +266,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('8.1 backfill credits past completions blocked by the 30s rule',
-    x = 9 and y = 25
+    x = 9 and y = 15
       and (j ->> 'users_fixed')::int >= 1
       and (j ->> 'days_fixed')::int >= 1
       and (j ->> 'assignments_backfilled')::int >= 1

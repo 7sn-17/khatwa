@@ -143,12 +143,12 @@ begin
     into x, y, z, w, v1, v2, v3
   from public.global_points_days where user_id = ua and day = d1;
   insert into t_check (name, ok, detail)
-  values ('2.1 5-page wird + morning/evening + streak 3 = 42 (ceil sqrt 3 = 2)',
-    x = 42 and y = 5 and z = 20 and w = 0 and v1 = 20 and v2 = 2 and v3 = 0,
+  values ('2.1 5-page wird + morning/evening + streak 3 = 32 (no completion bonus)',
+    x = 32 and y = 5 and z = 10 and w = 0 and v1 = 20 and v2 = 2 and v3 = 0,
     format('points=%s pages=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1, v2, v3));
 
-  -- Example 2: 20-page wird + streak day 10 = 60.
+  -- Example 2: 20-page wird + streak day 10 = 44.
   insert into public.daily_assignments (
     group_id, user_id, assignment_date, start_page, end_page,
     due_start_page, due_end_page, status, completed_at
@@ -171,12 +171,12 @@ begin
     into x, y, z, w, v1
   from public.global_points_days where user_id = ub and day = d2;
   insert into t_check (name, ok, detail)
-  values ('2.2 20-page wird + streak 10 = 54 (ceil sqrt 10 = 4)',
-    x = 54 and y = 50 and z = 0 and w = 0 and v1 = 4,
+  values ('2.2 20-page wird + streak 10 = 44 (ceil sqrt 10 = 4)',
+    x = 44 and y = 40 and z = 0 and w = 0 and v1 = 4,
     format('points=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1));
 
-  -- Example 3: 10-page wird + 15 extra + half morning + sleep = 56.
+  -- Example 3: 10-page wird + 15 extra + half morning + sleep = 46.
   insert into public.daily_assignments (
     id, group_id, user_id, assignment_date, start_page, end_page,
     due_start_page, due_end_page, status, completed_at
@@ -218,23 +218,24 @@ begin
     into x, y, z, w, v1, v2
   from public.global_points_days where user_id = uc and day = d3;
   insert into t_check (name, ok, detail)
-  values ('2.3 10-page wird + 15 extra + half morning + sleep = 56',
-    x = 56 and y = 25 and z = 30 and w = 15 and v1 = 10 and v2 = 1,
+  values ('2.3 10-page wird + 15 extra + half morning + sleep = 46',
+    x = 46 and y = 25 and z = 20 and w = 15 and v1 = 10 and v2 = 1,
     format('points=%s pages=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1, v2));
 
-  -- Wird not completed: pages earn nothing, adhkar still count.
+  -- Live-read pages earn due-page points before completion; adhkar still count.
   insert into public.daily_assignments (
     group_id, user_id, assignment_date, start_page, end_page,
     due_start_page, due_end_page, status
   )
   values (g, ua, d4, 1, 5, 1, 5, 'pending');
   insert into public.page_reads (
-    user_id, day, page, group_id, first_shown_at, counted_at
+    user_id, day, page, group_id, first_shown_at, counted_at, is_live
   )
   select ua, d4, p, g,
     ((d4 + time '09:50') at time zone 'Asia/Damascus'),
-    ((d4 + time '09:51') at time zone 'Asia/Damascus')
+    ((d4 + time '09:51') at time zone 'Asia/Damascus'),
+    true
   from generate_series(1, 5) p;
   insert into public.adhkar_item_completions (
     user_id, day, category, item_id, repeat_count, total_items,
@@ -251,8 +252,8 @@ begin
   select points, wird_points, adhkar_points into x, y, z
   from public.global_points_days where user_id = ua and day = d4;
   insert into t_check (name, ok, detail)
-  values ('2.4 incomplete wird earns no page/streak points, adhkar 10',
-    x = 10 and y = 0 and z = 10,
+  values ('2.4 live-read due pages earn page points before completion; adhkar 10',
+    x = 20 and y = 10 and z = 10,
     format('points=%s wird=%s adhkar=%s', x, y, z));
 
   -- Freeze day earns no daily points at all.
@@ -280,7 +281,7 @@ begin
     coalesce(x, 0) = 0 and coalesce(y, 0) = 0,
     format('points=%s adhkar=%s', x, y));
 
-  -- Component caps: 50 wird + 30 extra + 25 adhkar + unlimited streak
+  -- Component caps: 40 wird + 30 extra + 25 adhkar + unlimited streak
   -- (ceil sqrt 12 = 4 here), counted pages capped at 60.
   insert into public.daily_assignments (
     id, group_id, user_id, assignment_date, start_page, end_page,
@@ -333,7 +334,7 @@ begin
   from public.global_points_days where user_id = ud and day = d6;
   insert into t_check (name, ok, detail)
   values ('2.6 component caps and counted pages cap at 60',
-    x = 109 and y = 60 and z = 50 and w = 30 and v1 = 25 and v2 = 4,
+    x = 99 and y = 60 and z = 40 and w = 30 and v1 = 25 and v2 = 4,
     format('points=%s pages=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1, v2));
 

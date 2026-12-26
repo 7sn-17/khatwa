@@ -276,13 +276,13 @@ void main() {
       );
       expect(geometry.moduleSize, 10);
       expect(geometry.qrRect, const Rect.fromLTWH(40, 40, 330, 330));
-      expect(geometry.clearingRect, const Rect.fromLTWH(140, 140, 130, 130));
+      expect(geometry.clearingRect, const Rect.fromLTWH(160, 160, 90, 90));
       // Four modules of quiet zone on every side.
       expect(geometry.qrRect.left - geometry.badgeRect.left, 40);
       expect(geometry.badgeRect.right - geometry.qrRect.right, 40);
       final reserved = _reservedMap();
-      for (var y = 10; y < 23; y++) {
-        for (var x = 10; x < 23; x++) {
+      for (var y = 12; y < 21; y++) {
+        for (var x = 12; x < 21; x++) {
           expect(
             reserved[y][x],
             isFalse,
@@ -302,7 +302,7 @@ void main() {
         var hit = false;
         for (var bit = 0; bit < 8; bit++) {
           final (x, y) = decoded.dataModules[codeword * 8 + bit];
-          if (x >= 10 && x < 23 && y >= 10 && y < 23) hit = true;
+          if (x >= 12 && x < 21 && y >= 12 && y < 21) hit = true;
         }
         if (hit) damaged[block]++;
       }

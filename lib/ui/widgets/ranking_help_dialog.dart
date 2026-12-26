@@ -136,7 +136,7 @@ class _PointsTab extends StatelessWidget {
                   height: 8,
                   child: Row(
                     children: [
-                      Expanded(flex: 50, child: ColoredBox(color: t.pri)),
+                      Expanded(flex: 40, child: ColoredBox(color: t.pri)),
                       Expanded(flex: 30, child: ColoredBox(color: t.gold)),
                       Expanded(
                         flex: 25,
@@ -175,11 +175,6 @@ class _PointsTab extends StatelessWidget {
           icon: LucideIcons.history,
           title: l10n.rankingHelpPointBacklog,
           value: l10n.rankingHelpPointBacklogValue,
-        ),
-        _HelpRow(
-          icon: LucideIcons.circleCheck,
-          title: l10n.rankingHelpWirdFinish,
-          value: l10n.rankingHelpWirdFinishValue,
         ),
         const SizedBox(height: 14),
         _SectionHeading(
