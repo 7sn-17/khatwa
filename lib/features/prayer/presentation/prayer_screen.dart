@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show HapticFeedback;
 
+import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
@@ -13,7 +14,6 @@ import 'package:khatwa/features/prayer/presentation/prayer_share_image.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
 import 'package:khatwa/features/prayer/presentation/widgets_gallery.dart';
-import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -233,7 +233,6 @@ class _HeaderState extends State<_Header> {
   Future<void> _shareToday() async {
     if (_sharing) return;
     final c = widget.controller;
-    final l10n = AppLocalizations.of(context);
     final today = DateTime(c.now.year, c.now.month, c.now.day);
     setState(() => _sharing = true);
     try {
@@ -252,20 +251,20 @@ class _HeaderState extends State<_Header> {
         times: <Prayer, DateTime>{
           for (final prayer in obligatoryPrayers) prayer: c.today[prayer],
         },
-        appName: l10n.appTitle,
+        appName: AppConstants.appNameAr,
       );
       final ok = await PrayerTimesShare.share(data: data);
       if (!mounted || ok) return;
       KhatwaToast.show(
         context,
-        title: l10n.prayerShareFailed,
+        title: 'تعذّر إنشاء صورة مواقيت الصلاة. حاول مرة أخرى.',
         type: ToastType.error,
       );
     } on Object {
       if (!mounted) return;
       KhatwaToast.show(
         context,
-        title: l10n.prayerShareFailed,
+        title: 'تعذّر إنشاء صورة مواقيت الصلاة. حاول مرة أخرى.',
         type: ToastType.error,
       );
     } finally {
@@ -278,7 +277,6 @@ class _HeaderState extends State<_Header> {
     final fg = widget.onHero
         ? KhatwaTokens.dark.ink
         : KhatwaTokens.of(context).ink;
-    final l10n = AppLocalizations.of(context);
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -312,7 +310,7 @@ class _HeaderState extends State<_Header> {
                       ),
                     )
                   : Icon(LucideIcons.share2, color: fg),
-              tooltip: l10n.prayerShareTooltip,
+              tooltip: 'مشاركة مواقيت اليوم',
               onPressed: _sharing ? null : _shareToday,
             ),
             IconButton(

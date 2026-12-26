@@ -2636,8 +2636,6 @@
   "notificationsKhatmahSub": "تقدّم الختمة وإتمامها",
   "notificationsStreak": "السلسلة",
   "notificationsStreakSub": "السلسلة والتنبيه قبل انكسارها والتجميد وحصيلة الأسبوع",
-  "prayerShareTooltip": "مشاركة مواقيت اليوم",
-  "prayerShareFailed": "تعذّر إنشاء صورة مواقيت الصلاة. حاول مرة أخرى.",
   "notificationsPrefsFailed": "تعذّر تحميل إعدادات الإشعارات. حاول مرة أخرى.",
   "notificationsPrefsSaveFailed": "تعذّر حفظ التغيير. حاول مرة أخرى.",
   "notificationsAlwaysOnNote": "التحذيرات وإعلانات المجموعة تصلك دائمًا.",
