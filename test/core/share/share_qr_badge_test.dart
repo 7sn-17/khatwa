@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   test('the default palette is a dark gradient on a light ground', () {
-    final palette = ShareQrPalette.khatwa;
+    const palette = ShareQrPalette.khatwa;
     expect(palette.background.computeLuminance(), greaterThan(0.8));
     expect(palette.finder.computeLuminance(), lessThan(0.1));
     expect(palette.gradientStart, isNot(palette.gradientEnd));
@@ -15,7 +15,7 @@ void main() {
   });
 
   test('the dark palette uses bright modules on a dark ground', () {
-    final palette = ShareQrPalette.dark;
+    const palette = ShareQrPalette.dark;
     expect(palette.background.computeLuminance(), lessThan(0.1));
     expect(palette.finder.computeLuminance(), greaterThan(0.7));
     expect(palette.gradientStart, isNot(palette.gradientEnd));
@@ -162,11 +162,11 @@ void main() {
               child: ShareQrBadge(
                 size: 220,
                 palette: ShareQrPalette(
-                  background: Color(0xFFFFFFFF),
-                  finder: Color(0xFF000000),
-                  gradientStart: Color(0xFF041F18),
-                  gradientMid: Color(0xFF0B5E45),
-                  gradientEnd: Color(0xFF15A97C),
+                  background: Color(0xFFFDFBF7),
+                  finder: Color(0xFF0A1A15),
+                  gradientStart: Color(0xFF05251D),
+                  gradientMid: Color(0xFF0D6B50),
+                  gradientEnd: Color(0xFF1A9A76),
                 ),
               ),
             ),
