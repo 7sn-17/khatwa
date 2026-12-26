@@ -535,8 +535,8 @@ class _CertificateArtwork extends StatelessWidget {
             style: KhatwaText.meta(muted),
           ),
           const SizedBox(height: KhatwaSpace.card),
-          Center(
-            child: const ShareQrBadge(
+          const Center(
+            child: ShareQrBadge(
               key: ValueKey<String>('certificate_qr'),
               size: 112,
               palette: ShareQrPalette.dark,
