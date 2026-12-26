@@ -48,11 +48,11 @@ class RecitationCard extends ConsumerStatefulWidget {
   static const String positionYKey = 'mushaf.recitation.card.y';
 
   /// The card's own width, before a narrow phone caps it.
-  static const double preferredWidth = 344;
+  static const double preferredWidth = 336;
 
   /// A first guess at the card's height, used for one frame before the real
   /// one is measured, so the card never flickers off the screen.
-  static const double estimatedHeight = 148;
+  static const double estimatedHeight = 164;
 
   @override
   ConsumerState<RecitationCard> createState() => _RecitationCardState();
@@ -223,14 +223,16 @@ class _Card extends StatelessWidget {
         : '';
     final ayah = state.location?.split(':').last;
     final reference = ayah == null ? surahName : '$surahName $ayah';
+    final reciterLine = state.reciter?.style?.trim() ?? '';
     return ReaderGlass(
       theme: theme,
-      radius: 22,
+      radius: 24,
+      blurred: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
+            padding: const EdgeInsets.fromLTRB(12, 11, 6, 0),
             child: Row(
               children: <Widget>[
                 // The drag affordance: the one thing on the card that says
@@ -238,13 +240,14 @@ class _Card extends StatelessWidget {
                 Icon(Lu.ellipsisVertical, size: 16, color: muted),
                 const SizedBox(width: 6),
                 Container(
-                  width: 30,
-                  height: 30,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: active.withValues(alpha: 0.16),
+                    color: active.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
+                    border: Border.all(color: active.withValues(alpha: 0.24)),
                   ),
-                  child: Icon(Lu.waves, size: 16, color: active),
+                  child: Icon(Lu.waves, size: 17, color: active),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -256,11 +259,15 @@ class _Card extends StatelessWidget {
                         state.preparing ? l10n.listenPreparing : reference,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.rowTitle(fg).copyWith(fontSize: 13.5),
+                        style: KhatwaText.rowTitle(
+                          fg,
+                        ).copyWith(fontSize: 14.5, fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       Text(
-                        state.reciter?.label ?? '',
+                        reciterLine.isEmpty
+                            ? (state.reciter?.label ?? '')
+                            : reciterLine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: KhatwaText.meta(muted).copyWith(fontSize: 11.5),
@@ -279,23 +286,19 @@ class _Card extends StatelessWidget {
               ],
             ),
           ),
-          // The reciter is a control of its own, named and chevroned: the
-          // member never has to guess that a sheikh's name is a button.
+          // The reciter is a control of its own: one full-width named pill
+          // with the microphone, the reader's name and a chevron.
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _ReciterButton(
-                label: state.reciter?.label ?? l10n.reciters,
-                theme: theme,
-                enabled: onChooseReciter != null,
-                onTap: onChooseReciter,
-              ),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: _ReciterButton(
+              label: state.reciter?.label ?? l10n.reciters,
+              theme: theme,
+              enabled: onChooseReciter != null,
+              onTap: onChooseReciter,
             ),
           ),
-          const SizedBox(height: 6),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 9),
             child: state.failed
                 ? _FailedRow(l10n: l10n, theme: theme, onRetry: onRetry)
                 : _Transport(
@@ -306,17 +309,16 @@ class _Card extends StatelessWidget {
                     onSkip: onSkip,
                   ),
           ),
-          // How far through the ayah the voice is: a hairline, never a
-          // second slider. Full width and 3 px so it is visible on every
-          // screen density.
+          // How far through the ayah the voice is: a calm full-width hairline
+          // with its own track, never a second slider.
           SizedBox(
             width: double.infinity,
-            height: 3,
+            height: 4,
             child: LinearProgressIndicator(
               key: const ValueKey('recitation_progress'),
               value: state.ayahProgress,
-              minHeight: 3,
-              backgroundColor: Colors.transparent,
+              minHeight: 4,
+              backgroundColor: fg.withValues(alpha: 0.08),
               color: theme.glassDark ? const Color(0xFFE3B95C) : kReaderGold,
             ),
           ),
@@ -351,37 +353,35 @@ class _ReciterButton extends StatelessWidget {
       button: true,
       label: l10n.reciters,
       child: Container(
+        width: double.infinity,
         decoration: BoxDecoration(
-          color: fg.withValues(alpha: theme.glassDark ? 0.10 : 0.08),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: fg.withValues(alpha: theme.glassDark ? 0.18 : 0.12),
-          ),
+          color: color.withValues(alpha: theme.glassDark ? 0.12 : 0.09),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.24)),
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: enabled ? onTap : null,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(14),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 8, 6),
+              padding: const EdgeInsetsDirectional.fromSTEB(11, 8, 10, 8),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(Lu.volume2, size: 14, color: color),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 190),
+                  Icon(Lu.volume2, size: 16, color: color),
+                  const SizedBox(width: 8),
+                  Expanded(
                     child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: KhatwaText.meta(color)
-                          .copyWith(fontWeight: FontWeight.w600),
+                      style: KhatwaText.rowTitle(
+                        color,
+                      ).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                   ),
-                  const SizedBox(width: 2),
-                  Icon(Lu.chevronDown, size: 14, color: color),
+                  const SizedBox(width: 6),
+                  Icon(Lu.chevronDown, size: 16, color: color),
                 ],
               ),
             ),

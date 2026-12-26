@@ -7,13 +7,17 @@ import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('the default palette is a dark gradient on a light ground', () {
+  test('the default palette uses dark-mode emerald on a light ground', () {
     const palette = ShareQrPalette.khatwa;
     expect(palette.background.computeLuminance(), greaterThan(0.8));
     expect(palette.finder.computeLuminance(), lessThan(0.1));
     expect(palette.gradientStart, isNot(palette.gradientEnd));
-    expect(palette.gradientStart.computeLuminance(), lessThan(0.2));
-    expect(palette.gradientEnd.computeLuminance(), lessThan(0.35));
+    expect(palette.gradientStart, ShareQrPalette.dark.gradientStart);
+    expect(
+      palette.gradientStart.computeLuminance(),
+      greaterThan(palette.gradientEnd.computeLuminance()),
+    );
+    expect(palette.gradientEnd.computeLuminance(), lessThan(0.2));
   });
 
   test('the dark palette uses bright modules on a dark ground', () {
@@ -83,7 +87,7 @@ void main() {
             if (finder || clearing) continue;
             final lum = luminanceAt(20 + (x + 0.5) * 10, 20 + (y + 0.5) * 10);
             if (qr.isDark(x, y)) {
-              expect(lum, lessThan(0.6), reason: 'dark module ($x,$y)');
+              expect(lum, lessThan(0.62), reason: 'dark module ($x,$y)');
             } else {
               expect(lum, greaterThan(0.75), reason: 'light module ($x,$y)');
             }

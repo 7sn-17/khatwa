@@ -124,6 +124,7 @@ class RecitationController extends _$RecitationController {
   int? _loadedChapter;
   bool _advancing = false;
   bool _playWanted = true;
+  bool _ownerSeen = false;
   int _navigation = 0;
   Duration? _pendingSeek;
   Reciter _reciter = reciterById(null);
@@ -180,6 +181,7 @@ class RecitationController extends _$RecitationController {
     final chosen = reciter ?? _reciter;
     _reciter = chosen;
     _playWanted = true;
+    _ownerSeen = false;
     final chapter = int.parse(location.split(':').first);
     state = RecitationState(
       reciter: chosen,
@@ -284,6 +286,7 @@ class RecitationController extends _$RecitationController {
     _loadedChapter = null;
     _advancing = false;
     _playWanted = true;
+    _ownerSeen = false;
     cursor.value = null;
     if (_playback.owner == 'recitation' || _playback.owner == null) {
       await _playback.stop(owner: 'recitation');
@@ -375,9 +378,14 @@ class RecitationController extends _$RecitationController {
   }
 
   void _onSnapshot(KhatwaPlaybackSnapshot snapshot) {
+    if (snapshot.owner == 'recitation') _ownerSeen = true;
     if (snapshot.owner == null && snapshot.idle && state.active) {
-      // Stopped from the notification/lock screen (or probably freed): close
-      // the recitation UI to match the gone media card.
+      // The first native service boot emits an owner-less idle state before
+      // the load that follows. Treating that as a stop made the newly opened
+      // recitation card flash and vanish until the member tapped again; only a
+      // genuine stop after this session's owner was observed closes the UI.
+      if (!_ownerSeen) return;
+      _ownerSeen = false;
       _timings = null;
       _loadedChapter = null;
       _advancing = false;

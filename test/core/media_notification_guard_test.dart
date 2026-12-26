@@ -69,6 +69,18 @@ void main() {
     );
   });
 
+  test('a first owner-less idle snapshot cannot close the recitation card', () {
+    final controller = File(
+      'lib/features/mushaf/application/recitation_controller.dart',
+    ).readAsStringSync();
+    expect(controller, contains('bool _ownerSeen = false;'));
+    expect(
+      controller,
+      contains("if (snapshot.owner == 'recitation') _ownerSeen = true;"),
+    );
+    expect(controller, contains('if (!_ownerSeen) return;'));
+  });
+
   test('manifest declares the media service and media-button receiver', () {
     expect(patcher, contains('foregroundServiceType="mediaPlayback"'));
     expect(patcher, contains('androidx.media3.session.MediaSessionService'));

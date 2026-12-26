@@ -10,6 +10,7 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/badge_info_dialog.dart';
 import 'package:khatwa/ui/widgets/design/badge_stats_grid.dart';
 import 'package:khatwa/ui/widgets/design/badges.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -58,6 +59,7 @@ void main() {
     expect(find.text(l10n.badgeInfoMeaning), findsOneWidget);
     expect(find.text(l10n.badgeInfoHowTo), findsOneWidget);
     expect(find.text(l10n.badgeInfoRemaining(1)), findsOneWidget);
+    expect(find.byIcon(LucideIcons.award), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
