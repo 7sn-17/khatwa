@@ -374,7 +374,20 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   real high-res crop from `CropGeometry.sourceRect`), never raw upload +
   `BoxFit.cover`. Shared exports wait for painted frame, verify exact size and
   complete PNG `IEND`, retry smaller; mushaf page boundary captured not screen;
-  fail with one sentence.
+  fail with one sentence. **Every shared image** (adhkar card, ayah card, page
+  footer, prayer times, khatmah certificate) carries the unified Khatwa QR badge
+  (`lib/core/share/share_qr_badge.dart` + pure-Dart `qr_code.dart`, version 4-H,
+  `https://7sn-17.github.io`): gradient app-colour rounded modules, rounded
+  finders, four-module quiet zone, app icon centred above the app name in a
+  cleared middle; no repeated app icon/name lockups, always light quiet tile,
+  and every share payload is image-only (no caption/subject/text). The QR
+  encoder has zero imports/dependencies; adding it is OTA-safe.
+- **Invitation copy:** `AppConstants.referralShareAr` lists the key features
+  (daily group wird, mushaf with tafsir/listening, adhkar/duas, prayer times,
+  ranking/badges/statistics) and links the website `https://7sn-17.github.io`
+  (never an APK link); `AppConstants.shareInviteAr` is the group invitation with
+  the group name, group code and the same website link. `AppConstants.websiteUrl`
+  is the one website constant.
 
 ## Cloud resources
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
@@ -487,7 +500,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
 - **Push tiers:** see notifications above.
 - **Queued notifications:** statement-level trigger once per transaction;
   never per-row; never rely on caller poke.
-- **Phone notification channels (2026-12-26):** fresh MAX-importance identities so every push/local alert is heads-up even on existing installs: `khatwa_activity_v2` (sender v27 + manifest default), `wird_reminders_v2`, `prayer_notifications_v2`, `adhkar_reminders_v1`; foreground in-app banner stays. Local adhkar reminders: three fixed Damascus times (07:00/17:00/21:30), one persisted «تذكير الأذكار» switch (default on), payload taps open that reading screen; Profile shows `my_adhkar_stats()` morning/evening streaks + completed days. Prayer header share draws today's image-only PNG (1080×1600, verified complete) with date/location/five times/app mark. Mushaf tab `_Pressable` uses `StackFit.passthrough` so page/surah/juz cards fill their press cell. Duas gateway/category screens use clean borderless centred `DuaScreenHeader` (no image/header) and door cards share the `.985` press spring; ranking chips order النقاط، الصفحات، الختمات، السلسلة، الدعوات.
+- **Phone notification channels (2026-12-26):** fresh MAX-importance identities so every push/local alert is heads-up even on existing installs: `khatwa_activity_v2` (sender v27 + manifest default), `wird_reminders_v2`, `prayer_notifications_v2`, `adhkar_reminders_v1`; foreground in-app banner stays. Local adhkar reminders: three fixed Damascus times (07:00/17:00/21:30), one persisted «تذكير الأذكار» switch (default on), payload taps open that reading screen; Profile shows `my_adhkar_stats()` morning/evening streaks + completed days. Prayer header share draws today's image-only PNG (1080×1600, verified complete) with date/location/five times and the unified QR badge. Mushaf tab `_Pressable` uses `StackFit.passthrough` so page/surah/juz cards fill their press cell. Duas gateway/category screens use clean borderless centred `DuaScreenHeader` (no image/header) and door cards share the `.985` press spring; door cards wrap their decorative circle in `ClipRRect` (`Clip.antiAlias`) inside the card's 22 radius so no square corner edge shows; ranking chips order النقاط، الصفحات، الختمات، السلسلة، الدعوات.
 - **Sender deployment:** `send-notifications` `verify_jwt: false` pinned
   `supabase/config.toml`; check `list_edge_functions` after deploy; 401 in
   `net._http_response` = setting; never write `failed` rows (inbox `sent` with

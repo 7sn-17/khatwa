@@ -32,7 +32,7 @@ A group wird app: a group of friends chooses a daily number of pages, and the ap
 ### 1.4 Out of Scope in This Document
 - Screen and interface design (a later, separate phase).
 - iOS and Apple Login (the app will not be published on Apple).
-- A website or Domain (no Domain will be bought, Cloudflare will not be used, and no infrastructure will be prepared for it).
+- Building or buying a website or Domain (no Domain will be bought, Cloudflare will not be used, and no infrastructure will be prepared for it). The static public landing page `https://7sn-17.github.io` is linked only from share copy and QR codes.
 - Making money in any form.
 - Audio and translation inside the reader (advanced phases, if any, in a later document). **Tafsir is no longer out of scope:** since 2026-12-16 the reader carries two bundled tafsir books (الميسر and المختصر), read offline from the selection — see `docs/mushaf-reader.md`.
 - Details of the khatmah certificate (left for the end).
@@ -170,7 +170,7 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 
 ### 6.2 Invite and Joining
 - **Invite by code only.** A 6-digit code.
-- **No invite link.** There is no website and no Domain, so there is no link.
+- **No direct invite link.** An invitation carries the group code and the public website link (`https://7sn-17.github.io`), never a link that joins automatically.
 - With the code the person **asks** to join, and the admin approves or refuses (owner's decision, 2026-12-09; before this the code joined immediately). The admin can still kick afterwards.
 - The admin can regenerate the code with one press, and the old code stops working immediately.
 - Joining a public group: from the list of public groups, without a code, and joining is immediate, with no approval.

@@ -58,6 +58,29 @@ void main() {
     expect(gatewayTitle.textAlign, TextAlign.center);
   });
 
+  testWidgets('every door clips its decorative circle to the rounded card', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 5000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final content = (await tester.runAsync(AdhkarContent.load))!;
+
+    await tester.pumpWidget(_app(DuaCategoriesScreen(content: content)));
+    await tester.pumpAndSettle();
+    final door = find.byKey(const ValueKey('dua_door_distress'));
+    expect(door, findsOneWidget);
+    final clipFinder = find.descendant(
+      of: door,
+      matching: find.byType(ClipRRect),
+    );
+    expect(clipFinder, findsOneWidget);
+    final clip = tester.widget<ClipRRect>(clipFinder);
+    expect(clip.borderRadius, BorderRadius.circular(22));
+    expect(clip.clipBehavior, Clip.antiAlias);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a door opens its own supplications in the shared card layout', (
     tester,
   ) async {

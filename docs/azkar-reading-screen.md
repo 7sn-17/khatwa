@@ -123,9 +123,10 @@ From this checkout (no Flutter SDK) only `./tool/preflight.sh` runs locally.
 
 The reading footer is now a floating bar; counters start at the required count
 and decrement to 0 (stored internally as completed taps); the default font is
-the smallest step; share sends a rendered card PNG with the app mark (not plain
-text). See `docs/adhkar-screen.md` → *1.2.1 reading polish* and the 2026-12-25
-card layout section.
+the smallest step; share sends a rendered card PNG with the unified QR badge
+(app icon, app name and website) beside the collection/count plate — no repeated
+app icon or name — and never plain text. See `docs/adhkar-screen.md` → *1.2.1
+reading polish* and the 2026-12-25 card layout section.
 
 
 ## 1.3.2 OTA — حفظ التقدّم اليومي

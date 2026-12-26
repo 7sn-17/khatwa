@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:khatwa/core/media/png_check.dart';
+import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -93,12 +94,26 @@ class CertificateSheet extends StatefulWidget {
   /// The facts to draw.
   final CertificateData data;
 
+  /// The image-only share payload: the PNG alone, no caption or subject.
+  static ShareParams shareParamsFor(File file) =>
+      ShareParams(files: <XFile>[XFile(file.path, mimeType: 'image/png')]);
+
   /// Opens the certificate for one archived round as a sheet.
-  static Future<void> show(BuildContext context, CertificateData data) =>
-      showKhatwaSheet<void>(
+  static Future<void> show(BuildContext context, CertificateData data) async {
+    try {
+      await precacheImage(
+        const AssetImage('assets/icon/app_icon.png'),
         context,
-        builder: (_) => CertificateSheet(data: data),
       );
+    } on Object {
+      // The badge still paints its QR, name and icon ring if the asset fails.
+    }
+    if (!context.mounted) return;
+    await showKhatwaSheet<void>(
+      context,
+      builder: (_) => CertificateSheet(data: data),
+    );
+  }
 
   @override
   State<CertificateSheet> createState() => _CertificateSheetState();
@@ -214,13 +229,7 @@ class _CertificateSheetState extends State<CertificateSheet> {
         final file = File('${dir.path}/$_fileName');
         await file.writeAsBytes(bytes, flush: true);
         if (!mounted) return;
-        await SharePlus.instance.share(
-          ShareParams(
-            files: <XFile>[XFile(file.path)],
-            subject: strings.certificateShareSubject(widget.data.group),
-            text: strings.certificateShareSubject(widget.data.group),
-          ),
-        );
+        await SharePlus.instance.share(CertificateSheet.shareParamsFor(file));
       } else {
         final dir = await getApplicationDocumentsDirectory();
         final file = File('${dir.path}/$_fileName');
@@ -524,6 +533,14 @@ class _CertificateArtwork extends StatelessWidget {
             strings.certificateClosing,
             textAlign: TextAlign.center,
             style: KhatwaText.meta(muted),
+          ),
+          const SizedBox(height: KhatwaSpace.card),
+          Center(
+            child: ShareQrBadge(
+              key: const ValueKey<String>('certificate_qr'),
+              size: 124,
+              appName: strings.appName,
+            ),
           ),
         ],
       ),

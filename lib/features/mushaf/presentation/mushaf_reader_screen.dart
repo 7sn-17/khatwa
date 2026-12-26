@@ -787,7 +787,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
   Future<void> _sharePage() async {
     final l10n = AppLocalizations.of(context);
     KhatwaToast.show(context, title: l10n.readerSharePreparing);
-    final file = await renderPageForSharing(_captureKeyFor(_page), page: _page);
+    final file = await renderPageForSharing(
+      _captureKeyFor(_page),
+      page: _page,
+      appName: l10n.appName,
+    );
     if (!mounted) return;
     if (file == null) {
       KhatwaToast.show(
@@ -799,10 +803,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen> {
     }
     try {
       await SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
-          subject: l10n.readerPageOf(l10n.page, _page, kMushafPageCount),
-        ),
+        ShareParams(files: <XFile>[XFile(file.path, mimeType: 'image/png')]),
       );
     } on Object {
       if (!mounted) return;

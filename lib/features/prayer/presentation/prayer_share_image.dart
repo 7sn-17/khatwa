@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/media/png_check.dart';
+import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
@@ -198,8 +199,8 @@ abstract final class PrayerTimesShare {
       );
       const pinSize = 38.0;
       const pinGap = 14.0;
-      final pillHeight = math.max(location.height + 34, 78.0);
-      final pillWidth = width - 150;
+      final pillHeight = math.max(location.height + 34, 78);
+      const pillWidth = width - 150;
       final pillRect = Rect.fromCenter(
         center: Offset(width / 2, y + pillHeight / 2),
         width: pillWidth,
@@ -361,54 +362,29 @@ abstract final class PrayerTimesShare {
         _drawPrayerIcon(canvas, prayer, iconCenter, tokens.gold2);
       }
 
-      // Footer lockup: the app mark + its name, always at the bottom.
-      const footerTop = height - 180;
+      // Footer: one unified QR badge carries the app icon, its name and the
+      // website, so the footer no longer repeats a separate mark lockup.
+      const qrSize = 224.0;
+      final qrRect = Rect.fromLTWH(
+        (width - qrSize) / 2,
+        height - qrSize - 30,
+        qrSize,
+        qrSize,
+      );
       canvas.drawRect(
         Rect.fromCenter(
-          center: const Offset(width / 2, footerTop - 26),
+          center: Offset(width / 2, qrRect.top - 26),
           width: 190,
           height: 2,
         ),
         Paint()..color = tokens.gold.withValues(alpha: 0.45),
       );
-      const iconSize = 76.0;
-      final appName = _text(
-        data.appName,
-        TextStyle(
-          fontFamily: sans,
-          fontSize: 45,
-          fontWeight: FontWeight.w800,
-          color: tokens.ink,
-        ),
-        maxWidth: 400,
-        align: TextAlign.right,
-        maxLines: 1,
+      paintShareQrBadge(
+        canvas,
+        rect: qrRect,
+        appName: data.appName,
+        appIcon: appIcon,
       );
-      const gap = 18.0;
-      final lockupWidth = iconSize + gap + appName.width;
-      final left = (width - lockupWidth) / 2;
-      final iconTop = footerTop + (appName.height - iconSize) / 2;
-      canvas
-        ..save()
-        ..clipRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(left, iconTop, iconSize, iconSize),
-            const Radius.circular(20),
-          ),
-        )
-        ..drawImageRect(
-          appIcon,
-          Rect.fromLTWH(
-            0,
-            0,
-            appIcon.width.toDouble(),
-            appIcon.height.toDouble(),
-          ),
-          Rect.fromLTWH(left, iconTop, iconSize, iconSize),
-          Paint(),
-        )
-        ..restore();
-      appName.paint(canvas, Offset(left + iconSize + gap, footerTop));
 
       final image = await recorder.endRecording().toImage(
         width.round(),

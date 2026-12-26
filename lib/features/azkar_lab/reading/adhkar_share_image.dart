@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/media/png_check.dart';
+import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
@@ -16,9 +17,9 @@ import 'package:share_plus/share_plus.dart';
 ///
 /// The image is drawn with a `PictureRecorder` rather than captured from the
 /// reading list: it is always complete, never clipped by the viewport, and its
-/// footer carries the app mark beside the dhikr's collection name and
-/// repetition count. Light and dark follow the active production tokens passed
-/// in `palette`.
+/// footer pairs the app QR badge (icon, name and website) with the dhikr's
+/// collection name and repetition count. Light and dark follow the active
+/// production tokens passed in `palette`.
 abstract final class AdhkarCardShare {
   const AdhkarCardShare._();
 
@@ -106,29 +107,37 @@ abstract final class AdhkarCardShare {
             textAlign: TextAlign.center,
           )..layout(maxWidth: width - padding * 2));
 
-    // The footer names the dhikr's collection (or, when a caller has no
-    // title, the app) and states its repetition count. It replaces the old
-    // bare «خطوة» caption; the app icon stays as the mark.
-    final heading = (title == null || title.trim().isEmpty)
-        ? appName
-        : title.trim();
+    // The QR badge already carries the app icon and name, so the footer plate
+    // keeps only the dhikr's collection name (when it adds information) and
+    // its repetition count. No repeated mark beside it.
+    const qrSize = 172.0;
+    const footerMargin = 38.0;
+    const plateGap = 20.0;
+    final availablePlateWidth = width - footerMargin * 2 - qrSize - plateGap;
+    final maxTextWidth = availablePlateWidth - 44;
+    final headingText = title?.trim() ?? '';
+    final heading = headingText.isEmpty || headingText == appName.trim()
+        ? null
+        : headingText;
     final countText = item.repeat == 1
         ? 'تُقال مرة واحدة'
         : 'تُقال ${_arabicDigits(item.repeat)} مرات';
-    final footerHeading = TextPainter(
-      text: TextSpan(
-        text: heading,
-        style: TextStyle(
-          fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: 29,
-          fontWeight: FontWeight.w800,
-          color: palette.textPrimary,
-        ),
-      ),
-      textDirection: TextDirection.rtl,
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(maxWidth: width - 280);
+    final footerHeading = heading == null
+        ? null
+        : (TextPainter(
+            text: TextSpan(
+              text: heading,
+              style: TextStyle(
+                fontFamily: 'IBM Plex Sans Arabic',
+                fontSize: 29,
+                fontWeight: FontWeight.w800,
+                color: palette.textPrimary,
+              ),
+            ),
+            textDirection: TextDirection.rtl,
+            maxLines: 1,
+            ellipsis: '…',
+          )..layout(maxWidth: maxTextWidth));
     final footerCount = TextPainter(
       text: TextSpan(
         text: countText,
@@ -142,7 +151,7 @@ abstract final class AdhkarCardShare {
       textDirection: TextDirection.rtl,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: width - 280);
+    )..layout(maxWidth: maxTextWidth);
 
     const topInset = 160.0;
     const footerGap = 28.0;
@@ -171,7 +180,7 @@ abstract final class AdhkarCardShare {
         AdhkarAssets.cornerOrnament(variant),
         targetWidth: 220,
       );
-      appIcon = await _assetImage('assets/icon/app_icon.png', targetWidth: 72);
+      appIcon = await _assetImage('assets/icon/app_icon.png', targetWidth: 144);
 
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
@@ -261,17 +270,20 @@ abstract final class AdhkarCardShare {
         notePainter.paint(canvas, Offset((width - notePainter.width) / 2, y));
       }
 
-      // The footer: app icon + the dhikr's collection name and repetition
-      // count, on a quiet card-coloured plate over the artwork band.
-      const iconSize = 52.0;
-      const gap = 12.0;
-      final textWidth = math.max(footerHeading.width, footerCount.width);
-      final plateW = 22 + iconSize + gap + textWidth + 22;
-      const plateH = 96.0;
+      // The footer: the unified QR badge on the left (RTL end) and the dhikr's
+      // collection name + repetition count on a quiet plate to its right, both
+      // inside the artwork band.
+      final double textWidth = math.max(
+        footerHeading?.width ?? 0.0,
+        footerCount.width,
+      );
+      final double plateW = math.max<double>(textWidth + 44, 240);
+      final double plateH = footerHeading == null ? 96.0 : 112.0;
+      final footerBottom = height - 34;
       final plate = RRect.fromRectAndRadius(
         Rect.fromLTWH(
-          width - plateW - 38,
-          height - plateH - 34,
+          width - plateW - footerMargin,
+          footerBottom - plateH,
           plateW,
           plateH,
         ),
@@ -289,28 +301,31 @@ abstract final class AdhkarCardShare {
             ..strokeWidth = 1.2
             ..color = palette.divider,
         );
-      if (appIcon != null) {
-        final ix = width - plateW - 38 + 22;
-        final iy = height - plateH - 34 + (plateH - iconSize) / 2;
-        canvas.drawImageRect(
-          appIcon,
-          Rect.fromLTWH(
-            0,
-            0,
-            appIcon.width.toDouble(),
-            appIcon.height.toDouble(),
-          ),
-          Rect.fromLTWH(ix, iy, iconSize, iconSize),
-          Paint(),
-        );
+      paintShareQrBadge(
+        canvas,
+        rect: Rect.fromLTWH(
+          footerMargin,
+          footerBottom - qrSize,
+          qrSize,
+          qrSize,
+        ),
+        appName: appName,
+        appIcon: appIcon,
+      );
+      final textX = width - plateW - footerMargin + 22;
+      final double footerTextHeight =
+          (footerHeading == null ? 0.0 : footerHeading.height + 4) +
+          footerCount.height;
+      final footerTop = footerBottom - plateH + (plateH - footerTextHeight) / 2;
+      if (footerHeading != null) {
+        footerHeading.paint(canvas, Offset(textX, footerTop));
       }
-      final textX = width - plateW - 38 + 22 + iconSize + gap;
-      final footerTextHeight = footerHeading.height + 4 + footerCount.height;
-      final footerTop = height - plateH - 34 + (plateH - footerTextHeight) / 2;
-      footerHeading.paint(canvas, Offset(textX, footerTop));
       footerCount.paint(
         canvas,
-        Offset(textX, footerTop + footerHeading.height + 4),
+        Offset(
+          textX,
+          footerTop + (footerHeading == null ? 0.0 : footerHeading.height + 4),
+        ),
       );
 
       canvas

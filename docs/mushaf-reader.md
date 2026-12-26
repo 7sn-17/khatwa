@@ -204,18 +204,22 @@ where they landed.
 - **The page**: captured from the page's own `RepaintBoundary` — the paper, the
   surah band, the basmala and the lines, and **never** the chrome or the
   selection bar — at `pixelRatio: 3`, so the shared image is the page the member
-  is looking at. Nothing is re-drawn and nothing is a screenshot of the screen.
-  The export waits for the fonts, verifies the PNG is whole, and says one honest
-  sentence when it is not.
+  is looking at. Nothing on the page itself is re-drawn or overlaid; a compact
+  paper footer is appended below it with the unified Khatwa QR badge (app icon,
+  app name and `https://7sn-17.github.io`, pure-Dart version 4-H, gradient,
+  rounded modules, four-module quiet zone). The export verifies the composed
+  PNG is whole and says one honest sentence when it is not; the share payload is
+  the PNG alone (no caption or subject).
 - **An ayah**: `presentation/share_ayah_card.dart` renders a card — the selected
   ayahs in their own page font (verse-end medallions included), their reference,
-  one gold hairline, and «خطوة» + the tagline with the app's mark. It is painted
-  with a `PictureRecorder`, not captured from a widget, so the export cannot
-  depend on what happens to be on screen and its geometry can be tested.
-  **The card is the image** (owner, 2026-12-16c): the paper runs edge to edge
-  with no inner rule and no letterboxing, and the whole composition is centred —
-  so a short ayah keeps a card of its own proportions instead of being pushed to
-  the top of a void.
+  one gold hairline, the unified QR badge with the app icon and name in its
+  centre, and the tagline. It is painted with a `PictureRecorder`, not captured
+  from a widget, so the export cannot depend on what happens to be on screen and
+  its geometry can be tested. **The card is the image** (owner, 2026-12-16c):
+  the paper runs edge to edge with no inner rule and no letterboxing, and the
+  whole composition is centred — so a short ayah keeps a card of its own
+  proportions instead of being pushed to the top of a void. The share payload is
+  the PNG alone.
 
 ## Tafsir
 
@@ -628,7 +632,9 @@ the one reader everywhere, and it takes effect the next time the reader opens.
 9. **Grid**: الصفحات shows 604 tiles with page numbers and surah names; the last
    page names the three short surahs.
 10. **Share**: «مشاركة الصفحة كصورة» gives the page with no chrome and no
-    selection; the ayah card carries the reference and the app's mark.
+    selection, plus a QR footer below the page; the ayah card carries the
+    reference, the tagline and the QR badge (icon, name and website). Both send
+    the image alone.
 11. **Reader chrome + menu**: tap the page to show the floating glass top row
     (close, title capsule, tools with a 6dp gap) and progress pill; open the
     three-dot panel and exercise all seven items (appearance, go-to page field/

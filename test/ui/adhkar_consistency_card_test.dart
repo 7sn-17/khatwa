@@ -45,11 +45,10 @@ void main() {
     sleepDays: 5,
     afterPrayerStreak: 4,
     afterPrayerDays: 9,
-    wakingStreak: 0,
     wakingDays: 3,
   );
 
-  testWidgets('shows every dhikr category except du\'a in one compact table', (
+  testWidgets("shows every dhikr category except du'a in one compact table", (
     tester,
   ) async {
     await tester.pumpWidget(app(const AdhkarConsistencyCard(stats: stats)));

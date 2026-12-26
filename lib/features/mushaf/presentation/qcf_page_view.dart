@@ -843,10 +843,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     }
     try {
       await SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[XFile(file.path, mimeType: 'image/png')],
-          subject: reference,
-        ),
+        ShareParams(files: <XFile>[XFile(file.path, mimeType: 'image/png')]),
       );
     } on Object {
       if (!mounted) return;
