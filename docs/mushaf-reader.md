@@ -620,18 +620,35 @@ the one reader everywhere, and it takes effect the next time the reader opens.
    tap selects the ayah; drag each handle to extend ayah by ayah, across lines;
    «نسخ» gives the plain text with the reference; «مشاركة» gives the card.
 7. **Bookmarks**: «علامة» marks the selection and a ribbon appears in the margin;
-   the sheet lists the ayah, jumps to it with the ayah selected, and deletes it.
+   the sheet lists the ayah, jumps to it with the ayah selected (including when
+   the ayah is on the page already open), and deletes it. A page bookmark jumps
+   to its page.
 8. **Search**: type `الرحمن` — the ayah results appear and a tap lands on the page
    with the ayah highlighted. A single letter is not searched.
 9. **Grid**: الصفحات shows 604 tiles with page numbers and surah names; the last
    page names the three short surahs.
 10. **Share**: «مشاركة الصفحة كصورة» gives the page with no chrome and no
     selection; the ayah card carries the reference and the app's mark.
-11. **Night mode**: switch while the reader is open — the page takes the theme's
-    colours with no reload and keeps its page and zoom.
-12. **Storage**: after the update, the retired `mushaf_hafs_v1` folder is gone
+11. **Reader chrome + menu**: tap the page to show the floating glass top row
+    (close, title capsule, tools with a 6dp gap) and progress pill; open the
+    three-dot panel and exercise all seven items (appearance, go-to page field/
+    surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
+    settings). Copy page confirms with a toast.
+12. **Reader themes**: pick each of the nine themes — paper, ink, header/footer
+    underlines and chrome glass change only inside the reader, the selected
+    circle has a gold ring, and the choice survives closing/reopening. The app
+    theme stays unchanged.
+13. **Tafsir sheet v4**: select an ayah and tap «تفسير» — content-sized sheet
+    over dimmed mushaf, one ayah in Amiri with gold number medallion, source
+    capsule الميسّر/المختصر beside copy/share, highlighted tafsir, numbered dots
+    and arrows in RTL order. Switch books and navigate dots; copy/share act on
+    the shown ayah.
+14. **Page turn feel**: turn pages quickly with chrome hidden — the page follows
+    the finger 1:1 with no warm-up burst; commit lands on settle and position is
+    saved.
+15. **Storage**: after the update, the retired `mushaf_hafs_v1` folder is gone
     and the phone has not kept two copies of the mushaf.
-13. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
+16. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
     page, and nothing in them loads a page font.
 
 ## Sequential reading and the completion card (updated 2026-12-19)

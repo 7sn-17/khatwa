@@ -1031,7 +1031,6 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           Expanded(
             child: Align(

@@ -25,6 +25,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
 import 'package:khatwa/features/mushaf/presentation/reader_chrome.dart';
 import 'package:khatwa/features/mushaf/presentation/recitation_card.dart';
+import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';

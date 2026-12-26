@@ -328,7 +328,7 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -525,9 +525,7 @@ class _Header extends StatelessWidget {
             if (sources.isNotEmpty)
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: (constraints.maxWidth - 98)
-                      .clamp(120.0, 360.0)
-                      .toDouble(),
+                  maxWidth: (constraints.maxWidth - 98).clamp(120.0, 360.0),
                 ),
                 child: Container(
                   padding: const EdgeInsets.all(4),
@@ -628,7 +626,7 @@ class _SourceSegment extends StatelessWidget {
           borderRadius: BorderRadius.circular(99),
           child: Container(
             constraints: const BoxConstraints(minHeight: 34),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? colors.emerald : Colors.transparent,

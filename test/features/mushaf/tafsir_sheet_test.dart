@@ -120,9 +120,9 @@ void main() {
   /// Pumps the two reads (the registry, then the surah) without waiting on an
   /// animation that deliberately never ends.
   Future<void> settle(WidgetTester tester) async {
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+    }
   }
 
   testWidgets('shows one ayah at a time with its tafsir and numbered dots', (

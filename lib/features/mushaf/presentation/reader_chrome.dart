@@ -358,31 +358,19 @@ class ReaderMenuPanel extends StatelessWidget {
         trailing: currentThemeLabel,
         onTap: onAppearance,
       ),
-      _MenuEntry(
-        icon: LucideIcons.findInPage,
-        label: l10n.goToPage,
-        onTap: onGoToPage,
-      ),
+      _MenuEntry(icon: Lu.search, label: l10n.goToPage, onTap: onGoToPage),
       _MenuEntry(
         icon: LucideIcons.bookmark,
         label: l10n.mushafBookmarksTab,
         onTap: onBookmarks,
       ),
-      _MenuEntry(
-        icon: LucideIcons.menuBook,
-        label: l10n.tafsirTitle,
-        onTap: onTafsir,
-      ),
+      _MenuEntry(icon: Lu.bookOpen, label: l10n.tafsirTitle, onTap: onTafsir),
       _MenuEntry(
         icon: LucideIcons.headphones,
         label: l10n.readerMenuRecitation,
         onTap: onRecitation,
       ),
-      _MenuEntry(
-        icon: LucideIcons.contentCopy,
-        label: l10n.readerCopyPage,
-        onTap: onCopyPage,
-      ),
+      _MenuEntry(icon: Lu.copy, label: l10n.readerCopyPage, onTap: onCopyPage),
       _MenuEntry(
         icon: LucideIcons.settings,
         label: l10n.readerQuickSettings,
@@ -480,7 +468,8 @@ class _MenuRow extends StatelessWidget {
                 ),
               ),
               if (entry.trailing != null)
-                Flexible(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 90),
                   child: Text(
                     entry.trailing!,
                     maxLines: 1,
@@ -655,7 +644,6 @@ class _ThemeChoice extends StatelessWidget {
                   10.5,
                   labelColor,
                   selected ? FontWeight.w700 : FontWeight.w500,
-                  1.2,
                 ),
               ),
             ],
@@ -767,11 +755,7 @@ class _ReaderGoToPagePanelState extends State<ReaderGoToPagePanel> {
                       shape: BoxShape.circle,
                       color: active.withValues(alpha: 0.16),
                     ),
-                    child: Icon(
-                      LucideIcons.findInPage,
-                      size: 17,
-                      color: active,
-                    ),
+                    child: Icon(Lu.search, size: 17, color: active),
                   ),
                   const SizedBox(width: 10),
                   Expanded(

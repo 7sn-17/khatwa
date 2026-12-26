@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
