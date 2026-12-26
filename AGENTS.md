@@ -63,12 +63,16 @@ product to match them.
   applies: preflight, analyze, tests, SQL suites.
 - **Release/patch notes are mandatory.** APK release: bump `version: X.Y.Z+N`
   in `pubspec.yaml`, write Arabic body in `release_notes/ar.txt` (lead line +
-  bullets + fixed closing du'a «نسأل الله أن يجعل «خطوة» عوناً لك على وردك، وأن
-  يتقبّل منك.»). OTA patch: short body in `release_notes/patch_ar.txt` (no lead
-  line/closing). Body only — never repeat a «ما الجديد» heading; no internal
-  words (migration/RPC/CI/OTA/Edge Function/database/admin/penalty/code);
-  `tool/check_release_notes.sh` enforces the forbidden list. **Owner approves
-  notes before any publication.** No release/patch without explicit approval.
+  grouped headings + fixed closing du'a «نسأل الله أن يجعل «خطوة» عوناً لك على
+  وردك، وأن يتقبّل منك.»). OTA patch: short body in
+  `release_notes/patch_ar.txt` (no lead line/closing). **Write for the member:**
+  group under a few short headings each prefixed `•`, no emoji, one or two
+  user-benefit lines per heading, no repetition, no external app/source names
+  (e.g. never name Athkari), no internal/developer detail. Body only — never
+  repeat a «ما الجديد» heading; no internal words (migration/RPC/CI/OTA/Edge
+  Function/database/admin/penalty/code); `tool/check_release_notes.sh` enforces
+  the forbidden list. **Owner approves notes before any publication.** No
+  release/patch without explicit approval.
 
 ## Commands (where Flutter exists; same as CI)
 ```

@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/badge_models.dart';
@@ -12,17 +13,21 @@ import 'package:khatwa/ui/widgets/design/badges.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  Widget app(Widget child) => MaterialApp(
-    theme: AppTheme.light,
-    locale: const Locale('ar'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const <LocalizationsDelegate<Object>>[
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    home: Scaffold(body: SingleChildScrollView(child: child)),
+  Widget app(Widget child) => ScreenUtilInit(
+    designSize: const Size(392.73, 800.73),
+    splitScreenMode: true,
+    builder: (context, _) => MaterialApp(
+      theme: AppTheme.light,
+      locale: const Locale('ar'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const <LocalizationsDelegate<Object>>[
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Scaffold(body: SingleChildScrollView(child: child)),
+    ),
   );
 
   testWidgets('badge dialog explains meaning, how to get it and progress', (

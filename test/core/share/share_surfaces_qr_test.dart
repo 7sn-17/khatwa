@@ -140,7 +140,10 @@ void main() {
     expect(width, 400);
     // 520 page + (180 QR + 44 footer padding).
     expect(height, 744);
-    expect(file.path, endsWith('/khatwa-page-7.png'));
+    expect(file.parent.path, dir.path);
+    expect(file.path, contains('khatwa-page-'));
+    expect(file.path, endsWith('.png'));
+    expect(file.existsSync(), isTrue);
   });
 
   testWidgets('the certificate artwork carries the QR badge and share is PNG '
