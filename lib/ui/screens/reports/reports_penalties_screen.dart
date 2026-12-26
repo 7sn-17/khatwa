@@ -6,6 +6,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/countdown_label.dart';
 import 'package:khatwa/data/models/admin_report.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
@@ -15,6 +16,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/member_adjust_sheet.dart';
 import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
@@ -294,6 +296,49 @@ Future<void> _openReportedMember(
       },
     ),
   ),
+  onAdjust: groupId != null
+      ? null
+      : (points, pages) => unawaited(
+          adjustMember(
+            context,
+            memberName: name,
+            currentPoints: points,
+            currentPages: pages,
+            write:
+                ({
+                  required pagesTarget,
+                  required pointsTarget,
+                  required autoPoints,
+                  required reason,
+                }) async {
+                  await ref
+                      .read(reportsRepositoryProvider)
+                      .adjustMemberTotals(
+                        userId: userId,
+                        pagesTarget: pagesTarget,
+                        pointsTarget: pointsTarget,
+                        autoPoints: autoPoints,
+                        reason: reason,
+                      );
+                },
+            onDone: () {
+              ref
+                ..invalidate(
+                  adminReportListProvider((groupId: null, status: null)),
+                )
+                ..invalidate(
+                  adminPenaltyListProvider((
+                    groupId: null,
+                    userId: null,
+                    activeOnly: true,
+                  )),
+                )
+                ..invalidate(
+                  memberProfileProvider((userId: userId, groupId: null)),
+                );
+            },
+          ),
+        ),
 );
 
 class _ReportCard extends ConsumerStatefulWidget {

@@ -3332,6 +3332,39 @@
   "profileSelfTitle": "ملفك الشخصي",
   "memberAdminActions": "Admin actions",
   "memberResetPointsAndPages": "Reset points and pages",
+  "memberAdjustPointsAndPages": "Adjust points and pages",
+  "adjustMemberTitle": "Adjust {name}'s points and pages",
+  "@adjustMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adjustHint": "Adjust points, pages or both. Reducing pages removes the newest credited pages and recomputes the affected days.",
+  "adjustCurrentTotals": "Current: {points} points · {pages} pages",
+  "@adjustCurrentTotals": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "adjustPagesLabel": "New lifetime pages total",
+  "adjustPointsLabel": "New lifetime points total",
+  "adjustAutoPoints": "Automatically deduct points for the removed pages",
+  "adjustAutoPointsHint": "When pages are reduced, the newest pages are deleted and points are recomputed; turn this off to reduce pages only or set the points total manually.",
+  "adjustPointsAutoHint": "Points are calculated automatically after the page removal.",
+  "adjustReasonHint": "Reason for the adjustment (required)",
+  "adjustNotAllowed": "You cannot adjust this member.",
+  "adjustInvalidTarget": "Enter valid non-negative numbers.",
+  "adjustInsufficientPages": "There are not enough credited pages to remove.",
+  "adjustNothingChanged": "Nothing changed: edit pages or points first.",
+  "adjustAutoRequiresReduction": "Automatic points deduction is only available when reducing pages.",
+  "adjustSaved": "Adjustment saved.",
   "boardPointsLabel": "The board's points",
   "sharedGroupsHint": "Tap a group to see this member in it",
   "resetReasonHint": "Reason for the reset (required)",
