@@ -159,12 +159,13 @@ small and faded near the top, note/reference small and faded under the dhikr).
   offline, with a fresh MAX-importance channel `adhkar_reminders_v1`. Tapping
   a reminder opens its category reading screen. See
   `docs/local-reminders-audit.md`.
-* **Profile adhkar consistency:** the Profile/Statistics area shows morning and
-  evening separately — current consecutive completed days and total completed
-  days — from `my_adhkar_stats()` over real `adhkar_item_completions` using
-  canonical category totals and server Damascus days. A day counts only when
-  the whole category is completed; today-incomplete keeps a live streak, a
-  missed yesterday resets it to zero.
+* **Statistics adhkar consistency:** the Statistics screen (not Profile) shows
+  one compact table for every dhikr category except du'a — morning, evening,
+  sleep, after prayer and waking — with current consecutive completed days and
+  total completed days from `my_adhkar_stats()` over real
+  `adhkar_item_completions` using canonical category totals and server Damascus
+  days. A day counts only when the whole category is completed; today-incomplete
+  keeps a live streak, a missed yesterday resets it to zero.
 
 ## Legacy `AdhkarScreen`
 

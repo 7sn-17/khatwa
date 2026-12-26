@@ -10,6 +10,7 @@ import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/member_profile_view.dart';
 import 'package:khatwa/ui/widgets/app_image_viewer.dart';
+import 'package:khatwa/ui/widgets/badge_info_dialog.dart';
 import 'package:khatwa/ui/widgets/design/badges.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
@@ -17,6 +18,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
+import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -635,41 +637,47 @@ class _EarnedBadgeCard extends StatelessWidget {
         : badge.repeatable
         ? l10n.profileBadgeCount(earned.count)
         : l10n.profileBadgeEarned;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: t.line),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          BadgeMedal(badge, size: 78),
-          const SizedBox(height: 2),
-          Text(
-            badge.name,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              height: 1.35,
-              color: t.ink,
-              fontFamily: AppTheme.fontFamily,
-            ),
+    return KhatwaPressScale(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showBadgeInfoDialog(context, badge: badge, earned: earned),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: t.line),
           ),
-          const SizedBox(height: 2),
-          Text(
-            counter,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: t.goldText,
-              fontFamily: AppTheme.fontFamily,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BadgeMedal(badge, size: 78),
+              const SizedBox(height: 2),
+              Text(
+                badge.name,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: t.ink,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                counter,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: t.goldText,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

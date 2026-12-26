@@ -1,4 +1,6 @@
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/data/models/badge_models.dart';
+import 'package:khatwa/ui/widgets/badge_info_dialog.dart';
 import 'package:khatwa/ui/widgets/design/badges.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,7 +128,18 @@ class _BadgeCelebrationState extends State<BadgeCelebration>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      BadgeMedal(widget.badge, size: 164),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => showBadgeInfoDialog(
+                          context,
+                          badge: widget.badge,
+                          earned: EarnedBadgeData(
+                            badgeId: widget.badge.id,
+                            count: 1,
+                          ),
+                        ),
+                        child: BadgeMedal(widget.badge, size: 164),
+                      ),
                       const SizedBox(height: 8),
                       const Text(
                         'شارة جديدة',

@@ -5,7 +5,9 @@
 **Migrations:** `20261225010000_ranking_v2_points_pages_adhkar.sql`,
 `20261225020000_ranking_v2_badges_seasons_ranking.sql`,
 `20261225030000_ranking_v2_profile_badges_reads.sql`,
-`20261226010000_ranking_v3_completion_pages.sql`.
+`20261226010000_ranking_v3_completion_pages.sql`,
+`20261226040000_backlog_pages_and_ranking_movement.sql`,
+`20261226050000_backlog_pages_no_extra_points.sql`.
 **History is never re-scored** except for the V3 repair that credits past
 completions whose pages were blocked by the old 30-second rule (see below). The
 earlier formula below describes days before 2026-12-25; days from 2026-12-25
@@ -13,22 +15,24 @@ forward use this one.
 
 ```
 Daily points (per member, once per day across all groups):
-  Wird      2 points per counted page, up to 20 pages, + 10 completion
-            (cap 50); pages earn nothing until the wird is completed
-  Extra     1 point per counted page, up to 15 pages (mazayada)
+  Wird      2 points per due page, up to 20 pages, + 10 completion
+            (cap 50); backlog pages count for pages only, 0 points; pages earn
+            nothing until the wird is completed
+  Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon, half 5)
             evening 10 (Asr–midnight, half 5)
             sleep or prayer group 5, once daily (cap 25)
-  Streak    1–10 points on the wird-completion day
-  Rewards   +30 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       absolute daily ceiling 100 (+ the two rewards)
+  Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
+  Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
+  Cap       base 105 (50 wird + 30 extra + 25 adhkar) + streak + rewards
   Pages     counted wird + extra pages, capped at 60/day
 ```
 
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
-  only same-day completion. A completed assignment credits and counts its full
-  range — today's due portion plus any backlog pages caught up — under the same
-  20-page wird cap and 60-page daily cap.
+  only same-day completion. A completed assignment credits its full range for
+  the pages board (cap 60/day), but backlog pages earn 0 points; page points use
+  only today's due portion (2/page up to 20). Streak points are unlimited but
+  sublinear (`ceil(sqrt(days))`), and the full-week bonus is 15.
 - **Completing the wird or a bid credits its pages immediately**, however the
   member read (own mushaf or in-app). A completed assignment credits every page
   in its task range, backlog included. There is no page-display timer; pages are
@@ -48,19 +52,19 @@ Daily points (per member, once per day across all groups):
   refreshes totals/badges/leader, reconciles affected closed-season badges where
   still correctable, refreshes movement snapshots, and records counts in
   `ranking_backfill_log` (also in `supabase/tests/ranking_v3_completion_pages.sql`).
-- **Invitations** confirm after the invitee completes **3 distinct days**
+- **Invitations** confirm after the invitee completes their **first wird**
   (`referral_qualifies`); both sides still receive the +5 link bonus once.
 - **Freeze:** the price stays at **100** for now. Recommendation for the owner:
   raise it to **150** (~3 typical days at the new scale instead of ~2), pending
   explicit approval — not changed in this migration.
 - **Worked examples (all verified by `supabase/tests/ranking_v2.sql` and
   `ranking_v3_completion_pages.sql`):** 5-page wird + morning/evening + streak
-  day 3 = 43; 20-page wird + streak day 10+ = 60; 10-page wird + 15 extra + half
-  morning + sleep + streak 1 = 56; a fresh completed 5-page wird credits 5 pages
-  and 21 points (10 page points + 10 completion + 1 streak) immediately; a
-  completed 4-page bid adds 4 pages and 4 points; the same page in two groups
-  counts once; undo takes the pages/points back; frozen day = 0; maximum day =
-  100.
+  day 3 (2 points) = 42; 20-page wird + streak day 10 (4 points) = 54; 10-page
+  wird + 15 extra + half morning + sleep + streak 1 = 56; a fresh completed
+  5-page wird credits 5 pages and 21 points (10 page points + 10 completion + 1
+  streak) immediately; a completed 4-page bid adds 4 pages and 4 points; the
+  same page in two groups counts once; undo takes the pages/points back; frozen
+  day = 0; base daily max 105 + streak + rewards.
 - **Ties:** primary metric, then more active days, then more pages; still equal
   share the place (`rank()`, never a UUID).
 - **Badges and seasons:** 16 server-awarded badges, repeatable season counters,

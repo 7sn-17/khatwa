@@ -3352,7 +3352,7 @@
   "adhkarStatsTitle": "انتظام الأذكار",
   "adhkarStatsStreakLabel": "سلسلة حالية",
   "adhkarStatsDaysLabel": "أيام مكتملة",
-  "adhkarStatsEmpty": "لم تُكمل أذكار الصباح أو المساء كاملةً بعد.",
+  "adhkarStatsEmpty": "لم تُكمل أي مجموعة أذكار كاملةً بعد.",
   "duaCatDistress": "الهم والقلق",
   "duaCatDistressSub": "فرجٌ وسكينةٌ للقلب",
   "duaCatProvision": "الرزق والبركة",
@@ -3503,5 +3503,13 @@
   "@readerPageOfTotal": {"placeholders":{"total":{"type":"int"}}},
   "readerGo": "انتقال",
   "readerPrevAyah": "الآية السابقة",
-  "readerNextAyah": "الآية التالية"
+  "readerNextAyah": "الآية التالية",
+  "badgeInfoMeaning": "معنى الشارة",
+  "badgeInfoHowTo": "كيف تحصل عليها",
+  "badgeInfoProgress": "تقدّمك",
+  "badgeInfoEarned": "مكتسبة",
+  "badgeInfoCurrent": "تحملها الآن",
+  "badgeInfoLocked": "لم تُكتسب بعد",
+  "badgeInfoRemaining": "باقي {count} للحصول عليها",
+  "@badgeInfoRemaining": {"placeholders":{"count":{"type":"int"}}}
 }

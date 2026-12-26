@@ -109,8 +109,10 @@ row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
 The top bar adds a share icon beside the widget and settings icons. It draws
 today's prayer-times card offline with `PictureRecorder` (1080×1600 PNG) in
 Khatwa's emerald/gold identity: localised today's date, Umm al-Qura Hijri date
-(or tabular fallback), the member's city/location, the five obligatory prayer
-times in the app's 12-hour display, and the app icon + name at the bottom. The
+(or tabular fallback), the member's city/location with a location-pin mark, the
+five obligatory prayer times in the app's 12-hour display each with its own
+vector icon (Fajr dawn, Dhuhr sun, Asr afternoon, Maghrib sunset, Isha crescent)
+in refined gradient/border containers, and the app icon + name at the bottom. The
 PNG is checked for the complete signature + `IEND` (and read back after writing)
 before `SharePlus` is called with the file alone — no caption, subject or text.
 Any render/share failure shows one honest Arabic sentence and never shares a

@@ -1,8 +1,9 @@
-/// The caller's own morning/evening adhkar consistency (`my_adhkar_stats`).
+/// The caller's own adhkar consistency for every dhikr category except du'a.
 ///
-/// Both categories are reported separately and only from completed Damascus
-/// days recorded by the server: a streak runs through today when completed, or
-/// through yesterday while today is still open; a missed yesterday resets it.
+/// Categories: morning, evening, sleep, after_prayer and waking. Only fully
+/// completed category days recorded by the server count: a streak runs through
+/// today when completed, or through yesterday while today is still open; a
+/// missed yesterday resets it to zero. Duas are deliberately excluded.
 class AdhkarStats {
   /// Creates the stats row.
   const AdhkarStats({
@@ -10,6 +11,12 @@ class AdhkarStats {
     required this.morningDays,
     required this.eveningStreak,
     required this.eveningDays,
+    this.sleepStreak = 0,
+    this.sleepDays = 0,
+    this.afterPrayerStreak = 0,
+    this.afterPrayerDays = 0,
+    this.wakingStreak = 0,
+    this.wakingDays = 0,
   });
 
   /// Decodes the single `my_adhkar_stats` row.
@@ -18,9 +25,15 @@ class AdhkarStats {
     morningDays: (json['morning_days'] as num?)?.toInt() ?? 0,
     eveningStreak: (json['evening_streak'] as num?)?.toInt() ?? 0,
     eveningDays: (json['evening_days'] as num?)?.toInt() ?? 0,
+    sleepStreak: (json['sleep_streak'] as num?)?.toInt() ?? 0,
+    sleepDays: (json['sleep_days'] as num?)?.toInt() ?? 0,
+    afterPrayerStreak: (json['after_prayer_streak'] as num?)?.toInt() ?? 0,
+    afterPrayerDays: (json['after_prayer_days'] as num?)?.toInt() ?? 0,
+    wakingStreak: (json['waking_streak'] as num?)?.toInt() ?? 0,
+    wakingDays: (json['waking_days'] as num?)?.toInt() ?? 0,
   );
 
-  /// Zero for a member with no completed adhkar days yet.
+  /// Zero for a member with no completed dhikr days yet.
   static const AdhkarStats empty = AdhkarStats(
     morningStreak: 0,
     morningDays: 0,
@@ -40,6 +53,29 @@ class AdhkarStats {
   /// Total completed evening-adhkar days.
   final int eveningDays;
 
-  /// Whether neither category has a completed day yet.
-  bool get isEmpty => morningDays == 0 && eveningDays == 0;
+  /// Current consecutive completed sleep-adhkar days.
+  final int sleepStreak;
+
+  /// Total completed sleep-adhkar days.
+  final int sleepDays;
+
+  /// Current consecutive completed after-prayer-adhkar days.
+  final int afterPrayerStreak;
+
+  /// Total completed after-prayer-adhkar days.
+  final int afterPrayerDays;
+
+  /// Current consecutive completed waking-adhkar days.
+  final int wakingStreak;
+
+  /// Total completed waking-adhkar days.
+  final int wakingDays;
+
+  /// Whether no category has a completed day yet.
+  bool get isEmpty =>
+      morningDays == 0 &&
+      eveningDays == 0 &&
+      sleepDays == 0 &&
+      afterPrayerDays == 0 &&
+      wakingDays == 0;
 }

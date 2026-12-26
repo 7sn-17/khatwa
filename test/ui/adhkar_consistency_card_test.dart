@@ -41,9 +41,15 @@ void main() {
     morningDays: 12,
     eveningStreak: 2,
     eveningDays: 7,
+    sleepStreak: 1,
+    sleepDays: 5,
+    afterPrayerStreak: 4,
+    afterPrayerDays: 9,
+    wakingStreak: 0,
+    wakingDays: 3,
   );
 
-  testWidgets('shows morning and evening streaks and totals separately', (
+  testWidgets('shows every dhikr category except du\'a in one compact table', (
     tester,
   ) async {
     await tester.pumpWidget(app(const AdhkarConsistencyCard(stats: stats)));
@@ -52,17 +58,40 @@ void main() {
       tester.element(find.byType(AdhkarConsistencyCard)),
     );
     expect(find.text(l10n.adhkarStatsTitle), findsOneWidget);
-    expect(find.byKey(const ValueKey('adhkar_stats_morning')), findsOneWidget);
-    expect(find.byKey(const ValueKey('adhkar_stats_evening')), findsOneWidget);
-    expect(find.text('12'), findsOneWidget);
-    expect(find.text('7'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text(l10n.adhkarStatsStreakLabel), findsNWidgets(2));
-    expect(find.text(l10n.adhkarStatsDaysLabel), findsNWidgets(2));
+    for (final id in <String>[
+      'morning',
+      'evening',
+      'sleep',
+      'after_prayer',
+      'waking',
+    ]) {
+      expect(find.byKey(ValueKey('adhkar_stats_$id')), findsOneWidget);
+    }
+    expect(find.text(l10n.adhkarMorning), findsOneWidget);
+    expect(find.text(l10n.adhkarEvening), findsOneWidget);
+    expect(find.text(l10n.adhkarSleep), findsOneWidget);
+    expect(find.text(l10n.adhkarAfterPrayer), findsOneWidget);
+    expect(find.text(l10n.adhkarMisc), findsOneWidget);
+    expect(find.text(l10n.adhkarDuas), findsNothing);
+    expect(find.text(l10n.adhkarStatsStreakLabel), findsOneWidget);
+    expect(find.text(l10n.adhkarStatsDaysLabel), findsOneWidget);
+    for (final value in <String>[
+      '3',
+      '12',
+      '2',
+      '7',
+      '1',
+      '5',
+      '4',
+      '9',
+      '0',
+      '3',
+    ]) {
+      expect(find.text(value), findsWidgets, reason: value);
+    }
   });
 
-  testWidgets('empty state is honest and still shows both categories', (
+  testWidgets('empty state is honest and still shows all five categories', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -73,7 +102,7 @@ void main() {
       tester.element(find.byType(AdhkarConsistencyCard)),
     );
     expect(find.text(l10n.adhkarStatsEmpty), findsOneWidget);
-    expect(find.text('0'), findsNWidgets(4));
+    expect(find.text('0'), findsNWidgets(10));
   });
 
   testWidgets('dark mode and large text render without overflow', (

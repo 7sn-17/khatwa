@@ -31,7 +31,6 @@ import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notification_prefs_card.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
-import 'package:khatwa/ui/widgets/adhkar_consistency_card.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
@@ -113,7 +112,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ref
       ..invalidate(profileControllerProvider)
       ..invalidate(myTotalsProvider)
-      ..invalidate(myAdhkarStatsProvider)
       ..invalidate(myFreezeProvider)
       ..invalidate(myGroupsProvider)
       // The invitation facts are the member's own too: the gift's
@@ -126,7 +124,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       await Future.wait<Object?>(<Future<Object?>>[
         ref.read(profileControllerProvider.future),
         ref.read(myTotalsProvider.future),
-        ref.read(myAdhkarStatsProvider.future),
         ref.read(myFreezeProvider.future),
         ref.read(myGroupsProvider.future),
         ref.read(referralStatsProvider.future),
@@ -269,14 +266,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                KhatwaLoadGate(
-                  value: ref.watch(myAdhkarStatsProvider),
-                  skeleton: const AdhkarConsistencySkeleton(),
-                  onRetry: () => ref.invalidate(myAdhkarStatsProvider),
-                  builder: (context, stats) =>
-                      AdhkarConsistencyCard(stats: stats),
                 ),
                 // The invitation hub used to sit here as a large card. It is a
                 // single gold gift in the header now (owner, 2026-12-13):

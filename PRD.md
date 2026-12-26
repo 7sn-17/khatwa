@@ -333,7 +333,7 @@ This section is the most important change in this document, based on the product
   counted, or the wird's own, can never be counted again. A measured session also
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
-- **A mazayada pays 1 a page, up to 15 pages a day** (Ranking V2, 2026-12-25);
+- **A mazayada pays 1 a page, up to 30 pages a day** (raised 2026-12-26);
   pages beyond that are still recorded but earn no points. A page is counted
   once per user/day across all groups and is credited the moment the wird or the
   bid is completed — however the member read.
@@ -350,13 +350,13 @@ backfilled. Past days are not otherwise re-scored.
 ```
 Daily points (per member, once per day across all groups):
   Wird      2 points per counted page, up to 20 pages (+ 10 completion, cap 50)
-  Extra     1 point per counted page, up to 15 pages (mazayada)
+  Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon; half 5)
             evening 10 (Asr–midnight; half 5)
             sleep or prayer group 5, once daily (cap 25)
-  Streak    1–10 points on the wird-completion day
-  Rewards   +30 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       absolute daily ceiling 100 (+ the two rewards)
+  Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
+  Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
+  Cap       base 105 (wird 50 + extra 30 + adhkar 25) + streak + rewards
   Pages     counted wird + extra pages, capped at 60/day
 ```
 
@@ -364,27 +364,32 @@ Daily points (per member, once per day across all groups):
   streak points; adhkar still count.
 - **Finishing/marking the wird and completing a bid credit their pages
   immediately**, however the member read (own mushaf or in-app). A completed
-  wird credits its entire assignment range (including backlog pages), because
-  every page of the assignment is read that day. Pages are counted once per
-  day per member across all groups (max 60/day), with offline completion
-  accepted within the existing window. There is no page-display timer;
-  `record_page_display` is a legacy no-op.
+  wird credits its entire assignment range: all pages count on the pages board
+  (max 60/day), but **backlog pages earn 0 points** — page points use only
+  today's due portion (or the member's own next pages when ahead), so missing
+  a day never pays like reading today's wird. Pages are counted once per day
+  per member across all groups; offline completion is accepted within the
+  existing window. There is no page-display timer; `record_page_display` is a
+  legacy no-op.
 - **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
   state is derived server-side from canonical category totals, inhumanly fast
   taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
-  matters. A completed assignment counts its **full range** — today's due
-  portion plus any backlog pages caught up — under the same 20-page wird points
-  cap and 60-page daily cap; a freeze day earns no daily points.
+  matters. Backlog pages count in the pages total only and earn 0 points;
+  today's due portion earns 2 points per page up to 20. Streak points are
+  unlimited but sublinear (`ceil(sqrt(days))`), never a flat 1/day. Full-week
+  bonus is 15 points. A freeze day earns no daily points.
 - **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
-  day 3 = 5×2 + 10 + 10 + 10 + 3 = **43**; 20-page wird completed, no adhkar,
-  streak day 10+ = 40 + 10 + 10 = **60**; 10-page wird + 15 extra + half morning
-  + sleep group + streak 1 = 20 + 10 + 15 + 5 + 5 + 1 = **56**; ceiling = 50 + 15
-  + 25 + 10 = **100** (+ weekly/khatmah rewards).
+  day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 10 + 2 = **42**; 20-page wird
+  completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 10 + 4 = **54**;
+  10-page wird + 15 extra + half morning + sleep group + streak 1 = 30 + 15 +
+  5 + 5 + 1 = **56**; base ceiling = 50 + 30 + 25 = **105** + unlimited streak
+  + weekly (15) / khatmah (100) rewards.
 
-**Billable pages:** every page of the completed assignment range — today's due
-portion plus any backlog pages caught up — plus any extra pages of a completed
-bid, each distinct page counted once per member/day under the 60-page cap.
+**Billable pages (for points):** today's due portion (or the member's own next
+pages when ahead), plus any extra pages of a completed bid. Backlog pages count
+on the pages board but earn 0 points; each distinct page is counted once per
+member/day under the 60-page cap.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -395,7 +400,8 @@ bid, each distinct page counted once per member/day under the 60-page cap.
 
 ### 11.1 Points
 - The points of Section 10.4 (Ranking V2): wird, extra reading, adhkar, streak
-  and bonuses, capped at 100/day plus weekly and khatmah rewards.
+  and bonuses; base components cap at 105/day, plus unlimited sublinear streak
+  points, weekly (15) and khatmah (100) rewards.
 - Points are used for ranking, and for buying a freeze (100 points, under
   review against the new scale).
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
@@ -417,8 +423,8 @@ bid, each distinct page counted once per member/day under the 60-page cap.
   top-three, top-ten, perfect week), the transferable all-time leader badge, and
   one-time achievements (khatmahs, pages, extra pages, adhkar days, invitations,
   streak milestones). Celebrations are queued and marked shown server-side.
-- **Invitations confirm after the invitee completes 3 distinct days**, not
-  after the first wird.
+- **Invitations confirm on the invitee's first completed wird**, not after
+  multiple days.
 
 ---
 
@@ -476,7 +482,7 @@ All notifications mentioned from the start of the project until now, collected h
 - Three device-local daily reminders: morning adhkar (07:00), evening adhkar (17:00) and sleep adhkar (21:30) in Damascus wall-clock time.
 - One persisted «تذكير الأذكار» switch in Settings → الإشعارات turns all three on or off together; there are no custom times or per-category switches. It works offline and uses the existing notification permission flow.
 - Tapping each reminder opens the matching adhkar reading section (morning, evening or sleep).
-- The member's Profile/Statistics area shows morning and evening adhkar consistency separately: current consecutive completed days (Damascus days; a day counts only when every canonical item of that category was recorded; today-incomplete keeps a live streak, a missed yesterday resets it) and total completed days, read from `my_adhkar_stats()`.
+- The Statistics screen shows adhkar consistency for every dhikr category except du'a (morning, evening, sleep, after prayer, waking): current consecutive completed days (Damascus days; a day counts only when every canonical item of that category was recorded; today-incomplete keeps a live streak, a missed yesterday resets it) and total completed days, read from `my_adhkar_stats()` in one compact table.
 
 ---
 
@@ -997,7 +1003,7 @@ row. Each side is told in its own notification (`referral_joined`), the inviter'
 sentence naming the friend.
 
 **The invitations board counts readers, not codes.** A referral stays `pending`
-until the invitee **completes 3 distinct reading days** — a trigger on
+until the invitee **completes their first wird** — a trigger on
 `completions` confirms it via `referral_qualifies` — and only confirmed referrals
 move `global_totals.invitations`, so a farm of empty Google accounts moves
 nothing.

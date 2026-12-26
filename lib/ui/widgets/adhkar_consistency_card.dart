@@ -6,28 +6,73 @@ import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Morning/evening adhkar consistency in the Profile/Statistics area.
+/// Every dhikr category except du'a in the Statistics screen.
 ///
+/// A compact table: one row per category (morning, evening, sleep, after
+/// prayer, waking), two aligned numbers (current streak and completed days).
 /// The numbers are the server's own `my_adhkar_stats` row — real completed
-/// Damascus days only — and the card follows the Profile's soft-surface
-/// language (radius 18, token colours, RTL, wrapping at large text scales).
+/// Damascus days only — and the card follows Khatwa's token/typo language,
+/// RTL, light/dark and large text scales.
 class AdhkarConsistencyCard extends StatelessWidget {
   /// Creates the card from real server stats.
   const AdhkarConsistencyCard({required this.stats, super.key});
 
-  /// The member's own morning/evening stats.
+  /// The member's own dhikr-category stats.
   final AdhkarStats stats;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
+    final rows = <_CategoryRowData>[
+      _CategoryRowData(
+        id: 'morning',
+        title: l10n.adhkarMorning,
+        icon: Lu.sunrise,
+        iconColor: t.goldText,
+        streak: stats.morningStreak,
+        days: stats.morningDays,
+      ),
+      _CategoryRowData(
+        id: 'evening',
+        title: l10n.adhkarEvening,
+        icon: Lu.moon,
+        iconColor: t.pri,
+        streak: stats.eveningStreak,
+        days: stats.eveningDays,
+      ),
+      _CategoryRowData(
+        id: 'sleep',
+        title: l10n.adhkarSleep,
+        icon: Lu.clock,
+        iconColor: t.pri,
+        streak: stats.sleepStreak,
+        days: stats.sleepDays,
+      ),
+      _CategoryRowData(
+        id: 'after_prayer',
+        title: l10n.adhkarAfterPrayer,
+        icon: Lu.bookOpen,
+        iconColor: t.goldText,
+        streak: stats.afterPrayerStreak,
+        days: stats.afterPrayerDays,
+      ),
+      _CategoryRowData(
+        id: 'waking',
+        title: l10n.adhkarMisc,
+        icon: Lu.sun,
+        iconColor: t.goldText,
+        streak: stats.wakingStreak,
+        days: stats.wakingDays,
+      ),
+    ];
     return Container(
       key: const ValueKey('adhkar_stats_card'),
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 10),
       decoration: BoxDecoration(
-        color: t.soft,
-        borderRadius: BorderRadius.circular(18),
+        color: t.card,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: t.line),
       ),
       child: Column(
@@ -43,8 +88,8 @@ class AdhkarConsistencyCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
                     color: t.ink,
                     fontFamily: AppTheme.fontFamily,
                   ),
@@ -53,162 +98,161 @@ class AdhkarConsistencyCard extends StatelessWidget {
             ],
           ),
           if (stats.isEmpty) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               l10n.adhkarStatsEmpty,
               style: TextStyle(
                 fontSize: 12,
-                height: 1.6,
+                height: 1.55,
                 color: t.muted,
                 fontFamily: AppTheme.fontFamily,
               ),
             ),
           ],
           const SizedBox(height: 10),
-          _CategoryBlock(
-            key: const ValueKey('adhkar_stats_morning'),
-            title: l10n.adhkarMorning,
-            icon: Lu.sun,
-            iconColor: t.goldText,
-            streak: stats.morningStreak,
-            days: stats.morningDays,
-            streakLabel: l10n.adhkarStatsStreakLabel,
-            daysLabel: l10n.adhkarStatsDaysLabel,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 4, end: 2),
+            child: Row(
+              children: <Widget>[
+                const Expanded(flex: 5, child: SizedBox.shrink()),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    l10n.adhkarStatsStreakLabel,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                      color: t.muted,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    l10n.adhkarStatsDaysLabel,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                      color: t.muted,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          _CategoryBlock(
-            key: const ValueKey('adhkar_stats_evening'),
-            title: l10n.adhkarEvening,
-            icon: Lu.moon,
-            iconColor: t.pri,
-            streak: stats.eveningStreak,
-            days: stats.eveningDays,
-            streakLabel: l10n.adhkarStatsStreakLabel,
-            daysLabel: l10n.adhkarStatsDaysLabel,
-          ),
+          const SizedBox(height: 4),
+          for (var i = 0; i < rows.length; i++) ...<Widget>[
+            if (i > 0) Divider(height: 1, thickness: 1, color: t.line),
+            _CategoryRow(row: rows[i]),
+          ],
         ],
       ),
     );
   }
 }
 
-class _CategoryBlock extends StatelessWidget {
-  const _CategoryBlock({
+class _CategoryRowData {
+  const _CategoryRowData({
+    required this.id,
     required this.title,
     required this.icon,
     required this.iconColor,
     required this.streak,
     required this.days,
-    required this.streakLabel,
-    required this.daysLabel,
-    super.key,
   });
 
+  final String id;
   final String title;
   final IconData icon;
   final Color iconColor;
   final int streak;
   final int days;
-  final String streakLabel;
-  final String daysLabel;
+}
+
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.row});
+
+  final _CategoryRowData row;
 
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      key: ValueKey('adhkar_stats_${row.id}'),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+      child: Row(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: t.soft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 16, color: iconColor),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: t.ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          IntrinsicHeight(
+          Expanded(
+            flex: 5,
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Expanded(
-                  child: _Stat(value: streak, label: streakLabel),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: t.soft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(row.icon, size: 16, color: row.iconColor),
                 ),
-                Container(width: 1, color: t.line),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: _Stat(value: days, label: daysLabel),
+                  child: Text(
+                    row.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                      color: t.ink,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              '${row.streak}',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: t.ink,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            flex: 3,
+            child: Text(
+              '${row.days}',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: t.goldText,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
         ],
       ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
-
-  final int value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = KhatwaTokens.of(context);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        Text(
-          '$value',
-          maxLines: 1,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: t.ink,
-            fontFamily: AppTheme.fontFamily,
-          ),
-        ),
-        const SizedBox(height: 1),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 10.5,
-            height: 1.3,
-            color: t.muted,
-            fontFamily: AppTheme.fontFamily,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -225,43 +269,33 @@ class AdhkarConsistencySkeleton extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: KhatwaSkeleton.line(width: width),
     );
-    Widget block() => Container(
-      padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 10),
       decoration: BoxDecoration(
         color: t.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          line(120),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(child: Center(child: line(46))),
-              Container(width: 1, height: 30, color: t.line),
-              Expanded(child: Center(child: line(46))),
-            ],
-          ),
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
-      decoration: BoxDecoration(
-        color: t.soft,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: t.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          line(110),
+          line(120),
           const SizedBox(height: 12),
-          block(),
-          const SizedBox(height: 8),
-          block(),
+          for (var i = 0; i < 5; i++) ...<Widget>[
+            if (i > 0) Divider(height: 1, thickness: 1, color: t.line),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(
+                children: <Widget>[
+                  Expanded(flex: 5, child: line(115)),
+                  Expanded(flex: 3, child: Center(child: line(28))),
+                  const SizedBox(width: 4),
+                  Expanded(flex: 3, child: Center(child: line(28))),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

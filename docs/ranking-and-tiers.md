@@ -12,9 +12,10 @@
 - **Pages are completion facts (V3):** finishing/marking the wird and completing
   a bid credit their pages immediately, however the member read; there is no
   30-second display rule. A completed assignment credits its **full range**
-  (backlog + today's due portion), counted once per member/day across groups,
-  capped at 60/day; older completed catch-up days from 2026-12-25 were repaired
-  by the backlog backfill. A frozen day cannot be completed;
+  (backlog + today's due portion) for the pages board, counted once per
+  member/day across groups, capped at 60/day; backlog pages earn 0 points, and
+  points use today's due portion only. Older completed catch-up days from
+  2026-12-25 were repaired by the backlog backfill. A frozen day cannot be completed;
   streak counters stay live on the board without waiting for midnight; the
   legacy `record_page_display` is a no-op. Past completions blocked by the old
   rule were repaired by `backfill_completion_pages()` (counts in
@@ -171,12 +172,11 @@ The **«؟»** beside the filter at the top of the screen explains the whole tab
 ranking, not to one board's chips. Its first version answered "which board is
 which" and stopped there, so the question the screen actually raises — «من أين
 جاءت هذه النقاط؟» — was left open (owner's report, 2026-12-15). It now opens
-with **the economy itself**, in the order a day happens — finishing (+10), the
-wird's own pages (1 a page, up to 20), finishing before noon Damascus time (+5),
-being one of the group's first three (+3/+2/+1), and every extra page read after
-the wird (1 a page, with no cap) — then the day's range (10 to about 38, more
-with extra reading) and the two things that pay nothing: backlog pages, and
-achievements, whose khatmah is counted on its own board alone. The five boards
+with **the economy itself**, in the order a day happens — finishing (+10),
+each due page of today's wird (2 points, up to 20), backlog pages (counted on
+the pages board only, no points), extra reading (1 point a page, up to 30),
+adhkar (10/10/5, cap 25), unlimited sublinear streak (`ceil(sqrt(days))`), and
+rewards (15 full week, 100 khatmah) — then the five boards
 follow, one heading each, and the tie rule closes the window in its own section.
 Sections are separated by their headings and space, never by rules or boxes, and
 a value sits on its own line under its label so a large system font wraps

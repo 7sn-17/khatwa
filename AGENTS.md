@@ -319,6 +319,8 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   shadows); no blur barriers. OTA surfaces
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
+- **Badge explanation:** every badge shown anywhere in the app (Statistics 16-badge grid, profile/member earned grids, celebration) is tappable and opens `BadgeInfoDialog`: artwork, meaning, how-to-earn text, earned/locked state and (when the server provides a target) real progress + remaining. Badge definitions carry `howTo`; no dead badge taps.
+- **Prayer share image:** 1080×1600 offline PNG adds a vector prayer icon per time (Fajr dawn, Dhuhr sun, Asr afternoon, Maghrib sunset, Isha crescent), a location-pin icon in the refined location pill, and richer gradient/border containers for location and times; still image-only and verified complete before sharing.
 - **Overlays/effects:** `blurEffectsProvider` (default on) gates toast shadow/
   spring via Appearance → «تقليل التأثيرات»; no blur. Reduce-motion via
   `MediaQuery.disableAnimations` honored by celebrations/adhkar/cards.
@@ -396,7 +398,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   self-referral refused by RPC+CHECK; +5/+5 `points_ledger` source recomputed
   from table (idempotent); `profiles.has_redeemed_invite` monotonic second
   witness, server-written, read via `my_referral_stats()`; invitations board
-  counts confirmed referrals only (invitee completes **3 distinct days**, stamped
+  counts confirmed referrals only (invitee completes **first wird**, stamped
   on completions trigger); one `RedeemInviteDialog`; one
   `AppConstants.referralShareAr` message; first-run invite after permission
   prompts, skip final.
@@ -512,7 +514,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   read not pledged: reader finishes wird offers «إنهاء الورد»/«مزايدة»; session
   records exact pages shown (`record_mazayada_session`, own idempotency key,
   started_at); «إنهاء مزايدة» ends; only pages above pointer count (never
-  twice); shrinks open pledge past read; day sessions summed; cap 15 points
+  twice); shrinks open pledge past read; day sessions summed; cap 30 points
   Ranking V2; one provider `mazayadaSessionControllerProvider` shared by reader
   and Today; offline held with key and landed by `pendingMazayada`; «أنهيت
   مزايدتي» confirms whole day (`complete_mazayada`); no second extra mode/board.
@@ -524,15 +526,17 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   (`docs/points-economy.md`, `docs/ranking-and-tiers.md`, PRD §10.4/§11). Older
   "10 + 1/page + before-noon + first-three" scale is historical; days from
   2026-12-25 use:
-  - **Wird:** 2 points/counted page up to 20 + 10 completion (cap 50);
-    unfinished wird earns no page/streak points (adhkar still count). **Extra:**
-    1/counted page up to 15. **Adhkar:** morning 10 (Fajr–noon)/evening 10
-    (Asr–midnight), half 5; sleep or prayer group 5 once daily (cap 25).
-    **Streak:** 1–10 on wird completion day. **Rewards:** +30 full week (7/7
-    Friday), +100 completed khatmah. **Daily ceiling 100** (+rewards); counted
-    pages cap 60/day; a completed assignment credits its full range including
-    backlog pages (same caps); freeze day no daily points; no before-noon/
-    first-three bonus.
+  - **Wird:** 2 points per **due** page up to 20 + 10 completion (cap 50);
+    unfinished wird earns no page/streak points (adhkar still count). Backlog
+    pages count in the pages total (capped 60/day) but earn **0 points**.
+    **Extra:** 1/counted page up to 30. **Adhkar:** morning 10 (Fajr–noon)/
+    evening 10 (Asr–midnight), half 5; sleep or prayer group 5 once daily (cap
+    25). **Streak:** unlimited, sublinear `ceil(sqrt(streak days))` on wird
+    completion day (never flat 1/day). **Rewards:** +15 full week (7/7
+    Friday), +100 completed khatmah. **Base daily cap 105** (wird 50 + extra 30
+    + adhkar 25) + unlimited streak + rewards; counted pages cap 60/day; a
+    completed assignment credits its full range for pages, due-only for
+    points; freeze day no daily points; no before-noon/first-three bonus.
   - **Integrity (V3):** completing/marking the wird and completing a bid credit
     their pages immediately, however the member read; no 30-second page-display
     rule (`record_page_display` legacy no-op); only completed assignments/bids
@@ -543,6 +547,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     Past 30s-blocked completions and missing backlog pages from 2026-12-25
     repaired by `backfill_completion_pages()` (counts in
     `ranking_backfill_log`; closed-season badges reconciled where correctable).
+    `20261226050000` applies the backlog-no-points / extra-30 / streak-sqrt /
+    weekly-15 / invite-first-wird rules and repairs launch days;
+    `20261226060000` extends `my_adhkar_stats()` to all dhikr categories except
+    du'a.
   - **Seasons/ranking:** fixed Sat–Fri week/calendar month/all-time; five
     classifications النقاط (default), الصفحات, الختمات, السلسلة, الدعوات
     («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
@@ -562,11 +570,14 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     strip (check/x/gold clock, no summary); earned-badges-only grid (×N/الآن).
     Statistics: five-source «مصدر النقاط» card with «يومي»/«الكل» selector
     (daily from `my_points_sources_today`, current Damascus day, sums exactly;
-    all-time from `my_points_sources`) + all 16 badges in three groups with
+    all-time from `my_points_sources`) + compact «انتظام الأذكار» table for all
+    dhikr categories except du'a (morning, evening, sleep, after prayer, waking)
+    + all 16 badges in three groups with
     locked/progress (`my_badge_stats`). Profile avatar header keeps top
     headroom so ring/glow never clipped.
-  - **Invitations:** confirm after invitee completes **3 distinct days**
-    (`referral_qualifies`); +5/+5 link bonus unchanged.
+  - **Invitations:** confirm after invitee completes their **first wird**
+    (`referral_qualifies`); +5/+5 link bonus unchanged; existing pending
+    referrals re-evaluated.
   - **Freeze:** stays `public.freeze_price()` (100) pending owner approval to
     raise to 150 — do not change unasked.
   - **Migrations:** `20261225010000` points/pages/adhkar/referrals,
