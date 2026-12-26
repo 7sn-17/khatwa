@@ -37,6 +37,8 @@ final String _manifest = jsonEncode(<String, Object?>{
       'id': 'moyassar',
       'name': 'التفسير الميسر',
       'nameEn': 'Al-Muyassar',
+      'shortName': 'الميسّر',
+      'shortNameEn': 'Al-Muyassar',
       'publisher': 'مجمع الملك فهد لطباعة المصحف الشريف',
       'publisherEn': 'King Fahd Complex',
       'edition': 'إصدار ١.٠.٠',
@@ -48,6 +50,8 @@ final String _manifest = jsonEncode(<String, Object?>{
       'id': 'mukhtasar',
       'name': 'المختصر في تفسير القرآن الكريم',
       'nameEn': 'Al-Mukhtasar',
+      'shortName': 'المختصر',
+      'shortNameEn': 'Al-Mukhtasar',
       'publisher': 'مركز تفسير للدراسات القرآنية',
       'publisherEn': 'Tafsir Center',
       'edition': 'نسخة 2026-12-16',
@@ -77,7 +81,7 @@ void main() {
   ///
   /// The reader's runtime is deliberately left unresolved (a future that never
   /// answers): in a widget test its storage lookup cannot resolve, and the
-  /// sheet must still show every selected ayah's explanation — that is what
+  /// sheet must still show the selected ayah's explanation — that is what
   /// the bundled books are for.
   Widget sheet({TextScaler textScaler = TextScaler.noScaling}) {
     final container = ProviderContainer(
@@ -121,22 +125,36 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('every selected ayah gets its reference and its tafsir', (
+  testWidgets('shows one ayah at a time with its tafsir and numbered dots', (
     tester,
   ) async {
     await tester.pumpWidget(sheet());
     await settle(tester);
 
-    expect(find.text('البقرة 1'), findsOneWidget);
-    expect(find.text('البقرة 2'), findsOneWidget);
+    expect(find.text('التفسير'), findsOneWidget);
+    expect(find.textContaining('البقرة'), findsWidgets);
+    expect(find.text('الميسّر'), findsOneWidget);
+    expect(find.text('المختصر'), findsOneWidget);
     expect(find.text('تفسير الميسر للآية الأولى'), findsOneWidget);
-    expect(find.text('تفسير الميسر للآية الثانية'), findsOneWidget);
-    // The publisher, the edition and the corpus's terms live in About →
-    // «المصادر والتراخيص», and never between the member and the ayah
-    // (owner, 2026-12-16c).
+    expect(find.text('تفسير الميسر للآية الثانية'), findsNothing);
+    // The current ayah's number is in the medallion and in its gold dot.
+    expect(find.text('1'), findsNWidgets(2));
+    expect(find.text('2'), findsOneWidget);
     expect(find.textContaining('QuranEnc'), findsNothing);
     expect(find.text('النصّ كما نشره المصدر، بلا تعديل.'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the dots navigate selected ayahs in RTL order', (tester) async {
+    await tester.pumpWidget(sheet());
+    await settle(tester);
+
+    await tester.tap(find.text('2'));
+    await settle(tester);
+    expect(find.text('تفسير الميسر للآية الأولى'), findsNothing);
+    expect(find.text('تفسير الميسر للآية الثانية'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsNWidgets(2));
   });
 
   testWidgets('a book with no tafsir for an ayah says so, quietly', (
@@ -145,40 +163,46 @@ void main() {
     await tester.pumpWidget(sheet());
     await settle(tester);
 
-    await tester.tap(find.text('المختصر في تفسير القرآن الكريم'));
+    await tester.tap(find.text('المختصر'));
     await settle(tester);
 
     expect(find.text('تفسير المختصر للآية الأولى'), findsOneWidget);
+    await tester.tap(find.text('2'));
+    await settle(tester);
     expect(
       find.text('لا يتوفر تفسير لهذه الآية في هذا الكتاب.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('switching the book keeps the whole selection', (tester) async {
+  testWidgets('switching the book keeps the current ayah and its neighbours', (
+    tester,
+  ) async {
     await tester.pumpWidget(sheet());
     await settle(tester);
 
-    expect(find.text('تفسير الميسر للآية الأولى'), findsOneWidget);
-    await tester.tap(find.text('المختصر في تفسير القرآن الكريم'));
+    await tester.tap(find.text('2'));
     await settle(tester);
+    expect(find.text('تفسير الميسر للآية الثانية'), findsOneWidget);
 
-    // The other book's text, and neither selected ayah lost.
-    expect(find.text('تفسير الميسر للآية الأولى'), findsNothing);
-    expect(find.text('تفسير المختصر للآية الأولى'), findsOneWidget);
-    expect(find.text('البقرة 1'), findsOneWidget);
-    expect(find.text('البقرة 2'), findsOneWidget);
-    expect(find.textContaining('QuranEnc'), findsNothing);
+    await tester.tap(find.text('المختصر'));
+    await settle(tester);
+    expect(find.text('تفسير الميسر للآية الثانية'), findsNothing);
+    expect(
+      find.text('لا يتوفر تفسير لهذه الآية في هذا الكتاب.'),
+      findsOneWidget,
+    );
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsNWidgets(2));
   });
 
-  testWidgets('a large system font wraps, it never truncates', (tester) async {
+  testWidgets('a large system font wraps, it never overflows', (tester) async {
     await tester.pumpWidget(sheet(textScaler: const TextScaler.linear(2)));
     await settle(tester);
 
-    // The book names are long on purpose: the picker must show them whole.
-    expect(find.text('المختصر في تفسير القرآن الكريم'), findsOneWidget);
+    expect(find.text('الميسّر'), findsOneWidget);
+    expect(find.text('المختصر'), findsOneWidget);
     expect(find.text('تفسير الميسر للآية الأولى'), findsOneWidget);
-    expect(find.text('البقرة 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
