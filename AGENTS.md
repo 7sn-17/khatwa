@@ -141,11 +141,25 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   (bundled QCF layout pack + downloaded per-page QCF v2 fonts; two bundled
   tafsir books; no page images). Every entry goes through `openMushafReader`.
   Never draw app text on a page; surah band images verbatim in their cartouche;
-  two strips only (surah/juz top, page number bottom) clearing system bars; one
-  script size; basmala image tinted; page turns under finger, position saved on
-  settle to `reading_positions` (single account position; device first, account
-  behind first frame); surah band and ayah share cards as documented; no second
-  reader/WebView/image viewer.
+  two strips only (surah/juz top with theme-accent gradient underlines, page
+  number bottom between two accent marks) clearing system bars; one script size;
+  basmala image tinted; page turns under finger (cancel warm-up on gesture start;
+  no downloader queue/rebuild work on the gesture path; commit on settle),
+  position saved on settle to `reading_positions` (single account position;
+  device first, account behind first frame); surah band and ayah share cards as
+  documented; no second reader/WebView/image viewer. Reader chrome is the
+  approved iOS-style glass (BackdropFilter sigma 34, no drop shadows, thin
+  luminous border; 6dp title/tools gap): close circle, title capsule, tools
+  capsule (bookmark/share/three-dot), floating glass progress pill; three-dot
+  menu items all functional (appearance, go-to page glass picker with field/
+  surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
+  settings). Nine reader-only themes (فاتح، كريمي، رملي، وردي هادئ، أخضر ناعم،
+  بني ورقي، داكن، أزرق ليلي، أسود نقي) recolour page/ink/underlines/chrome and
+  persist in `mushaf_reader_theme_v1`; default follows app brightness. Tafsir
+  sheet v4: content-sized dimmed sheet, one ayah at a time in Amiri with gold
+  number medallion, top source selector capsule + copy/share, highlighted
+  emerald/gold tafsir, numbered dots/arrows; bookmarked ayah taps navigate and
+  select (including same-page seed update).
 - **Mushaf text selection/recitation** (`docs/mushaf-reader.md`): whole-ayah
   selection with two taps, handles snap to ayah boundaries; plain `text` field
   only; recitation follows word/ayah timings from the source (never invent a
@@ -301,7 +315,8 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   clipped content, light/dark, large fonts; buttons use minHeight + maxLines 2;
   no nested `KhatwaDialogBody`.** Dim on route barrier (barrierColor), never
   full-screen box inside page; light/dark dims 0x5905140F/0x9905140F. No
-  `BackdropFilter` anywhere; no blur barriers. OTA surfaces
+  `BackdropFilter` anywhere except the reader chrome glass (sigma 34, no drop
+  shadows); no blur barriers. OTA surfaces
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
 - **Overlays/effects:** `blurEffectsProvider` (default on) gates toast shadow/

@@ -15,7 +15,9 @@
       "edition": "إصدار ١.٠.٠",
       "editionEn": "Version 1.0.0",
       "ayahCount": 6236,
-      "default": true
+      "default": true,
+      "shortName": "الميسّر",
+      "shortNameEn": "Al-Muyassar"
     },
     {
       "id": "mukhtasar",
@@ -29,7 +31,9 @@
       "edition": "نسخة 2026-12-16",
       "editionEn": "Snapshot 2026-12-16",
       "ayahCount": 6236,
-      "default": false
+      "default": false,
+      "shortName": "المختصر",
+      "shortNameEn": "Al-Mukhtasar"
     }
   ]
 }
