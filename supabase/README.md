@@ -1717,6 +1717,8 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261226040000_backlog_pages_and_ranking_movement.sql` | Backlog pages count when the catch-up wird completes: `credit_assignment_pages` and `recompute_user_day` use the full completed assignment range (backlog + due), with the existing 20-page wird points cap and 60-page daily cap; `backfill_completion_pages` repairs past completions from 2026-12-25 and snapshots affected days; `get_ranking_board` always computes movement against the previous day's `ranking_places` snapshot (season boundaries no longer force 0); `complete_wird`/`record_adhkar_item` refresh yesterday's snapshot on late writes; `ranking_values` computes historical all-time values for past-day snapshots. Repair run at the end of the migration. Test: `backlog_pages_and_ranking_movement.sql` |
 | `20261226050000_backlog_pages_no_extra_points.sql` | Backlog pages count on the pages board only (0 points; billable points use today's due range); extra-reading cap 30/day; unlimited sublinear streak `ceil(sqrt(streak days))`; full-week bonus 15; invitations confirm on the invitee's first completed wird (existing pending referrals re-evaluated); repairs launch days and refreshes snapshots |
 | `20261226060000_adhkar_stats_all_dhikr.sql` | `my_adhkar_stats()` returns streaks and total completed Damascus days for every dhikr category except du'a: morning, evening, sleep, after_prayer and waking. Test: `adhkar_profile_stats.sql` |
+| `20261226070000_remove_wird_completion_bonus.sql` | Removes the +10 daily-wird completion bonus: `recompute_user_day` pays only 2 points per due page (up to 20 = 40), base daily cap 95, and recomputes existing rows from 2026-12-25. Test: `ranking_v2.sql` |
+| `20261226080000_live_reading_progress.sql` | Adds `page_reads.is_live` and `record_reading_page(assignment, page)` for the reader; live pages count on the pages board and earn due-page points before completion while undo keeps live pages. Test: `live_reading_progress.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1741,3 +1743,10 @@ Notes:
   untouched (89 profiles, 116 global-point days, 121 ledger rows); 15 badge
   awards/celebrations and one historical season closure backfilled from real
   history.
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-26**:
+  `20261226070000_remove_wird_completion_bonus` and
+  `20261226080000_live_reading_progress`. Verified live: `page_reads.is_live`
+  exists, `record_reading_page(uuid, integer)` is executable by
+  `authenticated` and not `anon`, and `recompute_user_day` no longer carries
+  the +10 completion bonus. `send-notifications` v27 is already deployed with
+  `verify_jwt: false`.

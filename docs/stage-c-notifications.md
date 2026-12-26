@@ -177,11 +177,12 @@ on purpose.
   importance, sound + vibration), so every push is a heads-up pop-up with the
   app's name in Android's settings. A new identity is deliberate: Android
   freezes a channel's importance/sound at creation, so an old install's low or
-  silent channel cannot be raised in place. The manifest default channel
-  metadata names the same channel; changing one side without the other falls
-  back to an unintended channel. Local alerts use their own fresh MAX channels:
-  `wird_reminders_v2` (wird), `prayer_notifications_v2` (prayer) and
-  `adhkar_reminders_v1` (the three adhkar reminders). The foreground in-app
+  silent channel cannot be raised in place. The sender always sets
+  `channel_id`, so the push targets this channel directly; the manifest default
+  channel metadata that names it is deferred to the next host release because an
+  OTA patch cannot change `AndroidManifest.xml`. Local alerts use their own fresh
+  MAX channels: `wird_reminders_v2` (wird), `prayer_notifications_v2` (prayer)
+  and `adhkar_reminders_v1` (the three adhkar reminders). The foreground in-app
   banner is unchanged.
 - **While the app is open** the system shows nothing, so the message is shown as
   the app's own banner (`KhatwaToast`, using the same icon the bell will show,
