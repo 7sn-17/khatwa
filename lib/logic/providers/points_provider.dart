@@ -1,3 +1,4 @@
+import 'package:khatwa/data/models/adhkar_stats.dart';
 import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/data/models/group_bid.dart';
@@ -43,6 +44,11 @@ Future<MyTotals> myTotals(Ref ref) =>
 @riverpod
 Future<List<DayStat>> myStats(Ref ref, int days) =>
     ref.watch(pointsRepositoryProvider).fetchMyStats(days: days);
+
+/// The caller's own morning/evening adhkar consistency (Profile/Statistics).
+@riverpod
+Future<AdhkarStats> myAdhkarStats(Ref ref) =>
+    ref.watch(pointsRepositoryProvider).fetchMyAdhkarStats();
 
 /// The caller's freeze counter (PRD §7): the real balance, the real price, and
 /// whether buying is actually allowed right now.

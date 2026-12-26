@@ -1,0 +1,417 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:khatwa/core/media/png_check.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/prayer/data/calc.dart';
+import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// The facts one shared prayer-times image draws.
+///
+/// Presentation-only: the caller maps the controller's today into it, so the
+/// renderer never touches persistence or the network.
+class PrayerShareData {
+  /// Creates the share facts.
+  const PrayerShareData({
+    required this.dateLabel,
+    required this.location,
+    required this.times,
+    required this.appName,
+    this.hijriLabel,
+  });
+
+  /// Today's Gregorian date, already localised for the member.
+  final String dateLabel;
+
+  /// Today's Umm al-Qura Hijri date (or the tabular fallback), if available.
+  final String? hijriLabel;
+
+  /// The member's city/location label.
+  final String location;
+
+  /// The five obligatory prayer times for today (12-hour labels are applied by
+  /// the renderer via [formatTimeAr]).
+  final Map<Prayer, DateTime> times;
+
+  /// The app's own name, e.g. «خطوة».
+  final String appName;
+}
+
+/// Paints and shares today's prayer times as a complete, offline PNG.
+///
+/// Drawn with a `PictureRecorder` instead of capturing a screen: the export is
+/// always whole (never clipped by the viewport), high resolution (1080px wide)
+/// and independent of the current theme. Every export is verified as a
+/// complete PNG before it can reach the share sheet; a failure returns null and
+/// the UI says one honest sentence instead of sharing a partial file.
+abstract final class PrayerTimesShare {
+  const PrayerTimesShare._();
+
+  /// Export width in pixels.
+  static const double width = 1080;
+
+  /// Export height in pixels.
+  static const double height = 1600;
+
+  /// Renders the artwork to a complete PNG file, or null on any failure.
+  static Future<File?> render({
+    required PrayerShareData data,
+    Future<Directory> Function()? directoryProvider,
+  }) async {
+    final bytes = await renderPng(data);
+    if (bytes == null) return null;
+    try {
+      final base = await (directoryProvider ?? getTemporaryDirectory)();
+      final dir = Directory('${base.path}/share');
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final file = File('${dir.path}/khatwa-prayer-times.png');
+      await file.writeAsBytes(bytes, flush: true);
+      final readBack = await file.readAsBytes();
+      if (!isCompletePng(readBack)) return null;
+      return file;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Renders the artwork and returns its verified PNG bytes, or null.
+  static Future<Uint8List?> renderPng(PrayerShareData data) async {
+    final tokens = KhatwaTokens.dark;
+    ui.Image? icon;
+    try {
+      icon = await _appIcon();
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      final rect = const Rect.fromLTWH(0, 0, width, height);
+
+      // Brand emerald ground with a quiet gold ornament language.
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[tokens.hero, tokens.bg, tokens.bg],
+            stops: const <double>[0, 0.56, 1],
+          ).createShader(rect),
+      );
+      canvas.drawCircle(
+        const Offset(width + 60, 110),
+        340,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 38
+          ..color = tokens.gold.withValues(alpha: 0.10),
+      );
+      canvas.drawCircle(
+        const Offset(-80, height - 90),
+        300,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 34
+          ..color = tokens.gold.withValues(alpha: 0.08),
+      );
+
+      final sans = AppTheme.fontFamily;
+      double y = 94;
+      final ruleWidth = 160.0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(width / 2, y),
+            width: ruleWidth,
+            height: 3,
+          ),
+          const Radius.circular(2),
+        ),
+        Paint()..color = tokens.gold2.withValues(alpha: 0.9),
+      );
+      y += 34;
+
+      final title = _text(
+        'مواقيت الصلاة',
+        TextStyle(
+          fontFamily: sans,
+          fontSize: 58,
+          fontWeight: FontWeight.w800,
+          color: tokens.ink,
+        ),
+        maxWidth: width - 160,
+      );
+      title.paint(canvas, Offset((width - title.width) / 2, y));
+      y += title.height + 16;
+
+      final date = _text(
+        data.dateLabel,
+        TextStyle(
+          fontFamily: sans,
+          fontSize: 31,
+          fontWeight: FontWeight.w500,
+          color: tokens.ink.withValues(alpha: 0.82),
+        ),
+        maxWidth: width - 160,
+        maxLines: 1,
+      );
+      date.paint(canvas, Offset((width - date.width) / 2, y));
+      y += date.height + 8;
+
+      final hijriLabel = data.hijriLabel?.trim();
+      if (hijriLabel != null && hijriLabel.isNotEmpty) {
+        final hijri = _text(
+          hijriLabel,
+          TextStyle(
+            fontFamily: sans,
+            fontSize: 29,
+            fontWeight: FontWeight.w600,
+            color: tokens.gold2,
+          ),
+          maxWidth: width - 160,
+          maxLines: 1,
+        );
+        hijri.paint(canvas, Offset((width - hijri.width) / 2, y));
+        y += hijri.height + 18;
+      } else {
+        y += 10;
+      }
+
+      final locationText = data.location.trim().isEmpty
+          ? '—'
+          : data.location.trim();
+      final location = _text(
+        locationText,
+        TextStyle(
+          fontFamily: sans,
+          fontSize: 35,
+          fontWeight: FontWeight.w700,
+          color: tokens.ink,
+        ),
+        maxWidth: width - 260,
+        maxLines: 2,
+      );
+      final pillHeight = location.height + 30;
+      final pill = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(width / 2, y + pillHeight / 2),
+          width: width - 150,
+          height: pillHeight,
+        ),
+        const Radius.circular(28),
+      );
+      canvas
+        ..drawRRect(pill, Paint()..color = tokens.card.withValues(alpha: 0.68))
+        ..drawRRect(
+          pill,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = tokens.gold.withValues(alpha: 0.42),
+        );
+      location.paint(
+        canvas,
+        Offset(
+          (width - location.width) / 2,
+          y + (pillHeight - location.height) / 2,
+        ),
+      );
+      y += pillHeight + 44;
+
+      // The five prayer times in one calm, high-contrast panel.
+      final cardLeft = 72.0;
+      final cardRight = width - 72;
+      const rowHeight = 118.0;
+      const cardPad = 22.0;
+      final cardTop = y;
+      final cardHeight = rowHeight * obligatoryPrayers.length + cardPad * 2;
+      final card = RRect.fromRectAndRadius(
+        Rect.fromLTWH(cardLeft, cardTop, cardRight - cardLeft, cardHeight),
+        const Radius.circular(38),
+      );
+      canvas
+        ..drawRRect(card, Paint()..color = tokens.card.withValues(alpha: 0.95))
+        ..drawRRect(
+          card,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2
+            ..color = tokens.gold.withValues(alpha: 0.35),
+        );
+
+      for (var i = 0; i < obligatoryPrayers.length; i++) {
+        final prayer = obligatoryPrayers[i];
+        final time = data.times[prayer];
+        final rowTop = cardTop + cardPad + i * rowHeight;
+        if (i > 0) {
+          canvas.drawRect(
+            Rect.fromLTWH(
+              cardLeft + 30,
+              rowTop,
+              cardRight - cardLeft - 60,
+              1.2,
+            ),
+            Paint()..color = tokens.line,
+          );
+        }
+        final name = _text(
+          prayer.arabic,
+          TextStyle(
+            fontFamily: sans,
+            fontSize: 38,
+            fontWeight: FontWeight.w700,
+            color: tokens.ink,
+          ),
+          maxWidth: 330,
+          align: TextAlign.right,
+          maxLines: 1,
+        );
+        name.paint(
+          canvas,
+          Offset(cardRight - 38 - 330, rowTop + (rowHeight - name.height) / 2),
+        );
+        final timeText = time == null ? '—' : formatTimeAr(time);
+        final timePainter = _text(
+          timeText,
+          TextStyle(
+            fontFamily: sans,
+            fontSize: 40,
+            fontWeight: FontWeight.w800,
+            color: tokens.gold2,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
+          maxWidth: 340,
+          align: TextAlign.left,
+          maxLines: 1,
+        );
+        timePainter.paint(
+          canvas,
+          Offset(cardLeft + 38, rowTop + (rowHeight - timePainter.height) / 2),
+        );
+      }
+
+      // Footer lockup: the app mark + its name, always at the bottom.
+      final footerTop = height - 180;
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(width / 2, footerTop - 26),
+          width: 190,
+          height: 2,
+        ),
+        Paint()..color = tokens.gold.withValues(alpha: 0.45),
+      );
+      const iconSize = 76.0;
+      final appName = _text(
+        data.appName,
+        TextStyle(
+          fontFamily: sans,
+          fontSize: 45,
+          fontWeight: FontWeight.w800,
+          color: tokens.ink,
+        ),
+        maxWidth: 400,
+        align: TextAlign.right,
+        maxLines: 1,
+      );
+      const gap = 18.0;
+      final lockupWidth = iconSize + gap + appName.width;
+      final left = (width - lockupWidth) / 2;
+      final iconTop = footerTop + (appName.height - iconSize) / 2;
+      if (icon != null) {
+        canvas
+          ..save()
+          ..clipRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(left, iconTop, iconSize, iconSize),
+              const Radius.circular(20),
+            ),
+          )
+          ..drawImageRect(
+            icon,
+            Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
+            Rect.fromLTWH(left, iconTop, iconSize, iconSize),
+            Paint(),
+          )
+          ..restore();
+      }
+      appName.paint(canvas, Offset(left + iconSize + gap, footerTop));
+
+      final image = await recorder.endRecording().toImage(
+        width.round(),
+        height.round(),
+      );
+      try {
+        if (image.width != width.round() || image.height != height.round()) {
+          return null;
+        }
+        final dataBytes = await image.toByteData(
+          format: ui.ImageByteFormat.png,
+        );
+        if (dataBytes == null) return null;
+        final bytes = dataBytes.buffer.asUint8List(
+          dataBytes.offsetInBytes,
+          dataBytes.lengthInBytes,
+        );
+        if (!isCompletePng(bytes)) return null;
+        return bytes;
+      } finally {
+        image.dispose();
+      }
+    } on Object {
+      return null;
+    } finally {
+      icon?.dispose();
+    }
+  }
+
+  /// The image-only share payload: no caption, subject or text.
+  static ShareParams shareParamsFor(File file) =>
+      ShareParams(files: <XFile>[XFile(file.path, mimeType: 'image/png')]);
+
+  /// Renders and shares the image, returning false on any failure.
+  static Future<bool> share({
+    required PrayerShareData data,
+    Future<Directory> Function()? directoryProvider,
+  }) async {
+    final file = await render(data: data, directoryProvider: directoryProvider);
+    if (file == null) return false;
+    try {
+      final bytes = await file.readAsBytes();
+      if (!isCompletePng(bytes)) return false;
+      await SharePlus.instance.share(shareParamsFor(file));
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  static TextPainter _text(
+    String text,
+    TextStyle style, {
+    required double maxWidth,
+    TextAlign align = TextAlign.center,
+    int? maxLines,
+  }) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.rtl,
+    textAlign: align,
+    maxLines: maxLines,
+    ellipsis: maxLines == null ? null : '…',
+  )..layout(maxWidth: maxWidth);
+
+  static Future<ui.Image> _appIcon() async {
+    final data = await rootBundle.load('assets/icon/app_icon.png');
+    final codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    try {
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec.dispose();
+    }
+  }
+}

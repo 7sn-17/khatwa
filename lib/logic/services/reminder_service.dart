@@ -40,7 +40,11 @@ class ReminderService {
   final ReminderPrefsStore _store;
   final FlutterLocalNotificationsPlugin _plugin;
 
-  static const String _channelId = 'wird_reminders';
+  // A fresh channel identity: Android freezes a channel's importance/sound at
+  // creation, so an old low/silent `wird_reminders` channel on an existing
+  // install cannot be raised in place. The `_v2` channel is born at max
+  // importance with sound and vibration.
+  static const String _channelId = 'wird_reminders_v2';
   static const String _channelName = 'تذكيرات الورد';
   static const String _channelDescription = 'تذكير يومي بورد القرآن.';
 
@@ -49,8 +53,10 @@ class ReminderService {
       _channelId,
       _channelName,
       channelDescription: _channelDescription,
-      importance: Importance.high,
-      priority: Priority.high,
+      importance: Importance.max,
+      priority: Priority.max,
+      category: AndroidNotificationCategory.reminder,
+      visibility: NotificationVisibility.public,
     ),
   );
 
@@ -92,7 +98,11 @@ class ReminderService {
       if (!_handlerRegistered) {
         AppNotificationBus.addHandler((response) {
           final payload = response.payload;
-          if (payload == null || isPrayerPayload(payload)) return;
+          if (payload == null ||
+              isPrayerPayload(payload) ||
+              isAdhkarPayload(payload)) {
+            return;
+          }
           onReminderTapped?.call(payload.isEmpty ? null : payload);
         });
         _handlerRegistered = true;
@@ -107,7 +117,8 @@ class ReminderService {
       final launched = launch?.notificationResponse?.payload;
       if ((launch?.didNotificationLaunchApp ?? false) &&
           launched != null &&
-          !isPrayerPayload(launched)) {
+          !isPrayerPayload(launched) &&
+          !isAdhkarPayload(launched)) {
         onReminderTapped?.call(launched.isEmpty ? null : launched);
       }
     } on Object {
@@ -587,7 +598,7 @@ class ReminderService {
         _channelId,
         _channelName,
         description: _channelDescription,
-        importance: Importance.high,
+        importance: Importance.max,
       ),
     );
   }

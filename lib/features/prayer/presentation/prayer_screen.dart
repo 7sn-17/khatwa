@@ -9,9 +9,11 @@ import 'package:khatwa/features/prayer/data/prayer_device.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/widget_reminder.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_theme.dart';
+import 'package:khatwa/features/prayer/presentation/prayer_share_image.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
 import 'package:khatwa/features/prayer/presentation/widgets_gallery.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -216,14 +218,67 @@ IconData prayerIcon(Prayer p) => switch (p) {
   Prayer.isha => LucideIcons.moonStar,
 };
 
-class _Header extends StatelessWidget {
+class _Header extends StatefulWidget {
   const _Header({required this.controller, required this.onHero});
   final PrayerController controller;
   final bool onHero;
 
   @override
+  State<_Header> createState() => _HeaderState();
+}
+
+class _HeaderState extends State<_Header> {
+  bool _sharing = false;
+
+  Future<void> _shareToday() async {
+    if (_sharing) return;
+    final c = widget.controller;
+    final l10n = AppLocalizations.of(context);
+    final today = DateTime(c.now.year, c.now.month, c.now.day);
+    setState(() => _sharing = true);
+    try {
+      final nativeHijri = await PrayerDevice.hijriLabel(today);
+      final fallback = hijriFromGregorian(today);
+      final hijri = nativeHijri != null && nativeHijri.trim().isNotEmpty
+          ? nativeHijri.trim()
+          : '${fallback.day} ${hijriMonthNames[fallback.month - 1]} '
+                '${fallback.year} هـ';
+      if (!mounted) return;
+      final dateLabel = MaterialLocalizations.of(context).formatFullDate(today);
+      final data = PrayerShareData(
+        dateLabel: dateLabel,
+        hijriLabel: hijri,
+        location: c.settings.locationLabel,
+        times: <Prayer, DateTime>{
+          for (final prayer in obligatoryPrayers) prayer: c.today[prayer],
+        },
+        appName: l10n.appTitle,
+      );
+      final ok = await PrayerTimesShare.share(data: data);
+      if (!mounted || ok) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.prayerShareFailed,
+        type: ToastType.error,
+      );
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.prayerShareFailed,
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final fg = onHero ? KhatwaTokens.dark.ink : KhatwaTokens.of(context).ink;
+    final fg = widget.onHero
+        ? KhatwaTokens.dark.ink
+        : KhatwaTokens.of(context).ink;
+    final l10n = AppLocalizations.of(context);
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -246,13 +301,30 @@ class _Header extends StatelessWidget {
               ),
             ),
             IconButton(
+              key: const ValueKey('prayer_share_button'),
+              icon: _sharing
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: fg,
+                      ),
+                    )
+                  : Icon(LucideIcons.share2, color: fg),
+              tooltip: l10n.prayerShareTooltip,
+              onPressed: _sharing ? null : _shareToday,
+            ),
+            IconButton(
               key: const ValueKey('prayer_widgets_button'),
               icon: Icon(LucideIcons.layoutGrid, color: fg),
               tooltip: 'أدوات الصلاة',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => PrayerTheme(
-                    child: PrayerWidgetGalleryScreen(controller: controller),
+                    child: PrayerWidgetGalleryScreen(
+                      controller: widget.controller,
+                    ),
                   ),
                 ),
               ),
@@ -263,7 +335,7 @@ class _Header extends StatelessWidget {
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => PrayerTheme(
-                    child: PrayerSettingsScreen(controller: controller),
+                    child: PrayerSettingsScreen(controller: widget.controller),
                   ),
                 ),
               ),

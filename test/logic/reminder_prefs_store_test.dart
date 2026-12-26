@@ -98,8 +98,21 @@ void main() {
     },
   );
 
+  test('the adhkar switch is one persisted on-by-default switch', () async {
+    expect(store.isAdhkarReminderEnabled(), isTrue);
+
+    await store.setAdhkarReminderEnabled(false);
+    expect(store.isAdhkarReminderEnabled(), isFalse);
+    // One switch owns all adhkar reminders, and the wird master is independent.
+    expect(store.isMasterEnabled(), isTrue);
+
+    await store.setAdhkarReminderEnabled(true);
+    expect(store.isAdhkarReminderEnabled(), isTrue);
+  });
+
   test('signing out forgets every reminder this device held', () async {
     await store.setMasterEnabled(false);
+    await store.setAdhkarReminderEnabled(false);
     await store.setGroupEnabled('g1', false);
     await store.setSlotEnabled('g1', ReminderSlot.evening, false);
     await store.setTime('g1', ReminderSlot.evening, '22:30');
@@ -109,6 +122,7 @@ void main() {
     await store.clearAll();
 
     expect(store.isMasterEnabled(), isTrue);
+    expect(store.isAdhkarReminderEnabled(), isTrue);
     expect(store.isGroupEnabled('g1'), isTrue);
     expect(store.isSlotEnabled('g1', ReminderSlot.evening), isTrue);
     expect(store.time('g1', ReminderSlot.evening), '22:00');

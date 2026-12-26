@@ -526,11 +526,12 @@ async function sendOne(
           android: {
             priority: "high",
             notification: {
-              // The app creates this channel at startup («أخبار المجموعة»):
-              // high importance is what gives a heads-up notification, and its
-              // Arabic name is what the member reads in Android's settings
-              // instead of the SDK's generic "Miscellaneous" channel.
-              channel_id: "khatwa_activity",
+              // The app creates this fresh v2 channel at startup («أخبار
+              // المجموعة», MAX importance + sound + vibration): a new identity
+              // is needed because Android freezes a channel's importance on
+              // existing installs, and this is what makes every push a
+              // heads-up pop-up. Keep in sync with push_channel.dart.
+              channel_id: "khatwa_activity_v2",
               default_sound: true,
               default_vibrate_timings: true,
               notification_priority: "PRIORITY_HIGH",

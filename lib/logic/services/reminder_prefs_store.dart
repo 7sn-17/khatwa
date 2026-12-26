@@ -67,6 +67,7 @@ class ReminderPrefsStore {
 
   static const String _prefix = 'reminder_';
   static const String _masterKey = 'reminder_master_enabled';
+  static const String _adhkarKey = 'reminder_adhkar_enabled';
   static const String _knownGroupsKey = 'reminder_known_groups_v1';
   static const String _batteryNoteKey = 'reminder_battery_note_dismissed';
 
@@ -81,6 +82,16 @@ class ReminderPrefsStore {
   /// Switches the master reminder switch.
   Future<void> setMasterEnabled(bool enabled) =>
       _preferences.setBool(_masterKey, enabled);
+
+  /// Whether the three local adhkar reminders are switched on.
+  ///
+  /// On by default, like the wird reminder switch; one switch owns all three
+  /// categories and none of them is configurable individually.
+  bool isAdhkarReminderEnabled() => _preferences.getBool(_adhkarKey) ?? true;
+
+  /// Persists the adhkar reminder switch.
+  Future<void> setAdhkarReminderEnabled(bool enabled) =>
+      _preferences.setBool(_adhkarKey, enabled);
 
   /// Whether reminders are on for [groupId] (on by default once the master is).
   bool isGroupEnabled(String groupId) =>
