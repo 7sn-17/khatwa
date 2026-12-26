@@ -456,7 +456,10 @@ own and never changes the rule.
 
 The page tiles are pure text drawn in Khatwa's own type: the page number and the
 surah (or surahs) printed on it, from `mushafSurahsOnPage` in
-`data/mushaf_metadata.dart`. **No thumbnail, no image, no font load** — a page's
+`data/mushaf_metadata.dart`. Every tile reserves the same two-line label slot
+and padding (with tighter 8dp gaps) so one-surah and three-surah pages align;
+the grid's tile height follows the member's text scale instead of clamping or
+clipping the names. **No thumbnail, no image, no font load** — a page's
 script means nothing outside its own page font, so a live preview would cost a
 download and a family load per cell to say what one line of text says exactly.
 

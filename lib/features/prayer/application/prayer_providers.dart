@@ -47,12 +47,23 @@ PrayerController prayerController(Ref ref) {
 Future<PrayerController> prayerReady(Ref ref) async {
   final controller = ref.watch(prayerControllerProvider);
   await controller.ready;
+  // Arming notifications / rescheduling / syncing widgets must never hold the
+  // screen blank: the times render from local settings immediately, and a
+  // slow or failed native service is retried by the next open.
   if (!controller.hasSavedSettings) {
-    await controller.activate();
+    unawaited(_bestEffort(controller.activate()));
   } else {
-    unawaited(controller.onAppOpen());
+    unawaited(_bestEffort(controller.onAppOpen()));
   }
   return controller;
+}
+
+Future<void> _bestEffort(Future<void> future) async {
+  try {
+    await future;
+  } on Object {
+    // A failed background service never hides the prayer screen.
+  }
 }
 
 /// Prepares the notification plugin and WorkManager once per launch, so a
