@@ -4,6 +4,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/verified_owner_provider.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,12 +14,12 @@ import 'package:material_ui/material_ui.dart';
 /// silent for everyone else. Tapping opens the short owner note at the bottom.
 class VerifiedOwnerBadge extends StatelessWidget {
   /// Creates a badge for [userId].
-  const VerifiedOwnerBadge({required this.userId, this.size = 20, super.key});
+  const VerifiedOwnerBadge({required this.userId, this.size = 22, super.key});
 
   /// The member whose name this badge follows; null renders nothing.
   final String? userId;
 
-  /// Visual size of the silver check mark (slightly larger than the old
+  /// Visual size of the silver badge glyph (slightly larger than the old
   /// circular seal, with no enclosing circle).
   final double size;
 
@@ -63,92 +64,51 @@ class _LiveVerifiedOwnerBadge extends ConsumerWidget {
   }
 }
 
-/// The silver verification mark itself: a bevelled, metallic check drawn
-/// directly with no circle, ribbon or logo inside.
+/// The silver verification mark itself: the original badge-check glyph,
+/// recoloured with a metallic silver gradient, slightly larger and without an
+/// enclosing circle or logo/ribbon plate.
 class SilverSeal extends StatelessWidget {
-  /// Creates a silver check mark of [size].
-  const SilverSeal({this.size = 20, super.key});
+  /// Creates a silver badge glyph of [size].
+  const SilverSeal({this.size = 22, super.key});
 
-  /// Visual height of the mark; the width follows the check's own shape.
+  /// Visual square size of the glyph.
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final s = size * 1.15;
     return SizedBox(
-      width: s,
-      height: s * 0.86,
-      child: const CustomPaint(painter: _SilverCheckPainter()),
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Transform.translate(
+            offset: Offset(0, size * 0.055),
+            child: Icon(
+              Lu.badgeCheck,
+              size: size,
+              color: const Color(0x40000000),
+            ),
+          ),
+          ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) => const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: <Color>[
+                Color(0xFFFFFFFF),
+                Color(0xFFEFF3F7),
+                Color(0xFFC4CED9),
+                Color(0xFF8C99A8),
+              ],
+              stops: <double>[0, 0.32, 0.70, 1],
+            ).createShader(bounds),
+            child: Icon(Lu.badgeCheck, size: size, color: Colors.white),
+          ),
+        ],
+      ),
     );
   }
-}
-
-class _SilverCheckPainter extends CustomPainter {
-  const _SilverCheckPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final path = Path()
-      ..moveTo(w * 0.12, h * 0.53)
-      ..lineTo(w * 0.39, h * 0.80)
-      ..quadraticBezierTo(w * 0.44, h * 0.86, w * 0.49, h * 0.78)
-      ..lineTo(w * 0.89, h * 0.15);
-
-    final shadow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = h * 0.24
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = const Color(0x40000000);
-    canvas
-      ..save()
-      ..translate(0, h * 0.055)
-      ..drawPath(path, shadow)
-      ..restore();
-
-    final outline = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = h * 0.30
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = const Color(0xFF7B8795);
-    canvas.drawPath(path, outline);
-
-    final fill = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = h * 0.23
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: <Color>[
-          Color(0xFFFFFFFF),
-          Color(0xFFEFF3F7),
-          Color(0xFFC4CED9),
-          Color(0xFF8C99A8),
-        ],
-        stops: <double>[0, 0.32, 0.70, 1],
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawPath(path, fill);
-
-    final shine = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = h * 0.065
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = const Color(0xB3FFFFFF);
-    canvas
-      ..save()
-      ..translate(-w * 0.012, -h * 0.04)
-      ..drawPath(path, shine)
-      ..restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _SilverCheckPainter oldDelegate) => false;
 }
 
 /// Opens the Twitter-style bottom note explaining the owner badge.
@@ -198,24 +158,12 @@ class _VerifiedOwnerNote extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Center(child: SilverSeal(size: 66)),
+                  const Center(child: SilverSeal(size: 74)),
                   const SizedBox(height: 12),
                   Text(
                     l10n.verifiedOwnerTitle,
                     textAlign: TextAlign.center,
                     style: KhatwaText.dialogTitle(t.ink),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.verifiedOwnerSubtitle,
-                    textAlign: TextAlign.center,
-                    style: KhatwaText.rowTitle(t.pri),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.verifiedOwnerNote,
-                    textAlign: TextAlign.center,
-                    style: KhatwaText.rowSub(t.muted),
                   ),
                   const SizedBox(height: 18),
                   KhatwaButton(

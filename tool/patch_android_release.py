@@ -315,6 +315,9 @@ MANIFEST_PERMISSIONS = (
 #   * the notification icon/colour are the fallbacks FCM uses when a message
 #     carries no explicit icon — a release build without them shows a blank
 #     white square in the status bar.
+#   * the default notification channel names the fresh MAX-importance
+#     `khatwa_activity_v2` identity, so even a payload without channel_id is a
+#     heads-up pop-up rather than landing on Android's generic fallback.
 MANIFEST_META_DATA = (
     ("firebase_messaging_installation_id_enabled", "value", "true"),
     (
@@ -326,6 +329,11 @@ MANIFEST_META_DATA = (
         "com.google.firebase.messaging.default_notification_color",
         "resource",
         "@color/notification_color",
+    ),
+    (
+        "com.google.firebase.messaging.default_notification_channel_id",
+        "value",
+        "khatwa_activity_v2",
     ),
 )
 

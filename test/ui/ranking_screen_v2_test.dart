@@ -297,7 +297,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('my-rank-value')),
-        matching: find.byIcon(LucideIcons.list),
+        matching: find.byIcon(LucideIcons.fileText),
       ),
       findsOneWidget,
     );

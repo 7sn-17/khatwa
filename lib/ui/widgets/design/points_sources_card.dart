@@ -52,7 +52,7 @@ class PointsSourcesCard extends StatelessWidget {
         color: t.pri,
       ),
       _SourcePart(
-        icon: LucideIcons.plus,
+        icon: LucideIcons.bookPlus,
         label: l10n.pointsSourceExtra,
         value: sources.extra,
         color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
@@ -100,7 +100,7 @@ class PointsSourcesCard extends StatelessWidget {
                   color: t.soft,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(LucideIcons.coins, size: 17, color: t.pri),
+                child: Icon(LucideIcons.pieChart, size: 17, color: t.pri),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -367,7 +367,7 @@ class _EmptySources extends StatelessWidget {
             height: 46,
             decoration: BoxDecoration(color: t.soft, shape: BoxShape.circle),
             alignment: Alignment.center,
-            child: Icon(LucideIcons.coins, size: 21, color: t.pri),
+            child: Icon(LucideIcons.pieChart, size: 21, color: t.pri),
           ),
           const SizedBox(height: 10),
           Text(

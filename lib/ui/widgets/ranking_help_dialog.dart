@@ -167,7 +167,7 @@ class _PointsTab extends StatelessWidget {
           trailing: l10n.rankingHelpWirdCap,
         ),
         _HelpRow(
-          icon: LucideIcons.list,
+          icon: LucideIcons.fileText,
           title: l10n.rankingHelpWirdPage,
           value: l10n.rankingHelpWirdPageValue,
         ),
@@ -182,7 +182,7 @@ class _PointsTab extends StatelessWidget {
           trailing: l10n.rankingHelpExtraCap,
         ),
         _HelpRow(
-          icon: LucideIcons.plus,
+          icon: LucideIcons.bookPlus,
           title: l10n.rankingHelpExtraPage,
           value: l10n.rankingHelpExtraPageValue,
         ),
@@ -219,12 +219,12 @@ class _PointsTab extends StatelessWidget {
         const SizedBox(height: 14),
         _SectionHeading(title: l10n.rankingHelpRewardsTitle),
         _HelpRow(
-          icon: LucideIcons.calendar,
+          icon: LucideIcons.calendarCheck,
           title: l10n.rankingHelpRewardWeek,
           value: l10n.rankingHelpRewardWeekValue,
         ),
         _HelpRow(
-          icon: LucideIcons.book,
+          icon: LucideIcons.bookOpenCheck,
           title: l10n.rankingHelpRewardKhatmah,
           value: l10n.rankingHelpRewardKhatmahValue,
         ),
@@ -236,7 +236,7 @@ class _PointsTab extends StatelessWidget {
           value: l10n.rankingHelpFairPageValue,
         ),
         _HelpRow(
-          icon: LucideIcons.copy,
+          icon: LucideIcons.copyCheck,
           title: l10n.rankingHelpFairOnce,
           value: l10n.rankingHelpFairOnceValue,
         ),
@@ -246,7 +246,7 @@ class _PointsTab extends StatelessWidget {
           value: l10n.rankingHelpFairFreezeValue,
         ),
         _HelpRow(
-          icon: LucideIcons.target,
+          icon: LucideIcons.scale,
           title: l10n.rankingHelpFairTie,
           value: l10n.rankingHelpFairTieValue,
         ),
@@ -267,7 +267,7 @@ class _BoardsTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _HelpRow(
-          icon: LucideIcons.list,
+          icon: LucideIcons.fileText,
           title: l10n.rankPages,
           value: l10n.rankingHelpPagesDetail,
         ),
@@ -277,7 +277,7 @@ class _BoardsTab extends StatelessWidget {
           value: l10n.rankingHelpPointsDetail,
         ),
         _HelpRow(
-          icon: LucideIcons.book,
+          icon: LucideIcons.bookOpenCheck,
           title: l10n.rankKhatmahs,
           value: l10n.rankingHelpKhatmahsNewDetail,
         ),
@@ -287,7 +287,7 @@ class _BoardsTab extends StatelessWidget {
           value: l10n.rankingHelpStreakNewDetail,
         ),
         _HelpRow(
-          icon: LucideIcons.users,
+          icon: LucideIcons.userPlus,
           title: l10n.globalSortInvitations,
           value: l10n.rankingHelpInvitesNewDetail,
         ),

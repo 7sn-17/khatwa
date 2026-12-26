@@ -178,9 +178,10 @@ on purpose.
   app's name in Android's settings. A new identity is deliberate: Android
   freezes a channel's importance/sound at creation, so an old install's low or
   silent channel cannot be raised in place. The sender always sets
-  `channel_id`, so the push targets this channel directly; the manifest default
-  channel metadata that names it is deferred to the next host release because an
-  OTA patch cannot change `AndroidManifest.xml`. Local alerts use their own fresh
+  `channel_id`, so the push targets this channel directly, and the
+  `1.3.4+35` host adds the manifest default-channel meta-data naming
+  `khatwa_activity_v2` so even a payload without `channel_id` lands on it (an
+  OTA patch cannot change `AndroidManifest.xml`). Local alerts use their own fresh
   MAX channels: `wird_reminders_v2` (wird), `prayer_notifications_v2` (prayer)
   and `adhkar_reminders_v1` (the three adhkar reminders). The foreground in-app
   banner is unchanged.

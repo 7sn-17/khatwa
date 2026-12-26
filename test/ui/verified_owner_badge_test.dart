@@ -107,21 +107,10 @@ void main() {
     await tester.tap(find.byType(SilverSeal));
     await tester.pumpAndSettle();
     expect(find.text(l10n.verifiedOwnerTitle), findsOneWidget);
-    expect(find.text(l10n.verifiedOwnerSubtitle), findsOneWidget);
-    expect(find.text(l10n.verifiedOwnerNote), findsOneWidget);
-    expect(
-      <String>{
-        l10n.verifiedOwnerTitle,
-        l10n.verifiedOwnerSubtitle,
-        l10n.verifiedOwnerNote,
-      }.length,
-      3,
-    );
+    expect(find.byType(SilverSeal), findsNWidgets(2));
     await tester.ensureVisible(find.text(l10n.close));
     await tester.tap(find.text(l10n.close));
     await tester.pumpAndSettle();
     expect(find.text(l10n.verifiedOwnerTitle), findsNothing);
-    expect(find.text(l10n.verifiedOwnerSubtitle), findsNothing);
-    expect(find.text(l10n.verifiedOwnerNote), findsNothing);
   });
 }

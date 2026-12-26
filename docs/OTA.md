@@ -572,7 +572,9 @@ never published.
 > example a new `LucideIcons.*` or `Lu.*` icon) can fall back to a system font
 > and show CJK characters on the old host, even though the patch is complete.
 > Patch-safe changes therefore reuse glyphs already used by the host (or draw
-> with `CustomPaint`); new glyphs belong in a full APK host release.
+> with `CustomPaint`); new glyphs belong in a full APK host release. The full `1.3.4+35` host restores the original Lucide glyphs
+> (including the original badge-check artwork) now that the host font is built
+> with the complete current icon set.
 
 ## Keeping OTA healthy
 

@@ -28,11 +28,11 @@ import 'package:material_ui/material_ui.dart';
 
 extension on RankingClassification {
   IconData get icon => switch (this) {
-    RankingClassification.pages => LucideIcons.list,
+    RankingClassification.pages => LucideIcons.fileText,
     RankingClassification.points => LucideIcons.star,
-    RankingClassification.khatmahs => LucideIcons.book,
+    RankingClassification.khatmahs => LucideIcons.bookOpenCheck,
     RankingClassification.streak => LucideIcons.flame,
-    RankingClassification.invitations => LucideIcons.users,
+    RankingClassification.invitations => LucideIcons.userPlus,
   };
 
   String unitLabel(AppLocalizations l10n) => switch (this) {
@@ -390,7 +390,7 @@ class _Header extends StatelessWidget {
               child: SizedBox(
                 width: 42,
                 height: 42,
-                child: Icon(LucideIcons.helpCircle, size: 19, color: t.ink),
+                child: Icon(LucideIcons.circleHelp, size: 19, color: t.ink),
               ),
             ),
           ),
@@ -412,13 +412,17 @@ class _ClassificationChips extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     final chips = <(RankingClassification, String, IconData)>[
       (RankingClassification.points, l10n.rankPoints, LucideIcons.star),
-      (RankingClassification.pages, l10n.rankPages, LucideIcons.list),
-      (RankingClassification.khatmahs, l10n.rankKhatmahs, LucideIcons.book),
+      (RankingClassification.pages, l10n.rankPages, LucideIcons.fileText),
+      (
+        RankingClassification.khatmahs,
+        l10n.rankKhatmahs,
+        LucideIcons.bookOpenCheck,
+      ),
       (RankingClassification.streak, l10n.streak, LucideIcons.flame),
       (
         RankingClassification.invitations,
         l10n.globalSortInvitations,
-        LucideIcons.users,
+        LucideIcons.userPlus,
       ),
     ];
     return KhatwaHorizontalSwipeGuard(
@@ -800,7 +804,7 @@ class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(
-                    LucideIcons.clock,
+                    LucideIcons.hourglass,
                     size: 14,
                     color: Color(0xFFCFE6DA),
                   ),
@@ -1261,23 +1265,15 @@ class _RankRow extends StatelessWidget {
                     const SizedBox(height: 1),
                     Row(
                       children: [
-                        if (movement > 0)
-                          Transform.rotate(
-                            angle: math.pi,
-                            child: Icon(
-                              LucideIcons.arrowDown,
-                              size: 12,
-                              color: moveColor,
-                            ),
-                          )
-                        else
-                          Icon(
-                            movement < 0
-                                ? LucideIcons.arrowDown
-                                : LucideIcons.minus,
-                            size: 12,
-                            color: moveColor,
-                          ),
+                        Icon(
+                          movement > 0
+                              ? LucideIcons.arrowUp
+                              : movement < 0
+                              ? LucideIcons.arrowDown
+                              : LucideIcons.minus,
+                          size: 12,
+                          color: moveColor,
+                        ),
                         const SizedBox(width: 2),
                         Flexible(
                           child: Text(
