@@ -434,11 +434,25 @@ All notifications mentioned from the start of the project until now, collected h
 9. **Khatmah approaching:** When 10 pages remain, and when the khatmah finishes.
 
 ### 12.3 Streak and Points Notifications
-10. **Personal streak broken:** "Your streak broke, start again tomorrow".
-11. **Group streak frozen:** "Today was not complete, the group streak froze".
-12. **Group streak broken:** "The group streak broke".
-13. **Achievement:** When reaching 7, 30, and 100 days of streak.
-14. **Freeze available:** "You collected enough points, you can get a freeze".
+10. **Streak at risk (before it breaks):** the device's evening reminder at
+    the member's chosen time (default 22:00, band 21:30–23:00) becomes
+    streak-aware while today's wird is unfinished and a personal or group
+    streak is live: «سلسلتك في خطر» with the streak length, or «سلسلة المجموعة
+    في خطر» with the group's name when only the group streak is live. Still one
+    device-wide warning, never one per group.
+11. **Personal streak broken:** at the midnight settlement, one `streak_broken`
+    notice per member per group whose personal streak broke, carrying the group
+    name and the streak length.
+12. **Group streak frozen:** "Today was not complete, the group streak froze"
+    (`group_frozen`).
+13. **Group streak broken:** when a group's streak breaks above zero, one
+    `group_broken` notice per member carrying the group name and the old streak
+    length.
+14. **Achievement:** When reaching 7, 30, and 100 days of streak
+    (`achievement`).
+15. **Freeze available:** "You collected enough points, you can get a freeze"
+    (`freeze_available`). All streak-related notices above ride the member's
+    «السلسلة» switch; a member who turns it off receives none of them.
 
 ### 12.4 The "Keep It Up" (Nudge) Button
 - In the members list, any member can press "Keep it up" on a friend who has not finished their wird yet.

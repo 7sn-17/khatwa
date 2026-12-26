@@ -122,6 +122,17 @@ Still open: the non-repeating 2–3-day planner, user-level (not
 known-groups) scheduling, the permission/exact-alarm status rows, the settings
 screen, and the tests.
 
+## 2026-12-26 — streak-aware evening warning
+
+The single device-wide evening warning now checks the latest per-group streak
+snapshot (`ReminderPrefsStore.personalStreak` / `.groupStreak` / `.groupName` /
+`.streakDay`, written by Today from the group day view). When today's wird is
+still unfinished and the snapshot is for today, its copy is «سلسلتك في خطر»
+(with the streak length, and the group streak when both are live) or «سلسلة
+المجموعة في خطر» (with the group name when only the group streak is live); with
+no live streak it keeps the generic day-end wording. It remains one notification
+per device and is cancelled as soon as the wird is finished.
+
 ## 2026-12-25 — group picker, battery prompt and afternoon check
 
 * **The group picker is a row of group cards, not bare chips.** Each card shows

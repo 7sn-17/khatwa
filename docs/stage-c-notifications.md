@@ -64,6 +64,35 @@ Two halves, and the split is the whole design:
 - **There is no daily digest.** The product owner deferred it; it is recorded as a
   future task in `tasks.md`, not built.
 
+## Streak alerts (2026-12-26)
+
+The owner asked for alerts before a streak breaks, when it breaks, and for the
+group too:
+
+- **Before it breaks (device-local):** the existing one-per-device evening
+  warning (`ReminderSlot.evening`, default 22:00, band 21:30–23:00) now words
+  itself from the latest personal/group streak snapshot. When today's wird is
+  unfinished and a personal streak is live it reads «سلسلتك في خطر» with the
+  streak length (mentioning the group streak too when both are live); when only
+  the group streak is live it reads «سلسلة المجموعة في خطر» with the group's
+  name. The snapshot is stored per group in `ReminderPrefsStore`
+  (`personal_streak`, `group_streak`, `group_name`, `streak_day`), updated when
+  Today reads the member's group day, and ignored if it is not today's. Still
+  one device-wide notification, never one per group.
+- **When it breaks (server, midnight job):**
+  - `streak_broken` — one per member per group whose personal streak broke
+    (assignment `missed` with a completed run before it), data `{group, days}`;
+  - `group_broken` — one per member per group when `finalize_group_day` marks
+    the group broken and its old streak was above zero, data `{group, days}`.
+  - Both are queued through `notifications_log`, rendered by
+    `send-notifications` (v26), mapped to the member's «السلسلة» switch by
+    `notification_pref_kind`, and shown in the inbox with the streak pill.
+  - Re-finalizing a day (late offline finish) deletes pending `winner`,
+    `group_frozen` and `group_broken` rows before rebuilding, so a repaired day
+    never keeps a pending break notice. `group_frozen` is unchanged for freezes.
+  - Tests: `supabase/tests/streak_break_notifications.sql`; prefs/enforcement
+    suites updated for the two new switchable kinds.
+
 ## Local-notification reliability (all of it deliberate)
 
 | # | Rule | How |

@@ -411,8 +411,12 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   three Damascus times per group local (`ReminderService`,
   `flutter_local_notifications`+`timezone`); server sends no afternoon/evening
   reminder (06:00 assignment stays); device-wide 22:00 warning once per device
-  (`kDeviceEveningKey`/`planDeviceEvening`); reminder text off l10n pipeline
-  like `AppConstants.shareTextAr`.
+  (`kDeviceEveningKey`/`planDeviceEvening`), streak-aware from the per-group
+  snapshot (`personal_streak`/`group_streak`/`group_name`/`streak_day`) when
+  today's wird is unfinished; server `streak_broken` and `group_broken` notices
+  at midnight ride the `streak` switch beside `group_frozen`/`achievement`/
+  `weekly_summary`; reminder text off l10n pipeline like
+  `AppConstants.shareTextAr`.
 - **Group size:** default 10, ceiling 300. Self-service 2–10 (`update_group`);
   above 10 via app-admin `member_limit_request` with written reason
   (`admin_member_limit_requests`/`review_member_limit_request`), exact grant may
@@ -550,8 +554,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   - **Migrations:** `20261225010000` points/pages/adhkar/referrals,
     `20261225020000` badges/seasons/ranking, `20261225030000` profile/badge
     reads/celebrations, `20261225040000` daily points source + admin users
-    order, `20261226010000` completion-credit V3 + backfill. Tests:
-    `ranking_v2.sql`, `ranking_v3_completion_pages.sql` + full harness.
+    order, `20261226010000` completion-credit V3 + backfill,
+    `20261226020000` streak break notifications. Tests:
+    `ranking_v2.sql`, `ranking_v3_completion_pages.sql`,
+    `streak_break_notifications.sql` + full harness.
   - **App-admin lists/stats:** «المستخدِمون» newest activity first
     (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`), compact rows
     (avatar/name/email/groups/pages) with four actions expanding under one row

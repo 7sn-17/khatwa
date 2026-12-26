@@ -2633,7 +2633,7 @@
   "notificationsKhatmah": "الختمة",
   "notificationsKhatmahSub": "تقدّم الختمة وإتمامها",
   "notificationsStreak": "السلسلة",
-  "notificationsStreakSub": "السلسلة والتجميد وحصيلة الأسبوع",
+  "notificationsStreakSub": "السلسلة والتنبيه قبل انكسارها والتجميد وحصيلة الأسبوع",
   "notificationsPrefsFailed": "تعذّر تحميل إعدادات الإشعارات. حاول مرة أخرى.",
   "notificationsPrefsSaveFailed": "تعذّر حفظ التغيير. حاول مرة أخرى.",
   "notificationsAlwaysOnNote": "التحذيرات وإعلانات المجموعة تصلك دائمًا.",

@@ -190,7 +190,11 @@ class ReminderService {
   /// Each group is armed from its own day, then the days it no longer needs are
   /// cancelled — never the plugin's blanket cancel, which is what could wipe
   /// reminders that are not ours.
-  Future<void> syncAll({List<String>? groupIds}) async {
+  Future<void> syncAll({
+    List<String>? groupIds,
+    Map<String, int>? groupStreaks,
+    Map<String, String>? groupNames,
+  }) async {
     await init();
     _lastClamped = false;
     try {
@@ -198,6 +202,11 @@ class ReminderService {
       if (groupIds != null) {
         for (final groupId in live) {
           await _store.rememberGroup(groupId);
+          await _store.setStreakSnapshot(
+            groupId,
+            groupStreak: groupStreaks?[groupId],
+            groupName: groupNames?[groupId],
+          );
         }
       }
       if (!_store.isMasterEnabled()) {
@@ -225,6 +234,31 @@ class ReminderService {
       }
     } on Object {
       // Fail-soft: a scheduling failure never surfaces or blocks the app.
+    }
+  }
+
+  /// Updates one group's streak snapshot and re-arms the device evening
+  /// warning so its wording reflects the latest personal/group streak.
+  Future<void> updateStreakSnapshot(
+    String groupId, {
+    int? personalStreak,
+    int? groupStreak,
+    String? groupName,
+    String? day,
+  }) async {
+    await init();
+    try {
+      await _store.setStreakSnapshot(
+        groupId,
+        personalStreak: personalStreak,
+        groupStreak: groupStreak,
+        groupName: groupName,
+        day: day,
+      );
+      final exact = await exactAlarmsAllowed();
+      await _applyDeviceEvening(exact: exact);
+    } on Object {
+      // Fail-soft: a wording refresh is never worth a visible failure.
     }
   }
 
@@ -473,8 +507,33 @@ class ReminderService {
       for (final occurrence in planned)
         notificationId(occurrence.groupId, occurrence.slot, occurrence.day),
     };
+    var bestPersonal = 0;
+    var bestGroup = 0;
+    String? bestGroupName;
+    final todayKey = reminderDayKey(now);
+    for (final groupId in candidates.keys) {
+      if (_store.streakDay(groupId) != todayKey) continue;
+      final personal = _store.personalStreak(groupId);
+      if (personal > bestPersonal) bestPersonal = personal;
+      final group = _store.groupStreak(groupId);
+      if (group > bestGroup) {
+        bestGroup = group;
+        bestGroupName = _store.groupName(groupId);
+      }
+    }
+    final copy = eveningWarningCopy(
+      personalStreak: bestPersonal,
+      groupStreak: bestGroup,
+      groupName: bestGroupName,
+    );
     for (final occurrence in planned) {
-      await _scheduleOccurrence(occurrence, exact: exact);
+      final todayOccurrence = occurrence.day == today;
+      await _scheduleOccurrence(
+        occurrence,
+        exact: exact,
+        title: todayOccurrence ? copy.title : null,
+        body: todayOccurrence ? copy.body : null,
+      );
     }
     for (final day in _managedDays(now)) {
       final id = notificationId(kDeviceEveningKey, ReminderSlot.evening, day);
@@ -485,10 +544,12 @@ class ReminderService {
   Future<void> _scheduleOccurrence(
     ReminderOccurrence occurrence, {
     required bool exact,
+    String? title,
+    String? body,
   }) => _plugin.zonedSchedule(
     id: notificationId(occurrence.groupId, occurrence.slot, occurrence.day),
-    title: _title(occurrence.slot),
-    body: _body(occurrence.slot),
+    title: title ?? _title(occurrence.slot),
+    body: body ?? _body(occurrence.slot),
     scheduledDate: occurrence.at,
     notificationDetails: _details,
     // The group travels with the tap, so the shell opens **that** group's wird

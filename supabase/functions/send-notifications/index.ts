@@ -181,6 +181,22 @@ function render(row: PendingRow): { title: string; body: string } {
         title: "تجمّدت سلسلة المجموعة",
         body: "لم يكتمل اليوم، فوقفت السلسلة مكانها ولم تنكسر.",
       };
+    case "group_broken":
+      return {
+        title: fill("انكسرت سلسلة «{group}»", d),
+        body: fill(
+          "بعد {days} من الأيام، انكسرت سلسلة المجموعة. ابدأوا من جديد اليوم.",
+          d,
+        ),
+      };
+    case "streak_broken":
+      return {
+        title: "انكسرت سلسلتك",
+        body: fill(
+          "انكسرت سلسلتك في «{group}» بعد {days} من الأيام. ابدأ من جديد اليوم.",
+          d,
+        ),
+      };
     case "freeze_available":
       return {
         title: "صار عندك تجميد",
