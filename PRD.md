@@ -398,7 +398,7 @@ a completed bid. Pages a member owes from earlier days (their backlog) are
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
 
 ### 11.2 Ranking — Fixed Seasons and Five Classifications
-- **Classifications, in order:** الصفحات, النقاط (default), الختمات, السلسلة,
+- **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات.
 - **Periods:** أسبوعي (Saturday–Friday, Asia/Damascus), شهري (calendar month),
   كل الأوقات; السلسلة has no period. Seasons are fixed, not rolling windows.
@@ -464,6 +464,13 @@ All notifications mentioned from the start of the project until now, collected h
 - No one is annoyed by an app that reminds them of the Quran, but no notifications after midnight.
 - Each notification is sent only once, and is not repeated if the user has already finished.
 - The user can turn off certain types of notifications from settings (in a later phase), except for today's wird and the last warning.
+- Every app alert (server push and local reminder/prayer/adhkar notification) must be delivered as a heads-up pop-up on a fresh max-importance channel; existing installs receive new channel identities because Android freezes channel importance. The foreground in-app banner remains for messages the system does not display while the app is open.
+
+### 12.6 Local Adhkar Reminders
+- Three device-local daily reminders: morning adhkar (07:00), evening adhkar (17:00) and sleep adhkar (21:30) in Damascus wall-clock time.
+- One persisted «تذكير الأذكار» switch in Settings → الإشعارات turns all three on or off together; there are no custom times or per-category switches. It works offline and uses the existing notification permission flow.
+- Tapping each reminder opens the matching adhkar reading section (morning, evening or sleep).
+- The member's Profile/Statistics area shows morning and evening adhkar consistency separately: current consecutive completed days (Damascus days; a day counts only when every canonical item of that category was recorded; today-incomplete keeps a live streak, a missed yesterday resets it) and total completed days, read from `my_adhkar_stats()`.
 
 ---
 

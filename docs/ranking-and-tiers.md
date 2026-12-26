@@ -7,7 +7,7 @@
 - **One app-wide tab**, title «الترتيب» in IBM Plex Sans Arabic, help «؟» with
   two tabs: «النقاط» and «التصنيفات». No bottom-nav change; day/night follows
   the app settings.
-- **Classifications, in order:** الصفحات, النقاط (default), الختمات, السلسلة,
+- **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات. «النشاط الدوري» is gone.
 - **Pages are completion facts (V3):** finishing/marking the wird and completing
   a bid credit their pages immediately, however the member read; there is no

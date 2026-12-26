@@ -153,10 +153,12 @@ card layout section.
   choice immediately, persists it in `AdhkarProgressStore`/`AdhkarProgressService`
   (`khatwa.adhkar.font.v1`), and passes it to the share-card renderer. A future
   bundled font appears by adding one entry to `adhkar_fonts.dart`.
-- **Duas gateway:** «أبواب الأدعية» is now a pure-Dart grid of library-icon
-  cards with Khatwa token gradients, large type and real counts; no adhkar
-  photos are reused on the gateway or in a dua door's header (null image header
-  draws the Khatwa gradient). See `docs/adhkar-screen.md`.
+- **Duas gateway:** «أبواب الأدعية» is a pure-Dart grid of library-icon cards
+  with Khatwa token gradients, large type and real counts; no adhkar photos are
+  reused. The gateway and every dua category screen use the clean centred
+  `DuaScreenHeader` (no image/header area, no placeholder, no stray border),
+  and door cards use the same `.985` press contraction/spring as the adhkar
+  category cards. See `docs/adhkar-screen.md`.
 - **Dialog sizing:** `KhatwaCelebration` and the app's dialog surfaces were
   compacted to content-balanced padding and sizes (see `docs/adhkar-screen.md`
   → *Dialog and overlay sizing*).

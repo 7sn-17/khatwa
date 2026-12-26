@@ -26,7 +26,7 @@ enum AdhkarReminderSlot {
     time: '21:30',
   );
 
-  const AdhkarReminderSlot({
+  AdhkarReminderSlot({
     required this.key,
     required this.title,
     required this.body,

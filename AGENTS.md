@@ -470,7 +470,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
 - **Push tiers:** see notifications above.
 - **Queued notifications:** statement-level trigger once per transaction;
   never per-row; never rely on caller poke.
-- **Phone notification channel:** one `khatwa_activity`; foreground banner.
+- **Phone notification channels (2026-12-26):** fresh MAX-importance identities so every push/local alert is heads-up even on existing installs: `khatwa_activity_v2` (sender v27 + manifest default), `wird_reminders_v2`, `prayer_notifications_v2`, `adhkar_reminders_v1`; foreground in-app banner stays. Local adhkar reminders: three fixed Damascus times (07:00/17:00/21:30), one persisted «تذكير الأذكار» switch (default on), payload taps open that reading screen; Profile shows `my_adhkar_stats()` morning/evening streaks + completed days. Prayer header share draws today's image-only PNG (1080×1600, verified complete) with date/location/five times/app mark. Mushaf tab `_Pressable` uses `StackFit.passthrough` so page/surah/juz cards fill their press cell. Duas gateway/category screens use clean borderless centred `DuaScreenHeader` (no image/header) and door cards share the `.985` press spring; ranking chips order النقاط، الصفحات، الختمات، السلسلة، الدعوات.
 - **Sender deployment:** `send-notifications` `verify_jwt: false` pinned
   `supabase/config.toml`; check `list_edge_functions` after deploy; 401 in
   `net._http_response` = setting; never write `failed` rows (inbox `sent` with
@@ -528,7 +528,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     `backfill_completion_pages()` (counts in `ranking_backfill_log`; closed-
     season badges reconciled where correctable).
   - **Seasons/ranking:** fixed Sat–Fri week/calendar month/all-time; five
-    classifications الصفحات, النقاط (default), الختمات, السلسلة, الدعوات
+    classifications النقاط (default), الصفحات, الختمات, السلسلة, الدعوات
     («النشاط الدوري» gone); `get_ranking_board`/`my_ranking_position`/
     `ranking_season_clock`; movement from `ranking_places`; ties metric →
     active days → pages, shared `rank()`; my-rank card in-flow emerald hero
@@ -555,9 +555,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     `20261225020000` badges/seasons/ranking, `20261225030000` profile/badge
     reads/celebrations, `20261225040000` daily points source + admin users
     order, `20261226010000` completion-credit V3 + backfill,
-    `20261226020000` streak break notifications. Tests:
+    `20261226020000` streak break notifications,
+    `20261226030000` `my_adhkar_stats`. Tests:
     `ranking_v2.sql`, `ranking_v3_completion_pages.sql`,
-    `streak_break_notifications.sql` + full harness.
+    `streak_break_notifications.sql`, `adhkar_profile_stats.sql` + full harness.
   - **App-admin lists/stats:** «المستخدِمون» newest activity first
     (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`), compact rows
     (avatar/name/email/groups/pages) with four actions expanding under one row

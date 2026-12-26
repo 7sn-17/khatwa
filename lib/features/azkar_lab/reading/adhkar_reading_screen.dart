@@ -14,6 +14,7 @@ import 'package:khatwa/features/azkar_lab/reading/adhkar_header.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_share_image.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_styles.dart';
+import 'package:khatwa/features/azkar_lab/reading/dua_screen_header.dart';
 import 'package:khatwa/features/azkar_lab/reading/font_size_controls.dart';
 import 'package:khatwa/features/azkar_lab/reading/overall_progress.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -39,6 +40,7 @@ class AdhkarReadingScreen extends StatefulWidget {
     this.subtitle,
     this.variant = AdhkarVariant.day,
     this.headerImageAsset = 'assets/adhkar/adhkar_image_01.jpg',
+    this.plainHeader = false,
     this.onShareImage,
     this.progressService,
     this.progressCategory,
@@ -53,6 +55,10 @@ class AdhkarReadingScreen extends StatefulWidget {
 
   /// The header artwork; null draws the pure-Dart Khatwa gradient header.
   final String? headerImageAsset;
+
+  /// Supplication screens have no image/header area at all: a clean centred
+  /// title/subtitle header on the page ground replaces [AdhkarHeader].
+  final bool plainHeader;
 
   /// Production uses the card-image renderer; tests can inject a handler.
   final AdhkarShareHandler? onShareImage;
@@ -133,7 +139,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final headerImage = widget.headerImageAsset;
-      if (headerImage != null) {
+      if (!widget.plainHeader && headerImage != null) {
         unawaited(
           precacheImage(
             ResizeImage(AssetImage(headerImage), width: width),
@@ -303,13 +309,19 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
                 physics: const ClampingScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
-                    child: AdhkarHeader(
-                      title: widget.title,
-                      subtitle: widget.subtitle,
-                      imageAsset: widget.headerImageAsset,
-                      palette: overlay,
-                      onBack: () => Navigator.maybePop(context),
-                    ),
+                    child: widget.plainHeader
+                        ? DuaScreenHeader(
+                            title: widget.title,
+                            subtitle: widget.subtitle,
+                            onBack: () => Navigator.maybePop(context),
+                          )
+                        : AdhkarHeader(
+                            title: widget.title,
+                            subtitle: widget.subtitle,
+                            imageAsset: widget.headerImageAsset,
+                            palette: overlay,
+                            onBack: () => Navigator.maybePop(context),
+                          ),
                   ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(

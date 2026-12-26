@@ -11,7 +11,8 @@ Status: **audit only. Nothing here is built.** The release is on hold.
 | The provider | `lib/logic/providers/reminder_provider.dart` |
 | The screen | `lib/ui/screens/notifications/reminders_screen.dart` |
 | The manifest side | `tool/patch_android_release.py` (`android/` is generated, not committed) |
-| Channel | `wird_reminders` / «تذكيرات الورد», `Importance.high`, created in `init()` |
+| Channel | `wird_reminders_v2` / «تذكيرات الورد», `Importance.max` (fresh identity for existing installs), created in `init()` |
+| Adhkar reminders | `AdhkarReminderService` / `adhkar_reminder_plan.dart`, one persisted «تذكير الأذكار» switch (default on), morning 07:00 / evening 17:00 / sleep 21:30 Damascus, channel `adhkar_reminders_v1` (`Importance.max`); tap opens that adhkar section via `OpenAdhkar` |
 
 Slots (`ReminderSlot`, Damascus wall-clock, 12-hour UI):
 
@@ -121,6 +122,16 @@ on-device checklist.
 Still open: the non-repeating 2–3-day planner, user-level (not
 known-groups) scheduling, the permission/exact-alarm status rows, the settings
 screen, and the tests.
+
+## 2026-12-26 — heads-up channels and adhkar reminders
+
+All local alert channels moved to fresh MAX-importance identities so existing
+installs are not stuck on an old low/silent channel: `wird_reminders_v2`,
+`prayer_notifications_v2` and `adhkar_reminders_v1`; the prayer bootstrap
+re-arms saved prayer settings on launch so already-scheduled alarms move over
+without opening the prayer screen. The single «تذكير الأذكار» switch arms or
+cancels all three daily adhkar reminders together (device-local, offline, dated
+one-shots in Damascus time) and is separate from the wird master switch.
 
 ## 2026-12-26 — streak-aware evening warning
 

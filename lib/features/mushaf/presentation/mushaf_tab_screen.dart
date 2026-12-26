@@ -556,6 +556,11 @@ class _PressableState extends State<_Pressable> {
         duration: const Duration(milliseconds: 130),
         curve: Curves.easeOut,
         child: Stack(
+          // Passthrough gives the visible card the same tight cell constraints
+          // the grid gives the press area. With the default loose stack the
+          // card shrink-wrapped its text while Positioned.fill kept the full
+          // cell tappable, leaving dead gaps around a squeezed card.
+          fit: StackFit.passthrough,
           children: <Widget>[
             widget.child,
             // The ripple rides ABOVE the card: the coloured

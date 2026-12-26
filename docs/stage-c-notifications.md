@@ -171,12 +171,18 @@ on purpose.
   rule (the first three in a group of up to 30, nobody at 31+). Everything else
   — nudge, join, decision, warning, announcement, khatmah, app broadcast — is
   never tiered.
-- **A real channel.** `send-notifications` sets
-  `android.notification.channel_id = khatwa_activity`, and
-  `ensureActivityChannel()` creates it at startup («أخبار المجموعة», high
-  importance), so a push is a heads-up with the app's name in Android's settings
-  instead of the SDK's generic "Miscellaneous". Changing one side without the
-  other silently falls back to that generic channel.
+- **Heads-up channel identity (2026-12-26).** `send-notifications` v27 sets
+  `android.notification.channel_id = khatwa_activity_v2`, and
+  `ensureActivityChannel()` creates it at startup («أخبار المجموعة», MAX
+  importance, sound + vibration), so every push is a heads-up pop-up with the
+  app's name in Android's settings. A new identity is deliberate: Android
+  freezes a channel's importance/sound at creation, so an old install's low or
+  silent channel cannot be raised in place. The manifest default channel
+  metadata names the same channel; changing one side without the other falls
+  back to an unintended channel. Local alerts use their own fresh MAX channels:
+  `wird_reminders_v2` (wird), `prayer_notifications_v2` (prayer) and
+  `adhkar_reminders_v1` (the three adhkar reminders). The foreground in-app
+  banner is unchanged.
 - **While the app is open** the system shows nothing, so the message is shown as
   the app's own banner (`KhatwaToast`, using the same icon the bell will show,
   with «عرض» to open that group's wird) — not a bare `SnackBar`, which is how a

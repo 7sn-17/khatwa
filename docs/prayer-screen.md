@@ -58,7 +58,7 @@ anywhere — see `AGENTS.md`). Behaviour and layout are otherwise unchanged.
 | GPS | `geolocator`: permission only from the prayer section; exact coordinates; display label resolved **offline** from the bundled city list (`nearestCity`), so coordinates never leave the phone. Denied/disabled/timeout → `null` → city picker. |
 | Exact alarms | `flutter_local_notifications`, ten days planned ahead, rolled forward on every open. Exact when granted, inexact with a clear status otherwise. Dated one-shots with stable ids; stale ids cancelled exactly (`staleAdhanIds`). Boot/app-update restore is the plugin's receivers. Per-prayer notification mode and bell respected; pre-prayer, iqama and Friday notifications are ordinary system notifications with the regular notification tone. |
 | Timezone / clock change | Native `PrayerTimezoneReceiver` for `TIMEZONE_CHANGED`, `TIME_CHANGED` and `DATE_CHANGED`: while the app is alive it signals Dart immediately (`khatwa/prayer_timezone`), and it always enqueues a one-off WorkManager task (`khatwa.prayer.timezone`) that reloads settings and reschedules in the background — never waiting for the hourly travel worker or app open. Re-posts the same stable ids and cancels only stale ones, so no duplicate alarm remains. |
-| Prayer notifications | Ordinary `flutter_local_notifications` notifications on `prayer_notifications`, importance high, default system notification sound. **No adhan audio, no full-screen alarm, no voice downloads or custom recordings.** |
+| Prayer notifications | Ordinary `flutter_local_notifications` notifications on the fresh `prayer_notifications_v2` channel, `Importance.max` + sound/vibration (heads-up on existing installs too), default system notification sound. Saved settings are re-armed on the new channel at app launch. **No adhan audio, no full-screen alarm, no voice downloads or custom recordings.** |
 | Silent during prayer | Native `AudioManager`: saves the previous ringer mode, switches to silent/vibrate, and a native AlarmManager receiver restores it after the chosen duration — only if the member has not changed the mode meanwhile (an interruption is never overwritten). |
 | Persistence | `RepoPrayerStore` over the app's existing `SharedPreferences`; settings, صلاتي tracking (bounded to 400 days) and the GPS-prompt flag. No Supabase table or query. |
 | Travel refresh | `workmanager` periodic task (hourly at most) behind the explicit opt-in **and** «all the time» location. It compares the latest fix with the stored position and, past 20 km, updates the coordinates, recalculates and reschedules — without opening the app. With the opt-in off, times refresh on app open. |
@@ -103,6 +103,18 @@ No call-to-prayer audio, full-screen adhan screen, voice download, custom MP3
 or in-app recording exists any more. Prayer times schedule ordinary system
 notifications with the regular notification tone; the bell icon beside each
 row toggles تنبيه / بدون. `hosting/adhan/` was deleted.
+
+## Share today's prayer times (2026-12-26)
+
+The top bar adds a share icon beside the widget and settings icons. It draws
+today's prayer-times card offline with `PictureRecorder` (1080×1600 PNG) in
+Khatwa's emerald/gold identity: localised today's date, Umm al-Qura Hijri date
+(or tabular fallback), the member's city/location, the five obligatory prayer
+times in the app's 12-hour display, and the app icon + name at the bottom. The
+PNG is checked for the complete signature + `IEND` (and read back after writing)
+before `SharePlus` is called with the file alone — no caption, subject or text.
+Any render/share failure shows one honest Arabic sentence and never shares a
+partial image. No monthly view is added. Test: `test/features/prayer/prayer_share_test.dart`.
 
 ## Tests
 

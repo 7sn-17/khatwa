@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -82,45 +81,47 @@ abstract final class PrayerTimesShare {
 
   /// Renders the artwork and returns its verified PNG bytes, or null.
   static Future<Uint8List?> renderPng(PrayerShareData data) async {
-    final tokens = KhatwaTokens.dark;
+    const tokens = KhatwaTokens.dark;
     ui.Image? icon;
     try {
-      icon = await _appIcon();
+      final appIcon = await _appIcon();
+      icon = appIcon;
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
-      final rect = const Rect.fromLTWH(0, 0, width, height);
+      const rect = Rect.fromLTWH(0, 0, width, height);
 
       // Brand emerald ground with a quiet gold ornament language.
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: <Color>[tokens.hero, tokens.bg, tokens.bg],
-            stops: const <double>[0, 0.56, 1],
-          ).createShader(rect),
-      );
-      canvas.drawCircle(
-        const Offset(width + 60, 110),
-        340,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 38
-          ..color = tokens.gold.withValues(alpha: 0.10),
-      );
-      canvas.drawCircle(
-        const Offset(-80, height - 90),
-        300,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 34
-          ..color = tokens.gold.withValues(alpha: 0.08),
-      );
+      canvas
+        ..drawRect(
+          rect,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[tokens.hero, tokens.bg, tokens.bg],
+              stops: const <double>[0, 0.56, 1],
+            ).createShader(rect),
+        )
+        ..drawCircle(
+          const Offset(width + 60, 110),
+          340,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 38
+            ..color = tokens.gold.withValues(alpha: 0.10),
+        )
+        ..drawCircle(
+          const Offset(-80, height - 90),
+          300,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 34
+            ..color = tokens.gold.withValues(alpha: 0.08),
+        );
 
-      final sans = AppTheme.fontFamily;
+      const sans = AppTheme.fontFamily;
       double y = 94;
-      final ruleWidth = 160.0;
+      const ruleWidth = 160.0;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(
@@ -222,8 +223,8 @@ abstract final class PrayerTimesShare {
       y += pillHeight + 44;
 
       // The five prayer times in one calm, high-contrast panel.
-      final cardLeft = 72.0;
-      final cardRight = width - 72;
+      const cardLeft = 72.0;
+      const cardRight = width - 72;
       const rowHeight = 118.0;
       const cardPad = 22.0;
       final cardTop = y;
@@ -294,7 +295,7 @@ abstract final class PrayerTimesShare {
       }
 
       // Footer lockup: the app mark + its name, always at the bottom.
-      final footerTop = height - 180;
+      const footerTop = height - 180;
       canvas.drawRect(
         Rect.fromCenter(
           center: Offset(width / 2, footerTop - 26),
@@ -320,23 +321,26 @@ abstract final class PrayerTimesShare {
       final lockupWidth = iconSize + gap + appName.width;
       final left = (width - lockupWidth) / 2;
       final iconTop = footerTop + (appName.height - iconSize) / 2;
-      if (icon != null) {
-        canvas
-          ..save()
-          ..clipRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromLTWH(left, iconTop, iconSize, iconSize),
-              const Radius.circular(20),
-            ),
-          )
-          ..drawImageRect(
-            icon,
-            Rect.fromLTWH(0, 0, icon.width.toDouble(), icon.height.toDouble()),
+      canvas
+        ..save()
+        ..clipRRect(
+          RRect.fromRectAndRadius(
             Rect.fromLTWH(left, iconTop, iconSize, iconSize),
-            Paint(),
-          )
-          ..restore();
-      }
+            const Radius.circular(20),
+          ),
+        )
+        ..drawImageRect(
+          appIcon,
+          Rect.fromLTWH(
+            0,
+            0,
+            appIcon.width.toDouble(),
+            appIcon.height.toDouble(),
+          ),
+          Rect.fromLTWH(left, iconTop, iconSize, iconSize),
+          Paint(),
+        )
+        ..restore();
       appName.paint(canvas, Offset(left + iconSize + gap, footerTop));
 
       final image = await recorder.endRecording().toImage(

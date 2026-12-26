@@ -409,6 +409,12 @@ surah (or surahs) printed on it, from `mushafSurahsOnPage` in
 script means nothing outside its own page font, so a live preview would cost a
 download and a family load per cell to say what one line of text says exactly.
 
+The shared `_Pressable` wrapper uses `StackFit.passthrough`, so the visible card
+in every grid cell (الصفحات، السور، الأجزاء) receives the grid's tight cell
+constraints and fills exactly the same width/height as its press/ripple area;
+page tiles keep the page number and surah names centred in that full cell. There
+are no dead gaps around a narrower card, and the fix applies to all three grids.
+
 The bookmarks are **not** a fourth tab: they are one bottom sheet
 (`mushaf_sheets.dart`), opened from the quick tools row or from the reader. The
 same file owns the shared go-to-page sheet the tab and the reader both use.

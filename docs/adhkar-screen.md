@@ -51,9 +51,12 @@ not routed; production uses `AdhkarLandingScreen`.
    button. «عرض الكل» stays hidden (no destination). The five adhkar cards open
    `AdhkarReadingScreen`; **«الأدعية»** opens `DuaCategoriesScreen` — thirteen
    pure-Dart library-icon doors with Khatwa token gradients, large type and
-   each door's real count (no adhkar photos are reused); each door opens its
-   own supplications in the same reading screen with a pure-Dart gradient
-   header (`AdhkarHeader(imageAsset: null)`).
+   each door's real count (no adhkar photos are reused). «أبواب الأدعية» and
+   each dua category screen use the clean pure-Dart `DuaScreenHeader` — centred
+   title and centred subtitle, plain borderless back control, no image/header
+   area, no placeholder and no stray border; the category grid sits directly
+   below. Each door card uses the same `.985` press contraction/spring as the
+   adhkar category cards. Category screens list the shared dua cards.
 3. **Reminder strip** — «تذكّر دائمًا .. ذكر الله هو سر السعادة والطمأنينة».
 4. **Back** — a circular back control at the physical top-left pops to «عُدّة».
    The list keeps 122 dp bottom clearance (the shell's bar sits above the root,
@@ -147,6 +150,21 @@ the whole category. `Share` is the small corner control and opens the system
 share sheet with the rendered card image alone; it never changes the count.
 `prefix` and `note` are optional fields; both are rendered on the card (prefix
 small and faded near the top, note/reference small and faded under the dhikr).
+
+## 2026-12-26 — local reminders and Profile consistency
+
+* **Three local adhkar reminders:** morning (07:00), evening (17:00) and sleep
+  (21:30) Damascus wall-clock, one persisted «تذكير الأذكار» switch in
+  Settings → الإشعارات (default on), no per-category switches or custom times;
+  offline, with a fresh MAX-importance channel `adhkar_reminders_v1`. Tapping
+  a reminder opens its category reading screen. See
+  `docs/local-reminders-audit.md`.
+* **Profile adhkar consistency:** the Profile/Statistics area shows morning and
+  evening separately — current consecutive completed days and total completed
+  days — from `my_adhkar_stats()` over real `adhkar_item_completions` using
+  canonical category totals and server Damascus days. A day counts only when
+  the whole category is completed; today-incomplete keeps a live streak, a
+  missed yesterday resets it to zero.
 
 ## Legacy `AdhkarScreen`
 

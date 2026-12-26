@@ -152,6 +152,31 @@ void main() {
       )
       .data!;
 
+  testWidgets('chips read points, pages, khatmahs, streak, invitations', (
+    tester,
+  ) async {
+    await pumpRanking(tester, repository: _FakeRankingRepository());
+    final l10n = l10nOf(tester);
+    final labels = <String>[
+      l10n.rankPoints,
+      l10n.rankPages,
+      l10n.rankKhatmahs,
+      l10n.streak,
+      l10n.globalSortInvitations,
+    ];
+    final xs = <double>[
+      for (final label in labels) tester.getCenter(find.text(label)).dx,
+    ];
+    // The row is RTL: the first chip is the rightmost one.
+    for (var i = 1; i < xs.length; i++) {
+      expect(
+        xs[i - 1],
+        greaterThan(xs[i]),
+        reason: '${labels[i - 1]} must come before ${labels[i]}',
+      );
+    }
+  });
+
   testWidgets('empty-state copy matches the selected classification', (
     tester,
   ) async {
