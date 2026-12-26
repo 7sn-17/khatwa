@@ -60,15 +60,12 @@ void main() {
     );
   }
 
-  void expectFillsPressArea(WidgetTester tester, Finder label, Type cardType) {
+  void expectFillsPressArea(WidgetTester tester, Finder card) {
     // The ripple InkWell is a sibling of the visible card inside the Stack;
     // both must occupy the same full press cell.
-    final stack = find.ancestor(of: label, matching: find.byType(Stack)).first;
+    final stack = find.ancestor(of: card, matching: find.byType(Stack)).first;
     final ink = find
         .descendant(of: stack, matching: find.byType(InkWell))
-        .first;
-    final card = find
-        .ancestor(of: label, matching: find.byType(cardType))
         .first;
     final inkSize = tester.getSize(ink);
     final cardSize = tester.getSize(card);
@@ -87,7 +84,7 @@ void main() {
     await tester.tap(find.text(l10n.mushafPages));
     await tester.pumpAndSettle();
 
-    expectFillsPressArea(tester, find.text('1'), Container);
+    expectFillsPressArea(tester, find.byKey(const ValueKey('page_card_1')));
   });
 
   testWidgets('surah grid cards fill the full press cell', (tester) async {
@@ -98,12 +95,8 @@ void main() {
     await tester.pumpWidget(await app());
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(MushafScreen)));
-    final name = mushafSurahNames(l10n)[0];
-    expectFillsPressArea(
-      tester,
-      find.text('${l10n.surahNamePrefix} $name'),
-      Container,
-    );
+    expect(find.textContaining(mushafSurahNames(l10n)[0]), findsWidgets);
+    expectFillsPressArea(tester, find.byKey(const ValueKey('surah_card_1')));
   });
 
   testWidgets('ajza grid cards fill the full press cell', (tester) async {
@@ -117,7 +110,8 @@ void main() {
     await tester.tap(find.text(l10n.mushafAjza));
     await tester.pumpAndSettle();
 
-    expectFillsPressArea(tester, find.text('${l10n.juz} 1'), DecoratedBox);
+    expect(find.text('${l10n.juz} 1'), findsOneWidget);
+    expectFillsPressArea(tester, find.byKey(const ValueKey('juz_card_1')));
     expect(kMushafAjza.length, 30);
   });
 

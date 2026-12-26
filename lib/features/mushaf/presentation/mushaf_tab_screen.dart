@@ -1156,6 +1156,7 @@ class _SurahGrid extends StatelessWidget {
           onTap: () => onTap(surah),
           borderRadius: BorderRadius.circular(20),
           child: Container(
+            key: ValueKey('surah_card_$surah'),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
@@ -1240,6 +1241,7 @@ class _SurahGrid extends StatelessWidget {
                 Row(
                   children: <Widget>[
                     Expanded(
+                      flex: 3,
                       child: Text(
                         '${l10n.juz} ${_juzOfPage(startPage)}',
                         maxLines: 1,
@@ -1248,15 +1250,20 @@ class _SurahGrid extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      '${l10n.page} $startPage',
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? KhatwaColors.goldTextDark
-                            : KhatwaColors.goldText,
+                    Flexible(
+                      flex: 2,
+                      child: Text(
+                        '${l10n.page} $startPage',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? KhatwaColors.goldTextDark
+                              : KhatwaColors.goldText,
+                        ),
                       ),
                     ),
                   ],
@@ -1430,6 +1437,7 @@ class _JuzSection extends StatelessWidget {
             return _Pressable(
               onTap: () => onTap(juz.number),
               child: DecoratedBox(
+                key: ValueKey('juz_card_${juz.number}'),
                 decoration: BoxDecoration(
                   color: tokens.card,
                   borderRadius: BorderRadius.circular(18),
@@ -1820,6 +1828,7 @@ class _PageTile extends StatelessWidget {
         // and surah names never overflow it at large system fonts.
         maxScaleFactor: 1.2,
         child: Container(
+          key: ValueKey('page_card_$page'),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           decoration: BoxDecoration(
             color: tokens.card,
