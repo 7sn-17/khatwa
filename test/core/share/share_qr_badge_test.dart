@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/share/qr_code.dart';
@@ -25,9 +27,7 @@ void main() {
     );
   });
 
-  testWidgets('paints the 29×29 matrix and large icon inside the clearing', (
-    tester,
-  ) async {
+  testWidgets('paints the 29×29 matrix, finders and gradient', (tester) async {
     const badge = 330.0;
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(
@@ -98,15 +98,6 @@ void main() {
         expect(luminanceAt(10, 10), greaterThan(0.9));
         expect(luminanceAt(badge - 10, 10), greaterThan(0.9));
 
-        // The large icon occupies almost the whole clearing with ink.
-        var centerInk = 0;
-        for (var y = 131; y < 199; y += 2) {
-          for (var x = 131; x < 199; x += 2) {
-            if (luminanceAt(x.toDouble(), y.toDouble()) < 0.75) centerInk++;
-          }
-        }
-        expect(centerInk, greaterThan(150));
-
         // The vertical gradient gives top and bottom dark modules different
         // colours (not a flat single-colour code).
         List<int>? topColor;
@@ -144,6 +135,72 @@ void main() {
         expect(bottomColor, isNot(equals(topColor)));
         return true;
       } finally {
+        image.dispose();
+      }
+    });
+    expect(result, isTrue);
+  });
+
+  testWidgets('paints the large icon inside the compact clearing', (
+    tester,
+  ) async {
+    final result = await tester.runAsync(() async {
+      final iconRecorder = ui.PictureRecorder();
+      Canvas(iconRecorder).drawRect(
+        const Rect.fromLTWH(0, 0, 8, 8),
+        Paint()..color = const Color(0xFF0B5E45),
+      );
+      final icon = await iconRecorder.endRecording().toImage(8, 8);
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      const badge = 330.0;
+      paintShareQrBadge(
+        canvas,
+        rect: const Rect.fromLTWH(0, 0, badge, badge),
+        palette: ShareQrPalette.khatwa,
+        appIcon: icon,
+      );
+      final image = await recorder.endRecording().toImage(330, 330);
+      try {
+        final data = await image.toByteData();
+        if (data == null) {
+          throw StateError('no pixels');
+        }
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+        double luminanceAt(int x, int y) {
+          final index = (y * image.width + x) * 4;
+          return (0.2126 * bytes[index] +
+                  0.7152 * bytes[index + 1] +
+                  0.0722 * bytes[index + 2]) /
+              255;
+        }
+
+        // The synthetic solid icon fills the clearing almost edge to edge.
+        for (var x = 135; x <= 195; x++) {
+          expect(
+            luminanceAt(x, 165),
+            lessThan(0.4),
+            reason: 'icon should fill row at x=$x',
+          );
+        }
+        for (var y = 135; y <= 195; y++) {
+          expect(
+            luminanceAt(165, y),
+            lessThan(0.4),
+            reason: 'icon should fill column at y=$y',
+          );
+        }
+        // A thin white halo remains between the icon and the clearing edge.
+        expect(luminanceAt(130, 165), greaterThan(0.75));
+        expect(luminanceAt(199, 165), greaterThan(0.75));
+        expect(luminanceAt(165, 130), greaterThan(0.75));
+        expect(luminanceAt(165, 199), greaterThan(0.75));
+        return true;
+      } finally {
+        icon.dispose();
         image.dispose();
       }
     });
