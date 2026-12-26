@@ -25,27 +25,20 @@ void main() {
   const ownerId = 'owner-id';
   const otherId = 'other-id';
 
-  Widget app(Widget child, {required String? owner}) => ProviderScope(
-    overrides: [
-      profileRepositoryProvider.overrideWithValue(
-        _FakeProfileRepository(owner),
-      ),
-    ],
-    child: ScreenUtilInit(
-      designSize: const Size(392.73, 800.73),
-      splitScreenMode: true,
-      builder: (context, _) => MaterialApp(
-        theme: AppTheme.light,
-        locale: const Locale('ar'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const <LocalizationsDelegate<Object>>[
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: Scaffold(body: Center(child: child)),
-      ),
+  Widget app(Widget child) => ScreenUtilInit(
+    designSize: const Size(392.73, 800.73),
+    splitScreenMode: true,
+    builder: (context, _) => MaterialApp(
+      theme: AppTheme.light,
+      locale: const Locale('ar'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const <LocalizationsDelegate<Object>>[
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: Scaffold(body: Center(child: child)),
     ),
   );
 
@@ -53,17 +46,23 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      app(
-        const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text('المالك'),
-            VerifiedOwnerBadge(userId: ownerId),
-            Text('عضو'),
-            VerifiedOwnerBadge(userId: otherId),
-          ],
+      ProviderScope(
+        overrides: [
+          profileRepositoryProvider.overrideWithValue(
+            _FakeProfileRepository(ownerId),
+          ),
+        ],
+        child: app(
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text('المالك'),
+              VerifiedOwnerBadge(userId: ownerId),
+              Text('عضو'),
+              VerifiedOwnerBadge(userId: otherId),
+            ],
+          ),
         ),
-        owner: ownerId,
       ),
     );
     await tester.pumpAndSettle();
@@ -75,7 +74,14 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      app(const VerifiedOwnerBadge(userId: ownerId), owner: null),
+      ProviderScope(
+        overrides: [
+          profileRepositoryProvider.overrideWithValue(
+            _FakeProfileRepository(null),
+          ),
+        ],
+        child: app(const VerifiedOwnerBadge(userId: ownerId)),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(SilverSeal), findsNothing);
@@ -85,7 +91,14 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      app(const VerifiedOwnerBadge(userId: ownerId), owner: ownerId),
+      ProviderScope(
+        overrides: [
+          profileRepositoryProvider.overrideWithValue(
+            _FakeProfileRepository(ownerId),
+          ),
+        ],
+        child: app(const VerifiedOwnerBadge(userId: ownerId)),
+      ),
     );
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(
