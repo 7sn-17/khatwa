@@ -398,7 +398,7 @@ class ReaderMenuPanel extends StatelessWidget {
       ),
       _MenuEntry(icon: Lu.bookOpen, label: l10n.tafsirTitle, onTap: onTafsir),
       _MenuEntry(
-        icon: LucideIcons.headphones,
+        icon: LucideIcons.volume2,
         label: l10n.readerMenuRecitation,
         onTap: onRecitation,
       ),

@@ -194,6 +194,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
 
   Timer? _hideTimer;
   Timer? _warmDelay;
+
+  /// Live reading progress dwells on a page for five seconds before that page
+  /// is sent to the server. A quick jump or page turn never counts.
+  static const Duration _livePageDwell = Duration(seconds: 5);
+  Timer? _liveTimer;
+  int? _livePage;
+  final Set<int> _liveRecorded = <int>{};
   bool _chromeVisible = true;
   bool _chromeHiddenForDrag = false;
   bool _dragChromeCandidate = false;
@@ -328,7 +335,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // is swiped to: a first decode inside the turn is one more hitch in it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _recordLivePage(_page);
+      _scheduleLivePage(_page);
       // Let the route entrance finish before rasterising neighbours; warming
       // on the opening frame was competing with the page transition itself.
       _warmDelay?.cancel();
@@ -361,6 +368,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
+    _cancelLivePage();
     _warmDelay?.cancel();
     _warmTimer?.cancel();
     _warmGeneration++;
@@ -380,7 +388,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       // Leaving the app must keep the page the member actually reached, even
       // before the turn's settle callback has had a chance to finish.
       unawaited(_remember(_page));
-      _recordLivePage(_page);
+      _cancelLivePage();
+    } else if (state == AppLifecycleState.resumed) {
+      _scheduleLivePage(_page);
     }
   }
 
@@ -527,6 +537,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // The gesture path must stay light: no rasterising warm-up and no chrome
     // timer rebuilding while the finger is turning the page.
     _cancelWarm();
+    _cancelLivePage();
     _hideTimer?.cancel();
     _dragChromeCandidate =
         !_zoomed && _chromeVisible && _panel == _ReaderPanel.none;
@@ -636,12 +647,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   }
 
   /// Records the page the member has settled on: the account's reading
-  /// position, and this session's own progress through the wird.
-  ///
-  /// Pages are credited on finishing the wird or a bid, so the reader keeps no
-  /// page-display timer at all.
+  /// position, and this session's own progress through the wird. Live progress
+  /// is scheduled separately after a five-second dwell on the page.
   void _commitPage(int page) {
-    if (page == _committedPage) return;
+    if (page == _committedPage) {
+      _scheduleLivePage(page);
+      return;
+    }
     _committedPage = page;
     unawaited(_remember(page));
     _noteReading(page);
@@ -649,6 +661,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // next page's glyphs are rasterised in, so the swipe that follows does
     // not pay for them.
     _scheduleNeighbourWarm(page);
+    _scheduleLivePage(page);
   }
 
   /// Warms the pages around [page] while the member reads it.
@@ -1059,17 +1072,37 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   ///
   /// Both are *positions*, never page turns: a set of the pages really shown
   /// cannot count one twice, whichever way the member reads.
-  /// Sends the page actually reached to the server as live reading progress.
+  /// Schedules live progress for [page] after a continuous five-second stay.
   ///
-  /// Only an assignment's own pages count; the server validates ownership,
-  /// day and range, and the call is idempotent per page. Fail-soft: the
-  /// reader never waits on the network.
+  /// A go-to jump, a quick page turn, app pause or a new gesture cancels the
+  /// pending timer: only a page the member actually dwells on is recorded.
+  void _scheduleLivePage(int page) {
+    _liveTimer?.cancel();
+    _liveTimer = null;
+    _livePage = page;
+    if (widget.assignmentId == null || _liveRecorded.contains(page)) return;
+    _liveTimer = Timer(_livePageDwell, () {
+      if (!mounted || _livePage != page) return;
+      _liveTimer = null;
+      _recordLivePage(page);
+    });
+  }
+
+  void _cancelLivePage() {
+    _liveTimer?.cancel();
+    _liveTimer = null;
+    _livePage = null;
+  }
+
+  /// Sends the page actually dwelt on to the server as live reading progress.
+  ///
+  /// The server validates ownership and day, accepts pages inside the
+  /// assignment and extra pages read later, and is idempotent per page.
+  /// Fail-soft: the reader never waits on the network.
   void _recordLivePage(int page) {
     final assignmentId = widget.assignmentId;
     if (assignmentId == null) return;
-    if (widget.wirdPages.isNotEmpty && !widget.wirdPages.contains(page)) {
-      return;
-    }
+    if (!_liveRecorded.add(page)) return;
     final now = DateTime.now();
     unawaited(
       ref
@@ -1087,7 +1120,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   }
 
   void _noteReading(int page) {
-    _recordLivePage(page);
     if (widget.wirdPages.isNotEmpty) {
       final before = _wirdReading.reachedPage;
       _wirdReading.saw(page);

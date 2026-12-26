@@ -566,6 +566,14 @@ at `~/keys/khatwa/flutter_patcher_keys.txt`. CI's `patch` job signs with it.
 `patch` refuses a change it cannot carry and exits non-zero, so a bad patch is
 never published.
 
+> **Icon fonts and OTA.** Release builds use Flutter's `--tree-shake-icons`, so
+> the host APK's icon fonts contain only the glyphs referenced when that host
+> was built. A Dart-only patch that starts using a new Lucide glyph (for
+> example a new `LucideIcons.*` or `Lu.*` icon) can fall back to a system font
+> and show CJK characters on the old host, even though the patch is complete.
+> Patch-safe changes therefore reuse glyphs already used by the host (or draw
+> with `CustomPaint`); new glyphs belong in a full APK host release.
+
 ## Keeping OTA healthy
 
 > **Strict Golden Rule (owner, 2026-12-14): a release MUST ALWAYS be a patchable

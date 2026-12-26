@@ -10,10 +10,12 @@
 - **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات. «النشاط الدوري» is gone.
 - **Pages are completion facts + live reading (V3):** finishing/marking the wird
-  and completing a bid credit their pages immediately, and
-  `record_reading_page` credits each page actually reached inside today's
-  assignment as the member reads (before «أنهيت وردي»); there is no 30-second
-  display rule. A completed assignment credits its **full range** (backlog +
+  and completing a bid credit their pages immediately; `record_reading_page`
+  credits a page only after the reader stays on it for five continuous seconds
+  (a quick jump does not count), before «أنهيت وردي»; there is no 30-second
+  display rule. Live pages outside the assignment range count as extra pages on
+  the pages board (kept when turning back), while extra points still follow the
+  wird-done rule. A completed assignment credits its **full range** (backlog +
   today's due portion) for the pages board, counted once per member/day across
   groups, capped at 60/day; backlog pages earn 0 points, and points use today's
   due portion only (2/page up to 20, cap 40 — no completion bonus). Undo keeps
@@ -38,12 +40,15 @@
 - **Board data:** `get_ranking_board(classification, period)` from
   `ranking_values` over `global_points_days`/`global_totals`/`referrals`/
   `khatmah_members`; `my_ranking_position`; `ranking_season_clock`;
-  `snapshot_ranking_places` writes yesterday's places for the movement arrows.
-  Movement always compares the live place with the previous day's snapshot —
-  even on a new week/month's first day — and is 0 only when no prior snapshot
-  exists for that member; late yesterday writes and backfills refresh the
-  snapshot, and past-day all-time snapshots are computed from that day's dated
-  facts. Ties: metric, then active days, then pages, then shared `rank()`.
+  `snapshot_ranking_places` writes the daily places for the movement arrows.
+  Weekly movement compares the live place with the current week's start-day
+  (Saturday) snapshot, and monthly with the current month's start-day snapshot
+  — from the beginning of the current season until now, never against the
+  previous week or month; on the season's first day there is no start-day
+  snapshot yet, so movement is 0. All-time keeps comparing with yesterday's
+  snapshot. Late writes and backfills refresh affected snapshots, and past-day
+  all-time snapshots are computed from that day's dated facts. Ties: metric,
+  then active days, then pages, then shared `rank()`.
 - **Podium + rows + movement arrows** match the reference. The podium is used
   for every non-empty board (1, 2 or 3 people too; missing steps are empty
   spacers so first place stays centred), with a small 10px gap before the rows

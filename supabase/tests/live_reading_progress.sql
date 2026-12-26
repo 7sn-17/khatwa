@@ -1,7 +1,8 @@
--- Live reading progress: each page reached inside today's assignment counts
--- on the pages board (and due pages earn their 2 points) before «أنهيت وردي»;
--- reading pages outside the assignment is refused; completion still credits
--- the full range; undoing a completion keeps only the pages really read live.
+-- Live reading progress: pages dwelt on inside today's assignment count on the
+-- pages board (due pages earn their 2 points) before «أنهيت وردي»; pages read
+-- outside the assignment count as extra pages (not deleted when going back to
+-- an earlier page) and appear on the pages ranking; completion still credits the
+-- full assignment; undoing keeps every live-read page.
 
 create temp table t_check (
   n serial primary key,
@@ -19,7 +20,9 @@ declare
   x int;
   y int;
   z int;
+  e int;
   b boolean;
+  fr record;
 begin
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password,
@@ -87,32 +90,65 @@ begin
   values ('3.1 the same page counts once',
     not b and x = 3 and y = 2, format('pages=%s wird_points=%s', x, y));
 
-  -- 4. Pages outside the assignment are refused without changing the day.
+  -- 4. A page after the assignment counts as an extra live page.
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select public.record_reading_page(a_id, 80) into b;
+  execute 'reset role';
+  select coalesce(pages, 0), coalesce(points, 0)
+    into x, z
+  from public.global_points_days where user_id = ua and day = today;
+  insert into t_check (name, ok, detail)
+  values ('4.1 an extra page after the assignment counts on pages only',
+    b and x = 4 and z = 2, format('pages=%s points=%s', x, z));
+
+  -- 5. Going back to a lower page keeps page 80 counted and counts 10 too.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
   select public.record_reading_page(a_id, 10) into b;
   execute 'reset role';
-  select coalesce(pages, 0) into x
+  select coalesce(pages, 0), coalesce(points, 0)
+    into x, z
   from public.global_points_days where user_id = ua and day = today;
+  select count(*)::int into e
+  from public.page_reads
+  where user_id = ua and day = today and page in (80, 10) and is_live;
   insert into t_check (name, ok, detail)
-  values ('4.1 a page outside the assignment is refused',
-    not b and x = 3, format('pages=%s', x));
+  values ('5.1 going back to page 10 never deletes page 80',
+    b and x = 5 and z = 2 and e = 2,
+    format('pages=%s points=%s extra_rows=%s', x, z, e));
 
-  -- 5. Completing credits the full assignment range and the due cap.
+  -- 6. Extra live pages appear on the pages ranking immediately.
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select * into fr from public.get_ranking_board(
+    'pages', 'weekly', 100, 0
+  ) where user_id = ua;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('6.1 extra live pages count on the weekly pages board',
+    fr.value = 5, format('value=%s', fr.value));
+
+  -- 7. Completing credits the full assignment plus the extra live pages.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
   perform public.complete_wird(a_id, 'live-wird-0001');
   execute 'reset role';
-  select coalesce(pages, 0), coalesce(wird_points, 0)
-    into x, y
+  select coalesce(pages, 0), coalesce(wird_points, 0), extra_pages,
+         coalesce(points, 0)
+    into x, y, e, z
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('5.1 completion credits all 51 pages and due points',
-    x = 51 and y = 10, format('pages=%s wird_points=%s', x, y));
+  values ('7.1 completion credits 51 assignment + 2 extra pages',
+    x = 53 and y = 10 and e = 2 and z = 13,
+    format('pages=%s wird_points=%s extra_pages=%s points=%s',
+      x, y, e, z));
 
-  -- 6. Undo drops completion-credited pages but keeps live-read pages.
+  -- 8. Undo drops completion-credited pages but keeps every live page.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
@@ -121,9 +157,13 @@ begin
   select coalesce(pages, 0), coalesce(wird_points, 0)
     into x, y
   from public.global_points_days where user_id = ua and day = today;
+  select count(*)::int into e
+  from public.page_reads
+  where user_id = ua and day = today and is_live;
   insert into t_check (name, ok, detail)
-  values ('6.1 undo keeps only the three pages read live',
-    x = 3 and y = 2, format('pages=%s wird_points=%s', x, y));
+  values ('8.1 undo keeps all five live pages including page 80',
+    x = 5 and y = 2 and e = 5,
+    format('pages=%s wird_points=%s live_rows=%s', x, y, e));
 
   delete from public.notifications_log
     where user_id = ua or group_id = g;

@@ -46,7 +46,7 @@ class AdhkarFontButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(Lu.type, size: 17, color: palette.softGold),
+                  Icon(Lu.feather, size: 17, color: palette.softGold),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -85,7 +85,7 @@ Future<void> showAdhkarFontPicker(
       return Directionality(
         textDirection: TextDirection.rtl,
         child: KhatwaDialogCard(
-          icon: Lu.type,
+          icon: Lu.feather,
           title: l10n.adhkarFontTitle,
           subtitle: l10n.adhkarFontSubtitle,
           onClose: () => Navigator.of(dialogContext).pop(),

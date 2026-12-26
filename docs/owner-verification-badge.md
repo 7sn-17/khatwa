@@ -1,7 +1,9 @@
 # Verified owner badge
 
-The app owner's account (`hasantaha5689@gmail.com`) carries a silver
-verification seal beside the display name everywhere a member name is drawn.
+The app owner's account (`hasantaha5689@gmail.com`) carries a standalone
+bevelled silver check mark beside the display name everywhere a member name is
+drawn. The mark is drawn directly (a metallic check on no circle, ribbon or
+logo) and is slightly larger than the previous circular seal.
 
 ## Server
 
@@ -20,9 +22,13 @@ verification seal beside the display name everywhere a member name is drawn.
 - `VerifiedOwnerBadge` (`lib/ui/widgets/design/verified_owner_badge.dart`)
   watches `verifiedOwnerIdProvider` once and renders the silver `SilverSeal`
   only when its `userId` matches the server's owner id. It is fail-soft: no
-  provider scope or a failed read simply hides the badge.
-- Tapping the seal opens the short bottom note (`showVerifiedOwnerNote`)
-  explaining that this is the owner and developer of Khatwa.
+  provider scope or a failed read simply hides the badge. `SilverSeal` is a
+  custom-painted metallic check mark (`_SilverCheckPainter`), not an icon-font
+  glyph, so no host font subset can drop it.
+- Tapping the mark opens the bottom owner note (`showVerifiedOwnerNote`) with
+  three distinct lines: title «المالك الموثّق», subtitle «صاحب تطبيق «خطوة»
+  ومطوّره», and a short description that the silver mark distinguishes the
+  official account from other accounts.
 - The badge sits beside the owner's name in the profile header and Today top
   bar, member profiles, ranking podium/list/my-rank card, group roster,
   bidders and group ranking, the Today pending list, app-admin users/groups,

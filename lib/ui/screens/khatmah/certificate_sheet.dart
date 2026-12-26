@@ -538,7 +538,7 @@ class _CertificateArtwork extends StatelessWidget {
           const Center(
             child: ShareQrBadge(
               key: ValueKey<String>('certificate_qr'),
-              size: 96,
+              size: 86,
               palette: ShareQrPalette.dark,
             ),
           ),
