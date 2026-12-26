@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:khatwa/core/share/qr_code.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The colours of one shared QR badge.

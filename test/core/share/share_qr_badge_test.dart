@@ -43,7 +43,7 @@ void main() {
               as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 1);
       try {
-        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final data = await image.toByteData();
         if (data == null) {
           throw StateError('no pixels');
         }
@@ -53,8 +53,8 @@ void main() {
         );
         final qr = kKhatwaShareQr;
         double luminanceAt(double logicalX, double logicalY) {
-          final x = logicalX.round().clamp(0, image.width - 1).toInt();
-          final y = logicalY.round().clamp(0, image.height - 1).toInt();
+          final x = logicalX.round().clamp(0, image.width - 1);
+          final y = logicalY.round().clamp(0, image.height - 1);
           final index = (y * image.width + x) * 4;
           return (0.2126 * bytes[index] +
                   0.7152 * bytes[index + 1] +
@@ -133,12 +133,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
+      const MaterialApp(
         home: MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          data: MediaQueryData(textScaler: TextScaler.linear(2)),
           child: Scaffold(
             body: Center(
-              child: const ShareQrBadge(
+              child: ShareQrBadge(
                 size: 220,
                 appName: 'Step',
                 palette: ShareQrPalette(

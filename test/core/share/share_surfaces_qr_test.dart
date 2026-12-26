@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
-import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -39,7 +38,7 @@ void main() {
     for (final path in _shareImageSources) {
       final source = File(path).readAsStringSync();
       expect(
-        source.contains("core/share/share_qr_badge.dart"),
+        source.contains('core/share/share_qr_badge.dart'),
         isTrue,
         reason: '$path imports the QR badge',
       );
@@ -74,7 +73,7 @@ void main() {
     );
     final painter = File('lib/core/share/share_qr_badge.dart')
         .readAsStringSync();
-    expect(painter.contains("dart:io"), isFalse);
+    expect(painter.contains('dart:io'), isFalse);
     expect(painter.contains('flutter_patcher'), isFalse);
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(RegExp(r'\bqr(?:_flutter)?\s*:').hasMatch(pubspec), isFalse);
@@ -132,7 +131,6 @@ void main() {
         key,
         page: 7,
         pixelRatio: 1,
-        appName: 'خطوة',
         directoryProvider: () async => dir,
       ),
     );

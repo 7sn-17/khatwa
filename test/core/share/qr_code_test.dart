@@ -5,7 +5,6 @@ import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 const int _size = 33;
-const int _dataCodewords = 36;
 const int _eccPerBlock = 16;
 const int _blockCount = 4;
 const int _dataPerBlock = 9;

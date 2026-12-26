@@ -169,7 +169,6 @@ class _DuaDoorCardState extends State<_DuaDoorCard> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[

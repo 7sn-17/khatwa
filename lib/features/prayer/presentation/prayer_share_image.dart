@@ -199,7 +199,7 @@ abstract final class PrayerTimesShare {
       );
       const pinSize = 38.0;
       const pinGap = 14.0;
-      final pillHeight = math.max(location.height + 34, 78);
+      final pillHeight = math.max<double>(location.height + 34, 78);
       const pillWidth = width - 150;
       final pillRect = Rect.fromCenter(
         center: Offset(width / 2, y + pillHeight / 2),
@@ -365,7 +365,7 @@ abstract final class PrayerTimesShare {
       // Footer: one unified QR badge carries the app icon, its name and the
       // website, so the footer no longer repeats a separate mark lockup.
       const qrSize = 224.0;
-      final qrRect = Rect.fromLTWH(
+      const qrRect = Rect.fromLTWH(
         (width - qrSize) / 2,
         height - qrSize - 30,
         qrSize,

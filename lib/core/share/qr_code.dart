@@ -106,9 +106,7 @@ QrCode encodeQr(String text) {
     }
   }
 
-  for (final b in codewords) {
-    appendByte(b);
-  }
+  codewords.forEach(appendByte);
 
   // --- Function patterns and reserved map. ---
   final modules = List<List<bool>>.generate(
@@ -167,7 +165,7 @@ QrCode encodeQr(String text) {
   // Format information: ECC H = 10 (2), mask 0.
   const eccFormatBits = 2; // H
   const mask = 0;
-  final formatData = (eccFormatBits << 3) | mask;
+  const formatData = (eccFormatBits << 3) | mask;
   var formatRem = formatData;
   for (var i = 0; i < 10; i++) {
     formatRem = (formatRem << 1) ^ ((formatRem >> 9) * 0x537);
@@ -210,7 +208,10 @@ QrCode encodeQr(String text) {
     }
     upward = !upward;
   }
-  assert(bitIndex == stream.length + 7);
+  assert(
+    bitIndex == stream.length + 7,
+    'every data and remainder bit is placed in the zigzag',
+  );
 
   return QrCode(size, modules);
 }

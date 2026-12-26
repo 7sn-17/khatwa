@@ -113,8 +113,8 @@ abstract final class AdhkarCardShare {
     const qrSize = 172.0;
     const footerMargin = 38.0;
     const plateGap = 20.0;
-    final availablePlateWidth = width - footerMargin * 2 - qrSize - plateGap;
-    final maxTextWidth = availablePlateWidth - 44;
+    const availablePlateWidth = width - footerMargin * 2 - qrSize - plateGap;
+    const maxTextWidth = availablePlateWidth - 44;
     final headingText = title?.trim() ?? '';
     final heading = headingText.isEmpty || headingText == appName.trim()
         ? null
@@ -277,8 +277,8 @@ abstract final class AdhkarCardShare {
         footerHeading?.width ?? 0.0,
         footerCount.width,
       );
-      final double plateW = math.max<double>(textWidth + 44, 240);
-      final double plateH = footerHeading == null ? 96.0 : 112.0;
+      final plateW = math.max<double>(textWidth + 44, 240);
+      final plateH = footerHeading == null ? 96.0 : 112.0;
       final footerBottom = height - 34;
       final plate = RRect.fromRectAndRadius(
         Rect.fromLTWH(
@@ -313,7 +313,7 @@ abstract final class AdhkarCardShare {
         appIcon: appIcon,
       );
       final textX = width - plateW - footerMargin + 22;
-      final double footerTextHeight =
+      final footerTextHeight =
           (footerHeading == null ? 0.0 : footerHeading.height + 4) +
           footerCount.height;
       final footerTop = footerBottom - plateH + (plateH - footerTextHeight) / 2;
