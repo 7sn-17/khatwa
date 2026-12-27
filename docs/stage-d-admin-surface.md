@@ -302,3 +302,11 @@ Two signed-in accounts (the app admin's, and a normal one) and one group:
 8. Broadcast: the preview follows the chosen channel; in-app pops once on the next
    entry and never again; push arrives as a system notification.
 
+
+## 2026-12-27 — manual verification badges
+
+The «المستخدمون» expanded row adds gray (admin/moderator) and blue
+(trusted/supporter) verification toggles for non-owner members. Tapping a
+selected badge clears it (`none`); the owner row shows gold and is not toggled.
+Writes call `admin_set_verification_badge`, update the row in place, and
+invalidate the shared server badge map. See `docs/owner-verification-badge.md`.

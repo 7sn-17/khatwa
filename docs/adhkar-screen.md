@@ -303,21 +303,31 @@ tokens and the removed ornament.
   (`MediaQuery.disableAnimations`) وإعداد «تقليل التأثيرات».
 
 
-## 2026-12-27 — curated dhikr font picker (13 faces)
+## 2026-12-27 — real Athkari card font + many free faces
 
-* The adhkar/duas reading text and prefix now default to **Droid Naskh Shift
-  Alt** (`DroidNaskhShiftAlt`, bundled from AOSP under Apache 2.0, licence in
-  `assets/fonts/droid_naskh/LICENSE.txt`).
-* The font picker offers **13** choices (more than seven): درويد نسخ، نوتو نسخ
-  (Noto Naskh Arabic)، شهرزاد (Scheherazade New)، لطيف (Lateef)، أميري
-  (Amiri)، عارف رقعة (Aref Ruqaa)، ريم كوفي (Reem Kufi)، المسيري (El Messiri)،
-  تجوال (Tajawal)، المراعي (Almarai)، القاهرة (Cairo)، ميرزا (Mirza)، وخطوة
-  (IBM Plex Sans Arabic). All new faces are free/open: SIL OFL 1.1 (Google
-  Fonts) with each `OFL.txt` beside its TTF under `assets/fonts/adhkar/`.
-* Qumra/Qomra was confirmed strictly commercial (paid licence at iwantype) and
-  is not bundled; the open naskh faces above are the free alternatives.
-* Text and prefix use the chosen family; references, notes, counters, headers
-  and all UI chrome stay in IBM Plex Sans Arabic. The choice applies to the
-  reader and the shared PNG, persists through `AdhkarProgressService`, and
-  the dialog scrolls cleanly for all 13 faces at large text scales. Licences
-  are listed in About → «المصادر والتراخيص».
+* **Default font is now the exact Athkari 4.0.10 reading font.** Extracted
+  from `assets/fonts/muhannad_font.ttf` in the Athkari XAPK: 662,796 bytes,
+  SHA-256 `68829f7a70d33aa589ef42c42a22e100f6a388be9c08ad79174de65b7004e83e`,
+  Flutter family `Muhannad` (label «مهند»). Its internal family/PostScript name
+  is still **Droid Naskh Shift Alt** (Regular, Version 1.10, designer Pascal
+  Zoghbi, © 2010 Google), but this is a different, larger build than the AOSP
+  SystemUI file Khatwa previously bundled; its own name table declares
+  **Apache License 2.0** (no standalone licence file exists in the Athkari
+  APK). Licence record: `assets/fonts/adhkar/muhannad/LICENSE.txt`.
+* **Athkari card settings replicated for the default `Muhannad` face:** main
+  text weight 400, line-height 1.6, `TextAlign.justify`, no letter spacing;
+  prefix `max(12, round(0.4 × (size − 20) + 14))` (14 at default size 20);
+  note size `max(11, round(0.3 × (size − 20) + 12))` (12 at 20), both scaling
+  with the chosen body size. Prefix uses the reading face; reference, note,
+  counters and all UI chrome stay in IBM Plex Sans Arabic as required. The
+  shared PNG follows the same default metrics. Existing faces keep their old
+  metrics unchanged (weight 500, height 1.7, centred, fixed 13.5/12 metadata).
+* **Existing fonts are kept and more free faces added.** The picker now lists
+  22 faces: مهند (default), درويد نسخ (AOSP Droid Naskh Shift Alt), نوتو نسخ,
+  شهرزاد, لطيف, أميري, عارف رقعة, ريم كوفي, المسيري, تجوال, المراعي, القاهرة,
+  ميرزا, نوتو كوفي, نوتو سانس, رقّاص, لاله زار, هرمتان, تشانغا, ريدكس, كوفم,
+  وخطوة. The 8 added faces (Noto Kufi Arabic, Noto Sans Arabic, Rakkas,
+  Lalezar, Harmattan, Changa, Readex Pro, Kufam) are SIL OFL 1.1 from Google
+  Fonts with `OFL.txt` beside each TTF under `assets/fonts/adhkar/`.
+* Qumra/Qomra remains excluded (strictly commercial); the free faces above
+  replace it. Licences are summarized in About → «المصادر والتراخيص».

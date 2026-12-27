@@ -10,6 +10,10 @@ enum ReciterSource {
   /// audio server. Its document carries timings only, so [Reciter] holds the
   /// audio base and file pattern.
   mp3quran,
+
+  /// Midad (midad.com) collection page: signed per-surah full audio, resolved
+  /// on demand. No timings are published, so playback is surah-wide only.
+  midad,
 }
 
 /// One reciter the app can play.
@@ -56,6 +60,10 @@ class Reciter {
   /// Whether the source carries word-by-word timings for this reciter.
   final bool wordTimings;
 
+  /// Whether this reciter has no timing document at all and plays a whole
+  /// surah continuously (Midad source only).
+  bool get audioOnly => source == ReciterSource.midad;
+
   /// The reciter's portrait on the source's own free CDN, when one exists.
   /// Used as the media notification artwork; null falls back to a painted
   /// emerald/gold card with the reciter's name.
@@ -86,6 +94,17 @@ class Reciter {
   /// The surahs this reciter has, in order.
   List<int> get chapters =>
       chapterList ?? List<int>.generate(114, (index) => index + 1);
+
+  /// The next/previous chapter this reciter actually publishes, or null at
+  /// the end of their catalogue. Keeps partial reciters inside their list.
+  int? chapterRelative(int chapter, int delta) {
+    final available = chapters;
+    final index = available.indexOf(chapter);
+    if (index < 0) return null;
+    final target = index + delta;
+    if (target < 0 || target >= available.length) return null;
+    return available[target];
+  }
 
   /// The audio URL for [chapter] on this reciter's source.
   String audioUrlFor(int chapter) {
@@ -385,6 +404,48 @@ const List<Reciter> kWordReciters = <Reciter>[
         'https://media.way2quran.com/imgs/'
         'mohamed-ayoub.jpg?v=1778816324619',
   ),
+  Reciter(
+    id: 1005,
+    name: 'محمد المحيسني',
+    source: ReciterSource.mp3quran,
+    sourceId: 103,
+    audioBase: 'https://server11.mp3quran.net/mhsny/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'muhammad-al-muhaisni.jpg?v=1780521285938',
+  ),
+  Reciter(
+    id: 1006,
+    name: 'رعد محمد الكردي',
+    source: ReciterSource.mp3quran,
+    sourceId: 184,
+    audioBase: 'https://server6.mp3quran.net/kurdi/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'raad-al-kurdi.jpg?v=1781016155494',
+  ),
+  Reciter(
+    id: 1007,
+    name: 'بدر التركي',
+    source: ReciterSource.mp3quran,
+    sourceId: 207,
+    audioBase:
+        'https://server10.mp3quran.net/bader/'
+        'Rewayat-Hafs-A-n-Assem/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'badr-al-turki.jpg?v=1780248824304',
+  ),
+  Reciter(
+    id: 1008,
+    name: 'عبد البارئ الثبيتي',
+    source: ReciterSource.mp3quran,
+    sourceId: 47,
+    audioBase: 'https://server6.mp3quran.net/thubti/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'abdul-bari-al-thubaiti.jpeg?v=1797179209890',
+  ),
 ];
 
 /// The reciters the source timestamps **ayah by ayah**.
@@ -558,6 +619,42 @@ const List<Reciter> kAyahReciters = <Reciter>[
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'muhammad-jibril.jpg?v=1782795294626',
+  ),
+  Reciter(
+    id: 1009,
+    name: 'عمير شميم',
+    wordTimings: false,
+    source: ReciterSource.midad,
+    sourceId: 461256,
+    // Midad's collection publishes 19 complete surahs plus excerpts; the
+    // excerpts are not mapped to 1..114 and are skipped. No timings exist, so
+    // this plays whole-surah audio without ayah highlighting.
+    chapterList: <int>[
+      1,
+      2,
+      15,
+      25,
+      36,
+      50,
+      51,
+      55,
+      56,
+      67,
+      69,
+      82,
+      85,
+      87,
+      91,
+      95,
+      99,
+      109,
+      112,
+    ],
+    photoUrl:
+        'https://yt3.googleusercontent.com/'
+        'XeLeBS01NZUI2jfptbnWo2dUWy_2e_'
+        'SmAcdegdnLTQV5jxWBjUtkk644P5ChgN_AXtA8d88UoV0'
+        '=s900-c-k-c0x00ffffff-no-rj',
   ),
 ];
 

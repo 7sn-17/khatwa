@@ -35,7 +35,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/invite_gift_button.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -851,7 +851,7 @@ class _ProfileCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        VerifiedOwnerBadge(userId: userId, size: 17),
+                        VerificationBadge(userId: userId, size: 17),
                         const SizedBox(width: 3),
                         // A pencil next to the name, so it is obvious the
                         // card is tappable and the name can be edited.

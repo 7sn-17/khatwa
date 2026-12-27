@@ -17,7 +17,8 @@ class AdhkarFontOption {
 
 /// The bundled adhkar text fonts, in picker order. The first is the default.
 const List<AdhkarFontOption> kAdhkarFontOptions = <AdhkarFontOption>[
-  AdhkarFontOption(family: AdhkarStyles.arabicFontFamily, label: 'درويد نسخ'),
+  AdhkarFontOption(family: AdhkarStyles.arabicFontFamily, label: 'مهند'),
+  AdhkarFontOption(family: 'DroidNaskhShiftAlt', label: 'درويد نسخ'),
   AdhkarFontOption(family: 'NotoNaskhArabic', label: 'نوتو نسخ'),
   AdhkarFontOption(family: 'ScheherazadeNew', label: 'شهرزاد'),
   AdhkarFontOption(family: 'Lateef', label: 'لطيف'),
@@ -29,6 +30,14 @@ const List<AdhkarFontOption> kAdhkarFontOptions = <AdhkarFontOption>[
   AdhkarFontOption(family: 'Almarai', label: 'المراعي'),
   AdhkarFontOption(family: 'Cairo', label: 'القاهرة'),
   AdhkarFontOption(family: 'Mirza', label: 'ميرزا'),
+  AdhkarFontOption(family: 'NotoKufiArabic', label: 'نوتو كوفي'),
+  AdhkarFontOption(family: 'NotoSansArabic', label: 'نوتو سانس'),
+  AdhkarFontOption(family: 'Rakkas', label: 'رقّاص'),
+  AdhkarFontOption(family: 'Lalezar', label: 'لاله زار'),
+  AdhkarFontOption(family: 'Harmattan', label: 'هرمتان'),
+  AdhkarFontOption(family: 'Changa', label: 'تشانغا'),
+  AdhkarFontOption(family: 'ReadexPro', label: 'ريدكس'),
+  AdhkarFontOption(family: 'Kufam', label: 'كوفم'),
   AdhkarFontOption(family: AdhkarStyles.uiFontFamily, label: 'خطوة'),
 ];
 

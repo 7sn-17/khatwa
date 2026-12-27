@@ -249,3 +249,18 @@ with the reporter, and that report reaches the app admin only
 8. Your own profile shows «الختمات المكتملة» beside pages, points and freezes.
 9. In a group above 30 members, a member finishing does not update the roster by
    itself; a pull does.
+
+## 2026-12-27 — tied podium
+
+- Ranking board rows are grouped by the server's `place` (competition ranking
+  from the shared `rank()`: ties keep the same place and the next place skips,
+  e.g. two tied at 1st → next is 3rd). The podium groups every row whose
+  `place` is 1–3 on its own step; tied users never sit on a higher step.
+- A tied step shows overlapping avatars (up to three circles, then a `+N`
+  bubble), with the rank medal below. Names show on one line if they fit;
+  otherwise one name per line, with each name's verification badge.
+- Three or more tied on a step open a bottom sheet listing each member as a
+  row (avatar + name + value); tapping a row opens that member's profile. Two
+  tied users remain individually tappable.
+- Rows below the podium start after place 3, and rows plus the in-flow
+  «ترتيبك» card keep the server's own place numbers.

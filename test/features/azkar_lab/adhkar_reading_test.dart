@@ -211,13 +211,73 @@ void main() {
     service.dispose();
   });
 
-  test('more than seven bundled dhikr fonts are offered', () {
-    expect(kAdhkarFontOptions.length, greaterThan(7));
-    expect(kAdhkarFontOptions.first.family, AdhkarStyles.arabicFontFamily);
+  test('many bundled dhikr fonts are offered, keeping existing faces', () {
+    expect(kAdhkarFontOptions.length, greaterThan(20));
+    expect(kAdhkarFontOptions.first.family, 'Muhannad');
+    expect(AdhkarStyles.arabicFontFamily, 'Muhannad');
     expect(
       kAdhkarFontOptions.map((option) => option.family).toSet().length,
       kAdhkarFontOptions.length,
     );
+    final families = kAdhkarFontOptions.map((o) => o.family).toSet();
+    for (final existing in <String>[
+      'DroidNaskhShiftAlt',
+      'NotoNaskhArabic',
+      'ScheherazadeNew',
+      'Lateef',
+      'Amiri',
+      'ArefRuqaa',
+      'ReemKufi',
+      'ElMessiri',
+      'Tajawal',
+      'Almarai',
+      'Cairo',
+      'Mirza',
+      'IBM Plex Sans Arabic',
+    ]) {
+      expect(families, contains(existing), reason: existing);
+    }
+    for (final added in <String>[
+      'NotoKufiArabic',
+      'NotoSansArabic',
+      'Rakkas',
+      'Lalezar',
+      'Harmattan',
+      'Changa',
+      'ReadexPro',
+      'Kufam',
+    ]) {
+      expect(families, contains(added), reason: added);
+    }
+  });
+
+  test('Athkari default card metrics match the extracted card settings', () {
+    final palette = AdhkarPalette.fromTokens(KhatwaTokens.light);
+    final body = AdhkarStyles.adhkarText(
+      palette,
+      fontSize: 20,
+      completed: false,
+    );
+    expect(body.fontFamily, 'Muhannad');
+    expect(body.fontWeight, FontWeight.w400);
+    expect(body.height, 1.6);
+    expect(AdhkarStyles.alignmentFor('Muhannad'), TextAlign.justify);
+    expect(AdhkarStyles.prefixSizeFor(20, 'Muhannad'), 14);
+    expect(AdhkarStyles.prefixSizeFor(40, 'Muhannad'), 22);
+    expect(AdhkarStyles.noteSizeFor(20, 'Muhannad'), 12);
+    expect(AdhkarStyles.noteSizeFor(40, 'Muhannad'), 18);
+    // Existing faces keep their previous metrics untouched.
+    final old = AdhkarStyles.adhkarText(
+      palette,
+      fontSize: 20,
+      completed: false,
+      fontFamily: 'DroidNaskhShiftAlt',
+    );
+    expect(old.fontWeight, FontWeight.w500);
+    expect(old.height, 1.7);
+    expect(AdhkarStyles.alignmentFor('DroidNaskhShiftAlt'), TextAlign.center);
+    expect(AdhkarStyles.prefixSizeFor(20, 'DroidNaskhShiftAlt'), 13.5);
+    expect(AdhkarStyles.noteSizeFor(20, 'DroidNaskhShiftAlt'), 12);
   });
 
   testWidgets('prefix, reference and note render around the dhikr', (

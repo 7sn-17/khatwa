@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:khatwa/features/mushaf/data/midad_source.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
 import 'package:path_provider/path_provider.dart';
@@ -81,11 +82,34 @@ class RecitationStore {
     required int chapter,
     required String key,
   }) async {
+    final info = reciterById(reciter);
+    if (info.source == ReciterSource.midad) {
+      final Map<int, String> urls;
+      try {
+        urls = await MidadSource.resolveUrls(
+          info.sourceReciterId,
+          client: _client,
+        );
+      } on Object {
+        throw const RecitationUnavailable('offline');
+      }
+      final url = urls[chapter];
+      if (url == null || url.isEmpty) {
+        throw const RecitationUnavailable('no-audio');
+      }
+      final timings = RecitationTimings(
+        audioUrl: url,
+        duration: Duration.zero,
+        verses: const <VerseTiming>[],
+      );
+      if (_memory.length >= memorySize) _memory.remove(_memory.keys.first);
+      _memory[key] = timings;
+      return timings;
+    }
     final fromDisk = await _readCache(key);
     final raw =
         fromDisk ?? await _fetch(reciter: reciter, chapter: chapter, key: key);
     final decoded = jsonDecode(raw) as Map<String, Object?>;
-    final info = reciterById(reciter);
     final timings = info.source == ReciterSource.mp3quran
         ? RecitationTimings.fromMp3QuranJson(
             decoded,

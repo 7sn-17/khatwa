@@ -32,7 +32,7 @@ import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -2684,7 +2684,7 @@ class _BidderRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  VerifiedOwnerBadge(userId: member.id, size: 16),
+                  VerificationBadge(userId: member.id, size: 16),
                 ],
               ),
               const SizedBox(height: 3),
@@ -3672,7 +3672,7 @@ class _MemberRow extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              VerifiedOwnerBadge(userId: member.id, size: 17),
+                              VerificationBadge(userId: member.id, size: 17),
                               if (member.role.isAdmin) ...<Widget>[
                                 const SizedBox(width: 5),
                                 Container(
@@ -4147,7 +4147,7 @@ class _GroupRankRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  VerifiedOwnerBadge(userId: member.id, size: 17),
+                  VerificationBadge(userId: member.id, size: 17),
                   // Order in the name line, exactly like the
                   // "مشرف" chip in the Members tab and the HTML
                   // `.mname` span: name → "مشرف" chip (admin

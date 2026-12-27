@@ -14,7 +14,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/member_adjust_sheet.dart';
@@ -490,7 +490,7 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
                               style: KhatwaText.rowTitle(t.ink),
                             ),
                           ),
-                          VerifiedOwnerBadge(
+                          VerificationBadge(
                             userId: report.reportedId,
                             size: 16,
                           ),
@@ -508,7 +508,7 @@ class _ReportCardState extends ConsumerState<_ReportCard> {
                               style: KhatwaText.meta(t.muted),
                             ),
                           ),
-                          VerifiedOwnerBadge(
+                          VerificationBadge(
                             userId: report.reporterId,
                             size: 14,
                           ),
@@ -758,7 +758,7 @@ class _PenaltyCardState extends ConsumerState<_PenaltyCard> {
                         style: KhatwaText.rowTitle(t.ink),
                       ),
                     ),
-                    VerifiedOwnerBadge(userId: penalty.targetId, size: 16),
+                    VerificationBadge(userId: penalty.targetId, size: 16),
                   ],
                 ),
               ),

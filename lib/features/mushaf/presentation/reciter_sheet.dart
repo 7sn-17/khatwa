@@ -75,7 +75,11 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     ];
     final ayah = <Reciter>[
       for (final reciter in matches)
-        if (!reciter.wordTimings) reciter,
+        if (!reciter.wordTimings && !reciter.audioOnly) reciter,
+    ];
+    final audio = <Reciter>[
+      for (final reciter in matches)
+        if (reciter.audioOnly) reciter,
     ];
     final slots = <_ReciterSlot>[
       if (word.isNotEmpty)
@@ -92,6 +96,13 @@ class _ReciterSheetState extends State<_ReciterSheet> {
           active: gold,
         ),
       for (final reciter in ayah) _ReciterSlot.reciter(reciter),
+      if (audio.isNotEmpty)
+        _ReciterSlot.header(
+          label: l10n.reciterGroupAudio,
+          count: audio.length,
+          active: gold,
+        ),
+      for (final reciter in audio) _ReciterSlot.reciter(reciter),
     ];
     return SafeArea(
       top: false,

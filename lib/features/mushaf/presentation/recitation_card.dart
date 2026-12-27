@@ -222,7 +222,9 @@ class _Card extends StatelessWidget {
         ? names[chapter - 1]
         : '';
     final ayah = state.location?.split(':').last;
-    final reference = ayah == null ? surahName : '$surahName $ayah';
+    final reference = state.audioOnly || ayah == null
+        ? surahName
+        : '$surahName $ayah';
     final reciterLine = state.reciter?.style?.trim() ?? '';
     return ReaderGlass(
       theme: theme,
@@ -310,18 +312,20 @@ class _Card extends StatelessWidget {
                   ),
           ),
           // How far through the ayah the voice is: a calm full-width hairline
-          // with its own track, never a second slider.
-          SizedBox(
-            width: double.infinity,
-            height: 4,
-            child: LinearProgressIndicator(
-              key: const ValueKey('recitation_progress'),
-              value: state.ayahProgress,
-              minHeight: 4,
-              backgroundColor: fg.withValues(alpha: 0.08),
-              color: theme.glassDark ? const Color(0xFFE3B95C) : kReaderGold,
+          // with its own track, never a second slider. Whole-surah audio has
+          // no timing document, so no progress/highlight is invented.
+          if (!state.audioOnly)
+            SizedBox(
+              width: double.infinity,
+              height: 4,
+              child: LinearProgressIndicator(
+                key: const ValueKey('recitation_progress'),
+                value: state.ayahProgress,
+                minHeight: 4,
+                backgroundColor: fg.withValues(alpha: 0.08),
+                color: theme.glassDark ? const Color(0xFFE3B95C) : kReaderGold,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -416,13 +420,15 @@ class _Transport extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        _RoundButton(
-          icon: LucideIcons.skipBack,
-          label: l10n.listenPrevious,
-          color: fg,
-          onTap: () => onSkip(-1),
-        ),
-        const SizedBox(width: 10),
+        if (!state.audioOnly) ...<Widget>[
+          _RoundButton(
+            icon: LucideIcons.skipBack,
+            label: l10n.listenPrevious,
+            color: fg,
+            onTap: () => onSkip(-1),
+          ),
+          const SizedBox(width: 10),
+        ],
         if (state.preparing)
           SizedBox(
             width: 46,
@@ -447,13 +453,15 @@ class _Transport extends StatelessWidget {
               ),
             ),
           ),
-        const SizedBox(width: 10),
-        _RoundButton(
-          icon: LucideIcons.skipForward,
-          label: l10n.listenNext,
-          color: fg,
-          onTap: () => onSkip(1),
-        ),
+        if (!state.audioOnly) ...<Widget>[
+          const SizedBox(width: 10),
+          _RoundButton(
+            icon: LucideIcons.skipForward,
+            label: l10n.listenNext,
+            color: fg,
+            onTap: () => onSkip(1),
+          ),
+        ],
       ],
     );
   }

@@ -22,7 +22,7 @@ import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -3687,7 +3687,7 @@ class _MemberRow extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            VerifiedOwnerBadge(userId: member.id, size: 16),
+                            VerificationBadge(userId: member.id, size: 16),
                             if (role.isAdmin) ...<Widget>[
                               const SizedBox(width: 5),
                               Container(
@@ -4030,7 +4030,7 @@ class _TransferMemberRow extends StatelessWidget {
                           ),
                         ),
                       ),
-                      VerifiedOwnerBadge(userId: member.id, size: 17),
+                      VerificationBadge(userId: member.id, size: 17),
                     ],
                   ),
                   const SizedBox(height: 2),

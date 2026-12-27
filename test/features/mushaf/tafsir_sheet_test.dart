@@ -145,9 +145,12 @@ void main() {
       find.text('تفسير الميسر للآية الثانية', findRichText: true),
       findsNothing,
     );
-    // The current ayah's number is in the medallion and the nav pill.
+    // The medallion and the page strip both show ayah 1; the strip also shows
+    // every other ayah of the page (2), tappable.
     expect(find.text('1'), findsNWidgets(2));
-    expect(find.text('2'), findsNothing);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tafsir_page_ayah_2:1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tafsir_page_ayah_2:2')), findsOneWidget);
     expect(find.textContaining('QuranEnc'), findsNothing);
     expect(find.text('النصّ كما نشره المصدر، بلا تعديل.'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -169,10 +172,33 @@ void main() {
       find.text('تفسير الميسر للآية الثانية', findRichText: true),
       findsOneWidget,
     );
-    expect(find.text('1'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2));
 
     await tester.tap(find.byKey(const ValueKey('tafsir_previous')));
+    await settle(tester);
+    expect(
+      find.text('تفسير الميسر للآية الأولى', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the page ayah strip jumps directly to any ayah on the page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(sheet());
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('tafsir_page_ayah_2:2')));
+    await settle(tester);
+    expect(
+      find.text('تفسير الميسر للآية الثانية', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('tafsir_page_ayah_2:1')));
     await settle(tester);
     expect(
       find.text('تفسير الميسر للآية الأولى', findRichText: true),
@@ -224,7 +250,7 @@ void main() {
       find.text('لا يتوفر تفسير لهذه الآية في هذا الكتاب.'),
       findsOneWidget,
     );
-    expect(find.text('1'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2));
   });
 
@@ -241,7 +267,10 @@ void main() {
       location: '2:1',
       surah: 2,
       ayah: 1,
-      words: <QcfAyahWord>[],
+      words: <QcfAyahWord>[
+        QcfAyahWord(page: 2, glyphs: '\uF001', text: 'بِسْمِ'),
+        QcfAyahWord(page: 2, glyphs: '\uF002', text: 'ٱللَّهِ'),
+      ],
       tafsir: 'تفسير المختصر للآية الأولى',
     );
     final text = tafsirShareText(
@@ -251,10 +280,18 @@ void main() {
       manifest: manifest,
       sourceId: 'mukhtasar',
     );
-    expect(text, contains('البقرة 1'));
-    expect(text, contains('المختصر'));
-    expect(text, contains('تفسير المختصر للآية الأولى'));
-    expect(text, contains('مركز تفسير'));
+    expect(
+      text,
+      'سورة البقرة، الآية 1\n\n'
+      '﴿بِسْمِ ٱللَّهِ﴾\n\n'
+      'التفسير المختصر:\n'
+      'تفسير المختصر للآية الأولى\n\n'
+      'من تطبيق خطوة',
+    );
+    expect(text, isNot(contains('QuranEnc')));
+    expect(text, isNot(contains('مركز تفسير')));
+    expect(text, isNot(contains('إصدار')));
+    expect(text, isNot(contains('النصّ كما')));
   });
 
   testWidgets('a large system font wraps, it never overflows', (tester) async {
@@ -268,5 +305,24 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  test('long ayahs scale smoothly down while short ayahs keep full size', () {
+    expect(tafsirAyahFontSize('سورة قصيرة'), 27.5);
+    double atLength(int n) => tafsirAyahFontSize(List.filled(n, 'ا').join());
+    expect(atLength(40), 27.5);
+    expect(atLength(340), 16.0);
+    expect(atLength(1216), 16.0);
+    final samples = <double>[
+      for (final n in <int>[60, 100, 160, 220, 300, 340]) atLength(n),
+    ];
+    expect(samples.first, lessThan(27.5));
+    for (var i = 1; i < samples.length; i++) {
+      expect(samples[i], lessThanOrEqualTo(samples[i - 1]));
+    }
+    // Al-Baqarah 212 is about 200 characters: clearly smaller than short
+    // ayahs, still above the long-ayah floor; Ayat al-Kursi (~430) reaches it.
+    expect(atLength(200), inInclusiveRange(18, 24));
+    expect(atLength(430), 16.0);
   });
 }

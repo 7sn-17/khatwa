@@ -1724,6 +1724,7 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261226120000_ranking_period_movement.sql` | `get_ranking_board` weekly/monthly movement compares the live place with the current season's start-day snapshot (never the previous week/month); all-time compares with yesterday. Test: `backlog_pages_and_ranking_movement.sql`, `ranking_v2.sql` |
 | `20261226130000_reader_live_dwell.sql` | `record_reading_page` accepts live pages outside today's assignment as extra pages (pages board/ranking, cap 60/day); `recompute_user_day` unions completed-bid pages and live extra pages; the reader waits five seconds before recording. Test: `live_reading_progress.sql` |
 | `20261227010000_feedback_round.sql` | Lazy `my_today_assignment` creates the caller's backlog+due row when the 06:00 batch has not yet run; `remove_latest_credited_pages`/`admin_adjust_user_totals` carry residual historical pages as a durable negative adjustment instead of raising `insufficient_pages` (auto-points follows page points); `admin_users_list` orders by account creation; `get_ranking_board` uses earliest all-time snapshot and earliest in-season snapshot fallback for weekly/monthly movement. Test: `admin_adjust_user_totals.sql` + full harness |
+| `20261227020000_verification_badges.sql` | Adds protected `profiles.verification_badge` (`none`/`gray`/`blue`, trigger-protected), `verified_badges()` effective tier map (owner gold takes precedence), app-admin-only `admin_set_verification_badge` audited as `verification_badge_set`, and `admin_users_list` returning `is_verified_owner` + raw `verification_badge`. Gold stays owner-only and `verified_owner()` remains for older builds. Test: `verification_badges.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1772,3 +1773,9 @@ Notes:
   `20261227010000_feedback_round`. Verified live: `my_today_assignment` is
   volatile/executable, `admin_adjust_user_totals` and `get_ranking_board` are
   updated, and `admin_users_list` orders by profile creation.
+
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-27**:
+  `20261227020000_verification_badges`. Verified live: `profiles.verification_badge`
+  exists, `verified_badges()` and `admin_set_verification_badge(uuid,text)` are
+  present with `authenticated` execute and no `anon` write; the owner profile
+  resolves as `gold`.

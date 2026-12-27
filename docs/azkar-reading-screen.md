@@ -177,12 +177,16 @@ exactly as before. The server derives half/full category state and awards
 morning/evening/sleep-or-prayer points on the next day recompute.
 
 
-## 2026-12-27 — many free dhikr fonts
+## 2026-12-27 — Athkari font default + many free dhikr fonts
 
-The reading card's font picker now lists 13 bundled faces: Droid Naskh Shift
-Alt (default, Apache 2.0), Noto Naskh Arabic, Scheherazade New, Lateef, Amiri,
-Aref Ruqaa, Reem Kufi, El Messiri, Tajawal, Almarai, Cairo, Mirza and IBM Plex
-Sans Arabic («خطوة»). Text and the small prefix follow the picked font; the
-reference, note, counters and all interface labels remain in the UI font.
-Qumra was commercial and is replaced by these free alternatives; licences sit
-beside each TTF and are summarized in About → «المصادر والتراخيص».
+The reading card's default is the exact Athkari 4.0.10 reading font
+(`Muhannad`, internal family Droid Naskh Shift Alt, Apache 2.0 per its name
+table) with Athkari's card metrics: weight 400, line-height 1.6, justified
+main text, derived prefix/note sizes. All existing fonts stay in the picker
+(AOSP Droid Naskh Shift Alt, Noto Naskh Arabic, Scheherazade New, Lateef,
+Amiri, Aref Ruqaa, Reem Kufi, El Messiri, Tajawal, Almarai, Cairo, Mirza, IBM
+Plex Sans Arabic) and 8 more OFL faces were added: Noto Kufi Arabic, Noto
+Sans Arabic, Rakkas, Lalezar, Harmattan, Changa, Readex Pro and Kufam (22
+faces total). Text and prefix follow the picked font; references, notes,
+counters and UI labels stay in the UI font. Licences sit beside each TTF and
+are summarized in About → «المصادر والتراخيص».

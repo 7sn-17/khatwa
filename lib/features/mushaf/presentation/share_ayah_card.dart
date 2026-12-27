@@ -5,22 +5,26 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:khatwa/core/media/png_check.dart';
 import 'package:khatwa/core/share/share_qr_badge.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// The share card: one ayah in its own mushaf script, its reference, and the
-/// app's mark.
+/// The share card: one ayah in its own mushaf script, its reference, and a
+/// very small QR badge beside the reference.
 ///
 /// Drawn with a painter rather than captured from a widget, on purpose: the
-/// export is then a pure function of the ayah and the fonts, with no dependency
-/// on what happens to be on screen (the reader may be zoomed, or the member may
-/// have scrolled the chrome away), and its geometry can be tested.
+/// export is then a pure function of the ayah, the reader appearance and the
+/// fonts, with no dependency on what happens to be on screen. The card uses
+/// the **exact selected reader appearance** — the same paper gradient, ink and
+/// accent the reader shows and the page share captures — for all twelve
+/// (nine light/dark) appearances.
 ///
 /// The card **is** the image: the paper runs edge to edge with no frame, no
 /// inner rule and no letterboxing (owner, 2026-12-16c). The ayah is the centre
 /// of it, the whole block is centred on the card, and the card grows with the
 /// ayah — so a long verse is never clipped and a short one is never lost in
-/// paper.
+/// paper. The QR badge sits small in the corner beside the reference line and
+/// carries no slogan/subtitle; it never overlaps or distracts from the ayah.
 ///
 /// The script is the **page's own glyph stream in the page's own font** — a
 /// glyph means nothing outside it — so the card shows the printed Quran, not a
@@ -38,44 +42,40 @@ abstract final class MushafAyahCard {
   /// The reference's type size.
   static const double referenceSize = 30;
 
-  /// The QR badge's size: the large app icon lives inside its centre.
-  static const double qrSize = 150;
-
-  /// The slogan's type size.
-  static const double sloganSize = 28;
+  /// The QR badge's size: very small, in the corner beside the reference.
+  static const double qrSize = 80;
 
   /// The shortest card. A one-line ayah still gets a card of its own
   /// proportions rather than a strip of paper.
   static const double minHeight = 760;
 
-  /// The card's ground (paper, day and night alike: a shared card is read in
-  /// someone else's chat, not in the sharer's theme).
+  /// Default light values kept for callers/tests that reference the old
+  /// constants; [render] uses the actual [ReaderTheme].
   static const Color paper = Color(0xFFFBF7EE);
-
-  /// The card's ink.
   static const Color ink = Color(0xFF14110B);
-
-  /// The card's accent.
   static const Color accent = Color(0xFF14603F);
-
-  /// The card's quiet second colour.
   static const Color muted = Color(0xFF6B6558);
-
-  /// The card's ornament: one hairline between the ayah's reference and the
-  /// app's own mark.
   static const Color rule = Color(0x338A6A2F);
 
-  /// How far the ayah stands from its reference.
+  /// How far the ayah stands from its reference/QR row.
   static const double _ayahGap = 46;
 
-  /// How far the reference stands from the ornament.
-  static const double _ruleGap = 42;
+  /// The exact reader paper gradient for [theme].
+  static List<Color> backgroundFor(ReaderTheme theme) => theme.bg;
 
-  /// How far the ornament stands from the QR badge.
-  static const double _qrGap = 42;
+  /// The exact reader ink for [theme].
+  static Color inkFor(ReaderTheme theme) => theme.ink;
 
-  /// How far the slogan stands below the QR badge.
-  static const double _sloganGap = 18;
+  /// The exact reader accent for [theme].
+  static Color accentFor(ReaderTheme theme) => theme.accent;
+
+  /// The hairline colour derived from the theme accent (kept for parity).
+  static Color ruleFor(ReaderTheme theme) =>
+      theme.accent.withValues(alpha: theme.isDark ? 0.30 : 0.20);
+
+  /// The QR palette that matches the reader appearance's brightness.
+  static ShareQrPalette qrPaletteFor(ReaderTheme theme) =>
+      ShareQrPalette.of(theme.isDark ? Brightness.dark : Brightness.light);
 
   /// The height the card will take for [glyphs]: it grows with the ayah, so a
   /// long verse is never clipped and a short one is never lost in paper.
@@ -85,16 +85,8 @@ abstract final class MushafAyahCard {
   }
 
   static double _heightFor(double ayahHeight) {
-    final block =
-        ayahHeight +
-        _ayahGap +
-        referenceSize * 1.35 +
-        _ruleGap +
-        2 +
-        _qrGap +
-        qrSize +
-        _sloganGap +
-        sloganSize * 1.3;
+    final rowHeight = math.max(referenceSize * 1.35, qrSize);
+    final block = ayahHeight + _ayahGap + rowHeight;
     return math.max(minHeight, block + padding * 2);
   }
 
@@ -108,84 +100,59 @@ abstract final class MushafAyahCard {
   /// Paints the card and returns it as an opaque PNG file, or null when it
   /// could not be encoded whole.
   ///
-  /// [slogan] comes from the caller's own localisation, so the card speaks the
-  /// app's language; [reference] is the ayah's own reference.
+  /// [reference] is the ayah's own reference; [theme] is the selected reader
+  /// appearance whose exact colours and QR brightness are used.
   static Future<File?> render({
     required String glyphs,
     required String fontFamily,
     required String reference,
-    required String slogan,
+    ReaderTheme theme = readerThemeLight,
     Future<Directory> Function()? directoryProvider,
   }) async {
     final style = TextStyle(
       fontFamily: fontFamily,
       fontSize: glyphSize,
       height: 1.95,
-      color: ink,
+      color: inkFor(theme),
     );
     final ayah = _ayahPainter(glyphs, style);
-    final height = _heightFor(ayah.height);
 
+    // Leave enough side room beside the reference so the small corner QR can
+    // never overlap the reference text on any card.
+    final referenceMaxWidth = width - padding * 2 - qrSize - 48;
     final referencePainter = TextPainter(
       text: TextSpan(
         text: reference,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'IBM Plex Sans Arabic',
           fontSize: referenceSize,
           fontWeight: FontWeight.w600,
-          color: accent,
+          color: accentFor(theme),
         ),
       ),
       textDirection: TextDirection.rtl,
-    )..layout(maxWidth: width - padding * 2);
+    )..layout(maxWidth: referenceMaxWidth);
 
-    final sloganPainter = TextPainter(
-      text: TextSpan(
-        text: slogan,
-        style: const TextStyle(
-          fontFamily: 'IBM Plex Sans Arabic',
-          fontSize: sloganSize,
-          color: muted,
-        ),
-      ),
-      textDirection: TextDirection.rtl,
-    )..layout(maxWidth: width - padding * 2);
-
-    // The whole composition is centred on the card: the ayah is its centre of
-    // gravity, never a block pushed to the top with a void under it.
-    final block =
-        ayah.height +
-        _ayahGap +
-        referencePainter.height +
-        _ruleGap +
-        2 +
-        _qrGap +
-        qrSize +
-        _sloganGap +
-        sloganPainter.height;
-    var y = (height - block) / 2;
-    final ayahY = y;
-    y += ayah.height + _ayahGap;
-    final referenceY = y;
-    y += referencePainter.height + _ruleGap;
-    final ruleY = y;
-    final qrY = ruleY + 2 + _qrGap;
-    final sloganY = qrY + qrSize + _sloganGap;
-    const ruleWidth = 132.0;
+    final rowHeight = math.max(referencePainter.height, qrSize);
+    final block = ayah.height + _ayahGap + rowHeight;
+    final height = math.max(minHeight, block + padding * 2);
+    final ayahY = (height - block) / 2;
+    final rowTop = ayahY + ayah.height + _ayahGap;
+    final referenceY = rowTop + (rowHeight - referencePainter.height) / 2;
+    final qrX = width - padding * 0.5 - qrSize;
+    final qrY = rowTop + (rowHeight - qrSize) / 2;
 
     ui.Image? icon;
     try {
       final mark = await _appIcon();
       icon = mark;
       final recorder = ui.PictureRecorder();
-      // Every draw the canvas itself makes is one cascade, and the text is
-      // painted onto it afterwards: a painter cannot join a cascade, and a card
-      // is one flat composition.
+      final bg = backgroundFor(theme);
       final canvas = ui.Canvas(recorder)
-        ..drawRect(Rect.fromLTWH(0, 0, width, height), Paint()..color = paper)
         ..drawRect(
-          Rect.fromLTWH((width - ruleWidth) / 2, ruleY, ruleWidth, 2),
-          Paint()..color = rule,
+          Rect.fromLTWH(0, 0, width, height),
+          Paint()
+            ..shader = ui.Gradient.linear(Offset.zero, Offset(0, height), bg),
         );
       ayah.paint(canvas, Offset(padding, ayahY));
       referencePainter.paint(
@@ -194,13 +161,9 @@ abstract final class MushafAyahCard {
       );
       paintShareQrBadge(
         canvas,
-        rect: Rect.fromLTWH((width - qrSize) / 2, qrY, qrSize, qrSize),
+        rect: Rect.fromLTWH(qrX, qrY, qrSize, qrSize),
         appIcon: icon,
-        palette: ShareQrPalette.khatwa,
-      );
-      sloganPainter.paint(
-        canvas,
-        Offset((width - sloganPainter.width) / 2, sloganY),
+        palette: qrPaletteFor(theme),
       );
 
       final image = await recorder.endRecording().toImage(
@@ -231,10 +194,6 @@ abstract final class MushafAyahCard {
   }
 
   /// The app's mark, or a one-pixel blank when the asset cannot be read.
-  ///
-  /// Never null, on purpose: the card's canvas draws the mark inside its single
-  /// cascade, so there is nothing conditional to branch on — a card without the
-  /// asset simply has no visible mark.
   static Future<ui.Image> _appIcon() async {
     try {
       final data = await rootBundle.load('assets/icon/app_icon.png');

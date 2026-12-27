@@ -731,3 +731,11 @@ AD
   alerts) and two actions: **«تفعيل الاستثناء»** (opens the system exemption
   request) and **«لاحقاً»** (closes it). It never appears when no widget is
   placed or when the exemption is already granted.
+
+## 2026-12-27 — widget tap toast
+
+A single tap on a home-screen prayer widget still refreshes immediately and
+now shows the basic system toast «جاري التحديث» after the double-tap window is
+missed. A second tap inside the 380 ms window opens the prayer screen and
+cancels the pending single-tap toast, so the toast never flashes during a
+double tap.

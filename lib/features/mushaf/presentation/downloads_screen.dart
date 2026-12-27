@@ -221,7 +221,9 @@ class _ReciterDownloadRow extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      reciter.wordTimings
+                      reciter.audioOnly
+                          ? l10n.reciterGroupAudio
+                          : reciter.wordTimings
                           ? l10n.reciterGroupWord
                           : l10n.reciterGroupAyah,
                       maxLines: 1,

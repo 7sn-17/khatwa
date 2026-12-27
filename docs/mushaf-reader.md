@@ -294,20 +294,21 @@ ayah the member asked for, and the highlight is read from that same document's
 word timings — so the mark and the voice cannot drift apart, and ayah after ayah
 flows with no gap.
 
-- **Forty-one reciters**, bundled as a list
+- **Forty-six reciters**, bundled as a list
   (`data/recitation_reciters.dart`), never fetched — and **verified per reciter**
   against the source itself, chapter by chapter, because the owner asked for «as
   many as the source properly supports» (2026-12-16c). The picker groups them by
   what the highlight will do and carries a search field.
-- **Word timings, with an honest fallback.** `kWordReciters` (nineteen) carry a
-  window for **every word** of every surah, so the mark moves with the spoken
-  word: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي · الحصري
-  (مرتل، المعلّم) · المنشاوي (مرتل، تعليم الأطفال) · الشريم · الدوسري · الطنيجي ·
-  خالد الجليل · هادي توري · إسلام صبحي (١٠٩ سور) · منصور السالمي ·
-  محمد اللحيدان · محمد أيوب. The last four come from MP3Quran v4
+- **Word timings, with an honest fallback.** `kWordReciters` (twenty-three)
+  carry a window for **every word** of every surah, so the mark moves with the
+  spoken word: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي ·
+  الحصري (مرتل، المعلّم) · المنشاوي (مرتل، تعليم الأطفال) · الشريم · الدوسري ·
+  الطنيجي · خالد الجليل · هادي توري · إسلام صبحي (١٠٩ سور) · منصور السالمي ·
+  محمد اللحيدان · محمد أيوب · محمد المحيسني · رعد محمد الكردي · بدر التركي ·
+  عبد البارئ الثبيتي. The last eight come from MP3Quran v4
   (`ReciterSource.mp3quran`), which carries word timings per surah; عبد الرحمن
   مسعد is not offered because no free source carries verified timings for him.
-  `kAyahReciters` (twenty-two) carry the ayah's window
+  `kAyahReciters` (twenty-two timed + one audio-only) carry the ayah's window
   only — القاسم · الغامدي · فارس عباد · سهل ياسين · بوخاطر · العجمي · البدير ·
   عزيز عليلى · مصطفى إسماعيل · الطبلاوي · القطامي · المطرود · نعينع · العلاقمي ·
   السويسي · البنا · عبد الله علي جابر · المعيقلي · بندر بليلة · الجهني · بصفر ·
@@ -315,6 +316,15 @@ flows with no gap.
   invented from an average pace. المنشاوي's *mujawwad* entry is deliberately
   absent: its audio answers 404 at the source itself, and the app does not offer
   a reciter a member cannot hear.
+- **عمير شميم (Midad, audio-only):** Midad (midad.com) publishes 19 complete
+  surahs plus excerpts for him (1, 2, 15, 25, 36, 50, 51, 55, 56, 67, 69, 82, 85,
+  87, 91, 95, 99, 109, 112); excerpts are skipped. No timing document exists
+  anywhere, so `ReciterSource.midad` resolves Midad's signed per-surah audio
+  URL on demand (page JSON, cached 12h in memory, never rehosted), plays the
+  whole surah continuously, and honestly shows **no ayah/word highlight or
+  progress** (skip-ayah controls are hidden; notification previous/next moves
+  between the surahs he actually published). Full 114-surah coverage awaits a
+  complete licensed source.
 - **A reciter can also be downloaded whole** (owner, 2026-12-16c): Settings →
   القراءة → «تحميل القراء» (`presentation/downloads_screen.dart`, state in
   `application/recitation_downloads.dart`, bytes in
@@ -573,7 +583,8 @@ lib/features/mushaf/
   data/qcf_text_index.dart         the whole Quran's plain text, for search
   data/tafsir_source.dart          the tafsir registry (books, publishers, editions)
   data/tafsir_store.dart           the bundled books, read a surah at a time
-  data/recitation_reciters.dart    the verified reciters (41), and which read word by word
+  data/recitation_reciters.dart    the verified reciters (46), and which read word by word
+  data/midad_source.dart           Midad collection signed-audio resolver
   data/recitation_timings.dart     one surah's audio, its ayahs and their words
   data/recitation_store.dart       the timings document, fetched once and kept
   data/mushaf_metadata.dart        the 114 surahs + 30 ajza' (numbers only)
@@ -596,6 +607,7 @@ lib/features/mushaf/
   data/recitation_reciters.dart           the verified reciter list
   data/recitation_timings.dart            the source, its documents and the catalog
   presentation/reciter_sheet.dart         the reciter picker
+  data/midad_source.dart                  Midad signed audio resolver
   presentation/share_ayah_card.dart       the ayah card, painted
   presentation/mushaf_share_image.dart    the page export (boundary → PNG)
   presentation/open_mushaf_reader.dart    the one entry point
@@ -792,3 +804,48 @@ the old 30-second rule were backfilled by migration `20261226010000`.
   immediately, including for members reading from a physical mushaf who never
   open the reader. Extra pages read in-app outside the assignment still count
   as extra live pages; ahead readers keep their ahead assignment range.
+
+## 2026-12-27 — tafsir page ayah strip and clean share text
+
+- The tafsir sheet's bottom navigation now shows **all ayah numbers of the
+  current page** as tappable chips (current ayah highlighted) above the
+  previous/next arrows. The arrows still move across pages and surahs; crossing
+  a page updates the strip to that page's ayahs. Pages with many ayahs (Juz
+  Amma) scroll inside a bounded area so the sheet never overflows.
+- Copy/share text is now the clean plain-text format with no source/edition
+  footer:
+  `سورة البقرة، الآية 211` / blank line / `﴿نص الآية﴾` / blank line /
+  `التفسير الميسّر:` (or `التفسير المختصر:` for the selected book) /
+  `نص التفسير` / blank line / `من تطبيق خطوة`. No emoji, no icons, same text
+  for copy and share.
+
+
+## 2026-12-27 — long-ayah scaling in the tafsir sheet
+
+The tafsir ayah card now scales its font smoothly by the ayah's length: short
+ayahs keep the approved 27.5, then a smoothstep ease between 40 and 340
+characters lowers the size to a compact 16 floor (Al-Baqarah 212 ~200 chars
+lands around 21, Ayat al-Kursi ~430 and 2:282 ~1216 sit at 16). Lines therefore
+hold more words and the card stays compact. The system text scale still applies
+on top, text wraps freely with no clipping, and light/dark keep the same card
+colours and medallion.
+
+
+## 2026-12-27 — ayah share appearance, tiny corner QR, theme glass bar
+
+- **Ayah share uses the exact selected reader appearance**, the same source as
+  the page share: background gradient `theme.bg`, ayah ink `theme.ink`,
+  reference accent `theme.accent`; audited across all 12 bundled appearances
+  (9 owner-listed light/dark families) in `share_surfaces_qr_test.dart` and
+  `ayah_share_card_test.dart`.
+- **QR is now very small (80 px)** in the right corner beside the reference
+  line, using `ShareQrPalette.of(theme.isDark)`; it can never overlap the
+  reference (reference width bounded) or the ayah. The slogan/subtitle under
+  the QR is removed and the old large centred QR/rule block is gone, keeping
+  the card centred on the ayah.
+- **Floating ayah action bar** keeps its exact layout/behaviour, but the
+  surface now derives from `SelectionPalette.fromTheme(ReaderTheme)`: a subtle
+  accent-tinted paper-lift vertical gradient, accent hairline border and soft
+  accent-tinted shadow per appearance (handles/washes follow the same accent);
+  no BackdropFilter, no fixed cream/deep-green mismatch across rose, green,
+  sea, violet, black and the other appearances.

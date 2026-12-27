@@ -228,6 +228,10 @@ class RecitationTimings {
   /// How long that audio runs.
   final Duration duration;
 
+  /// Whether this recitation has no timing document at all (whole-surah
+  /// audio only, e.g. Midad). A timed document always carries verses.
+  bool get audioOnly => verses.isEmpty;
+
   /// Every ayah of the surah, in reading order.
   final List<VerseTiming> verses;
 
@@ -336,6 +340,9 @@ abstract final class RecitationSource {
   /// v4 carries the word timings alone, with the audio URL from [Reciter].
   static Uri timingsUri({required int reciter, required int chapter}) {
     final info = reciterById(reciter);
+    if (info.source == ReciterSource.midad) {
+      return Uri.parse('https://midad.com/collection/${info.sourceReciterId}');
+    }
     if (info.source == ReciterSource.mp3quran) {
       return Uri.parse(
         'https://api.mp3quran.net/v4/recitations/'
@@ -356,6 +363,7 @@ abstract final class RecitationSource {
     'https://api.qurancdn.com/api/qdc/audio/reciters/$reciter/audio_files',
   );
 
-  /// Where the timings documents were published, for the app's sources area.
-  static const String attribution = 'Quran.com (Quran Foundation) · MP3Quran';
+  /// Where the timings/audio documents were published, for the sources area.
+  static const String attribution =
+      'Quran.com (Quran Foundation) · MP3Quran · Midad';
 }

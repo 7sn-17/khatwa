@@ -1,19 +1,51 @@
+import 'dart:math' as math;
+
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AdhkarStyles {
   const AdhkarStyles._();
 
-  /// The default dhikr text and prefix face: Droid Naskh Shift Alt, bundled
-  /// from the Android Open Source Project under Apache 2.0. The picker offers
-  /// a curated set of additional free/open Arabic faces; the reference, note
-  /// and counters always stay in the UI family below.
-  static const String arabicFontFamily = 'DroidNaskhShiftAlt';
+  /// The default dhikr text and prefix face: the exact Athkari 4.0.10 reading
+  /// font (file `muhannad_font.ttf`, internal family Droid Naskh Shift Alt,
+  /// Apache 2.0 per its name table). The picker keeps every previously bundled
+  /// face and adds more free Arabic faces; references, notes and counters stay
+  /// in the UI family below.
+  static const String arabicFontFamily = 'Muhannad';
+
+  /// The AOSP Droid Naskh Shift Alt face kept as a separate picker option.
+  static const String legacyNaskhFamily = 'DroidNaskhShiftAlt';
+
+  /// Whether [fontFamily] is the Athkari default whose card metrics are
+  /// replicated (weight 400, line-height 1.6, justified main text, derived
+  /// prefix/note sizes).
+  static bool isAthkariDefault(String fontFamily) =>
+      fontFamily == arabicFontFamily;
+
+  /// Prefix size for the current body size: Athkari's
+  /// `max(12, round(0.4 * (size - 20) + 14))` for the default face, else the
+  /// existing 13.5.
+  static double prefixSizeFor(double bodySize, String fontFamily) =>
+      isAthkariDefault(fontFamily)
+      ? math.max(12.0, (0.4 * (bodySize - 20) + 14).roundToDouble())
+      : 13.5;
+
+  /// Note size: Athkari's `max(11, round(0.3 * (size - 20) + 12))` for the
+  /// default face, else the existing 12.
+  static double noteSizeFor(double bodySize, String fontFamily) =>
+      isAthkariDefault(fontFamily)
+      ? math.max(11.0, (0.3 * (bodySize - 20) + 12).roundToDouble())
+      : 12;
+
+  /// Athkari's card text is justified; the other faces keep centre alignment.
+  static TextAlign alignmentFor(String fontFamily) =>
+      isAthkariDefault(fontFamily) ? TextAlign.justify : TextAlign.center;
 
   /// The app's one UI family, used for the small reference/note lines.
   static const String uiFontFamily = 'IBM Plex Sans Arabic';
 
   static const List<String> arabicFallback = [
+    'DroidNaskhShiftAlt',
     'NotoNaskhArabic',
     'Amiri',
     'IBM Plex Sans Arabic',
@@ -37,29 +69,36 @@ abstract final class AdhkarStyles {
     required double fontSize,
     required bool completed,
     String fontFamily = arabicFontFamily,
-  }) => TextStyle(
-    fontFamily: fontFamily,
-    fontFamilyFallback: arabicFallback,
-    fontSize: fontSize,
-    height: 1.7,
-    fontWeight: FontWeight.w500,
-    color: completed
-        ? p.textPrimary.withValues(alpha: 190 / 255)
-        : p.textPrimary,
-  );
+  }) {
+    final athkari = isAthkariDefault(fontFamily);
+    return TextStyle(
+      fontFamily: fontFamily,
+      fontFamilyFallback: arabicFallback,
+      fontSize: fontSize,
+      height: athkari ? 1.6 : 1.7,
+      fontWeight: athkari ? FontWeight.w400 : FontWeight.w500,
+      color: completed
+          ? p.textPrimary.withValues(alpha: 190 / 255)
+          : p.textPrimary,
+    );
+  }
 
   /// The small, faded opening line raised toward the top of the card.
   static TextStyle prefix(
     AdhkarPalette p, {
     String fontFamily = arabicFontFamily,
-  }) => TextStyle(
-    fontFamily: fontFamily,
-    fontFamilyFallback: arabicFallback,
-    fontSize: 13.5,
-    height: 1.5,
-    fontWeight: FontWeight.w500,
-    color: p.textMuted.withValues(alpha: 0.72),
-  );
+    double? fontSize,
+  }) {
+    final athkari = isAthkariDefault(fontFamily);
+    return TextStyle(
+      fontFamily: fontFamily,
+      fontFamilyFallback: arabicFallback,
+      fontSize: fontSize ?? (athkari ? 14.0 : 13.5),
+      height: athkari ? null : 1.5,
+      fontWeight: athkari ? FontWeight.w400 : FontWeight.w500,
+      color: p.textMuted.withValues(alpha: 0.72),
+    );
+  }
 
   /// The reference under the dhikr (e.g. «آية الكرسى - البقرة 255»).
   static TextStyle reference(AdhkarPalette p) => TextStyle(
@@ -72,10 +111,10 @@ abstract final class AdhkarStyles {
   );
 
   /// The virtue/guidance note under the dhikr, smaller and faded.
-  static TextStyle note(AdhkarPalette p) => TextStyle(
+  static TextStyle note(AdhkarPalette p, {double? fontSize}) => TextStyle(
     fontFamily: uiFontFamily,
     fontFamilyFallback: arabicFallback,
-    fontSize: 12,
+    fontSize: fontSize ?? 12.0,
     height: 1.55,
     fontWeight: FontWeight.w400,
     color: p.textMuted.withValues(alpha: 0.86),

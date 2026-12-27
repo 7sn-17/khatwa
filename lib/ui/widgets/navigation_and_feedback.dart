@@ -10,7 +10,7 @@ import 'package:khatwa/logic/providers/effects_controller.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_megaphone.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -988,7 +988,7 @@ class KhatwaTopBar extends StatelessWidget {
                         ),
                       ),
                     ),
-                    VerifiedOwnerBadge(userId: userId, size: 18),
+                    VerificationBadge(userId: userId, size: 18),
                   ],
                 ),
               ],

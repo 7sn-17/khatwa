@@ -14,6 +14,7 @@ import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
+import 'package:khatwa/logic/providers/verification_badge_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
@@ -21,7 +22,7 @@ import 'package:khatwa/ui/widgets/design/fit_name.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/member_adjust_sheet.dart';
 import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
@@ -1046,7 +1047,7 @@ class _RosterRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  VerifiedOwnerBadge(userId: member.userId, size: 15),
+                  VerificationBadge(userId: member.userId, size: 15),
                 ],
               ),
             ),
@@ -1243,6 +1244,47 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
     if (position.pixels >= position.maxScrollExtent - 400) {
       unawaited(ref.read(appAdminUsersProvider.notifier).loadMore());
     }
+  }
+
+  Future<void> _setVerificationBadge(AdminUserRow user, String badge) async {
+    if (user.isVerifiedOwner) return;
+    final l10n = AppLocalizations.of(context);
+    final next = user.verificationBadge == badge ? 'none' : badge;
+    setState(() => _busyId = user.id);
+    try {
+      await ref
+          .read(appAdminRepositoryProvider)
+          .setVerificationBadge(user.id, next);
+    } on GroupException catch (error) {
+      if (!mounted) return;
+      setState(() => _busyId = null);
+      KhatwaToast.show(
+        context,
+        title: adminErrorText(l10n, error.error),
+        type: ToastType.error,
+      );
+      return;
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busyId = null);
+      KhatwaToast.show(
+        context,
+        title: l10n.adminDashBadgeFailed,
+        type: ToastType.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    ref
+        .read(appAdminUsersProvider.notifier)
+        .markVerificationBadge(user.id, next);
+    ref.invalidate(verificationBadgesProvider);
+    setState(() => _busyId = null);
+    KhatwaToast.show(
+      context,
+      title: l10n.adminDashBadgeSaved,
+      type: ToastType.success,
+    );
   }
 
   Future<void> _toggleBan(AdminUserRow user) async {
@@ -1511,6 +1553,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                     onDelete: () => _deleteAccount(user),
                     onViewProfile: () => _viewProfile(user, isMe: isMe),
                     onWarn: isMe || user.isAppAdmin ? null : () => _warn(user),
+                    onSetBadge: (badge) => _setVerificationBadge(user, badge),
                   );
                 },
               );
@@ -1520,6 +1563,12 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
       ],
     );
   }
+}
+
+/// The effective tier for an admin-list row (gold owner wins over manual).
+VerificationBadgeTier? adminUserBadgeTier(AdminUserRow user) {
+  if (user.isVerifiedOwner) return VerificationBadgeTier.gold;
+  return VerificationBadgeTier.tryParse(user.verificationBadge);
 }
 
 class _UserCompactCard extends StatelessWidget {
@@ -1578,7 +1627,12 @@ class _UserCompactCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  VerifiedOwnerBadge(userId: user.id, size: 15),
+                  if (adminUserBadgeTier(user) != null)
+                    VerificationBadge(
+                      userId: user.id,
+                      tier: adminUserBadgeTier(user),
+                      size: 15,
+                    ),
                 ],
               ),
               if (user.email != null && user.email!.isNotEmpty) ...<Widget>[
@@ -1625,6 +1679,7 @@ class _UserCard extends StatelessWidget {
     required this.onDelete,
     this.onViewProfile,
     this.onWarn,
+    this.onSetBadge,
     super.key,
   });
 
@@ -1647,6 +1702,9 @@ class _UserCard extends StatelessWidget {
   /// Warns this user. Null for the caller and for another app admin: the server
   /// refuses both, so the control is not drawn either.
   final VoidCallback? onWarn;
+
+  /// Assigns or clears a manual gray/blue verification badge.
+  final ValueChanged<String>? onSetBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -1740,7 +1798,12 @@ class _UserCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              VerifiedOwnerBadge(userId: user.id, size: 17),
+                              if (adminUserBadgeTier(user) != null)
+                                VerificationBadge(
+                                  userId: user.id,
+                                  tier: adminUserBadgeTier(user),
+                                  size: 17,
+                                ),
                             ],
                           ),
                           if (user.email != null &&
@@ -1820,6 +1883,14 @@ class _UserCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                         ],
+                        if (onSetBadge != null) ...<Widget>[
+                          _VerificationBadgeControls(
+                            user: user,
+                            busy: busy,
+                            onChanged: onSetBadge!,
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         Wrap(spacing: 8, runSpacing: 8, children: actions),
                       ],
                     ),
@@ -1828,6 +1899,128 @@ class _UserCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The two manual verification toggles shown on an expanded admin user row.
+///
+/// Gold is owner-only and is not toggleable; a member carries at most one
+/// manual badge (gray or blue), and tapping the selected one clears it.
+class _VerificationBadgeControls extends StatelessWidget {
+  const _VerificationBadgeControls({
+    required this.user,
+    required this.busy,
+    required this.onChanged,
+  });
+
+  final AdminUserRow user;
+  final bool busy;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    if (user.isVerifiedOwner) {
+      return Row(
+        children: <Widget>[
+          const VerificationBadgeGlyph(
+            tier: VerificationBadgeTier.gold,
+            size: 18,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              l10n.adminDashBadgeGold,
+              softWrap: true,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: t.ink,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    Widget chip({
+      required String value,
+      required String label,
+      required IconData icon,
+      required Color color,
+      required Key key,
+    }) {
+      final selected = user.verificationBadge == value;
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? color.withValues(alpha: 0.16) : t.soft,
+          borderRadius: BorderRadius.circular(999),
+          child: InkWell(
+            key: key,
+            onTap: busy ? null : () => onChanged(value),
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(icon, size: 14, color: selected ? color : t.muted),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? t.ink : t.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          l10n.adminDashVerificationTitle,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: t.muted,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            chip(
+              key: ValueKey<String>('badge_gray_${user.id}'),
+              value: 'gray',
+              label: l10n.adminDashBadgeGray,
+              icon: LucideIcons.shield,
+              color: t.muted,
+            ),
+            chip(
+              key: ValueKey<String>('badge_blue_${user.id}'),
+              value: 'blue',
+              label: l10n.adminDashBadgeBlue,
+              icon: LucideIcons.badgeCheck,
+              color: KhatwaColors.info,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

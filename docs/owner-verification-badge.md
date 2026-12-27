@@ -1,34 +1,58 @@
-# Verified owner badge
+# Verification badges
 
-The app owner's account (`hasantaha5689@gmail.com`) carries the original
-badge-check glyph recoloured with a metallic silver gradient beside the display
-name everywhere a member name is drawn. It has no enclosing circle, logo or
-ribbon plate and is slightly larger than the previous circular seal.
+The app draws three owner-approved verification marks beside member names,
+using the exact SVG files under `assets/verification_badges/` verbatim through
+`flutter_svg`. They are a separate system from achievement badges.
+
+| Tier | Meaning | Source | SVG |
+|---|---|---|---|
+| Gold | App owner and developer | Server-owned `profiles.is_verified_owner` (email seed + protected trigger) | `Twitter_Verified_Badge_Gold.svg` |
+| Gray | Admin / moderator | Manually assigned/removed by an app admin | `Twitter_Verified_Badge_Gray.svg` |
+| Blue | Trusted user / supporter | Manually assigned/removed by an app admin | `Twitter_Verified_Badge.svg` |
+
+Gold takes precedence if a manual flag is also stored on the owner account.
+The only edit allowed to the provided SVGs is in the gold file: the
+`#D18800` shadow path (`path6`, under the check cut-out) was deleted so the
+check is a clean transparent cut-out showing the background through it in
+light and dark. Shapes, gradients, colours and proportions are otherwise
+unchanged.
 
 ## Server
 
-- `profiles.is_verified_owner` is a server-owned boolean, protected by a
-  trigger like `is_app_admin`: no client role can set or clear it.
-- `handle_new_user()` sets it for the owner's Google email, and the migration
-  marks the existing owner profile.
-- `verified_owner()` is the one authenticated read: it returns only the
-  verified member's id, name and avatar URL so the client never hardcodes an
-  id or email.
-- Migration: `20261226110000_verified_owner_badge.sql`; test:
-  `supabase/tests/verified_owner_badge.sql`.
+Migration: `20261227020000_verification_badges.sql`; test:
+`supabase/tests/verification_badges.sql`.
+
+- `profiles.is_verified_owner` remains the existing owner-only boolean
+  (`20261226110000_verified_owner_badge.sql`) protected by trigger.
+- `profiles.verification_badge` is `none` / `gray` / `blue` (default `none`),
+  protected by `protect_verification_badge` so no client can write it.
+- `verified_badges()` is the one authenticated badge map read
+  (`user_id`, effective `badge`); the server resolves gold precedence and
+  returns only ids and tiers.
+- `admin_set_verification_badge(p_user, p_badge)` is app-admin-only
+  (`forbidden` guard), accepts `none`/`gray`/`blue` (never `gold`), and appends
+  `verification_badge_set` with before/after values to `app_admin_actions`.
+- `admin_users_list` also returns `is_verified_owner` and raw
+  `verification_badge` for the dashboard controls.
+- The older `verified_owner()` read stays in place for older installed builds.
 
 ## Client
 
-- `VerifiedOwnerBadge` (`lib/ui/widgets/design/verified_owner_badge.dart`)
-  watches `verifiedOwnerIdProvider` once and renders the silver `SilverSeal`
-  only when its `userId` matches the server's owner id. It is fail-soft: no
-  provider scope or a failed read simply hides the badge. `SilverSeal` renders the original `Lu.badgeCheck` glyph via `ShaderMask` with
-  a silver gradient (no circle background), so it needs the full host font that
-  ships with the 1.3.4+35 APK.
-- Tapping the mark opens the bottom card (`showVerifiedOwnerNote`) showing
-  only the title «شارة مالك التطبيق ومطوّره» — no subtitle and no explanation.
-- The badge sits beside the owner's name in the profile header and Today top
-  bar, member profiles, ranking podium/list/my-rank card, group roster,
-  bidders and group ranking, the Today pending list, app-admin users/groups,
-  group-settings member rows, reports/penalties, and the admin suggestion
-  author row.
+- `VerificationBadge` (`lib/ui/widgets/design/verification_badge.dart`) reads
+  the shared server map (`verificationBadgesProvider`) and renders the exact
+  SVG glyph for the member; it is fail-soft (no provider scope or failed read
+  hides it). `VerificationBadgeGlyph` draws the visual mark alone.
+- Tapping a badge opens a short bottom note naming the tier and explaining its
+  meaning briefly.
+- The mark sits beside the member's name in the profile header and Today top
+  bar, member profiles, ranking podium/list/my-rank and tied-podium sheet,
+  group roster/bidders/ranking/settings, Today pending list, app-admin
+  users/groups and verification controls, reports/penalties and suggestion
+  author rows.
+- The app-admin dashboard «المستخدمون» expanded row has gray and blue toggle
+  controls (assign selected, tap again to clear); the owner row shows the gold
+  badge and is not manually toggleable. Saving updates the row in place and
+  invalidates the shared badge map.
+- Alignment is checked with long names, RTL, light/dark and large text scales.
+
+The old `VerifiedOwnerBadge` / `SilverSeal` hand-drawn glyph is removed.

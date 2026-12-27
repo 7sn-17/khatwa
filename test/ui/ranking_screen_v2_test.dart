@@ -9,6 +9,7 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/data/models/ranking_board.dart';
+import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/data/repositories/profile_repository.dart';
 import 'package:khatwa/data/repositories/ranking_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -28,6 +29,10 @@ class _FakeProfileRepository extends ProfileRepository {
   @override
   Future<Profile?> fetchProfile(String userId) async =>
       Profile(id: userId, displayName: name);
+
+  @override
+  Future<Map<String, VerificationBadgeTier>> fetchVerificationBadges() async =>
+      const <String, VerificationBadgeTier>{};
 }
 
 class _FakeRankingRepository extends RankingRepository {
@@ -376,6 +381,83 @@ void main() {
       tester.widget<Text>(find.text(myLongName)).style!.fontSize,
       lessThanOrEqualTo(12.5),
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tied podium groups three avatars and opens the tied sheet', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.weekly): [
+          _row(id: 'a', name: 'أحمد', place: 1, value: 100),
+          _row(id: 'b', name: 'باسم', place: 1, value: 100),
+          _row(id: 'c', name: 'كريم', place: 1, value: 100),
+          _row(id: 'd', name: 'رابع', place: 4, value: 50),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.weekly,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 1,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final l10n = l10nOf(tester);
+    expect(find.text('أحمد'), findsOneWidget);
+    expect(find.text('باسم'), findsOneWidget);
+    expect(find.text('كريم'), findsOneWidget);
+    expect(find.text('رابع'), findsOneWidget);
+
+    await tester.tap(find.text('أحمد'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.rankTiedTitle(1)), findsOneWidget);
+    expect(find.text(l10n.rankTiedHint), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_c')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('two tied names wrap cleanly on a large text scale', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.weekly): [
+          _row(id: 'a', name: 'عبد الرحمن محمد الأنصاري', place: 1, value: 100),
+          _row(id: 'b', name: 'Alexandria Bartholomew', place: 1, value: 100),
+          _row(id: 'c', name: 'ثالث', place: 3, value: 80),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.weekly,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 3,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(
+      tester,
+      repository: repository,
+      textScaler: const TextScaler.linear(1.8),
+    );
+    expect(find.text('عبد الرحمن محمد الأنصاري'), findsOneWidget);
+    expect(find.text('Alexandria Bartholomew'), findsOneWidget);
+    expect(find.text('ثالث'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

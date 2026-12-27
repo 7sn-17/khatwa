@@ -24,11 +24,14 @@ import android.graphics.Typeface
 import android.icu.util.IslamicCalendar
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.LruCache
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.Toast
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
@@ -136,6 +139,8 @@ object KhatwaWidgetUpdater {
     const val TAP_ACTION = "khatwa.widget.TAP"
     private const val TAP_REQUEST = 0x5703
     private const val DOUBLE_TAP_MS = 380L
+    private const val REFRESH_TOAST = "جاري التحديث"
+    private val mainHandler = Handler(Looper.getMainLooper())
     private const val ALARM_REQUEST = 0x5701
     private const val SOON_REQUEST = 0x5702
     private const val CONTENT_SCALE_MIN = 0.7f
@@ -382,7 +387,10 @@ object KhatwaWidgetUpdater {
             val now = SystemClock.elapsedRealtime()
             val last = prefs.getLong(key, -1L)
             if (last >= 0L && now - last <= DOUBLE_TAP_MS) {
+                // A double tap opens the app; cancel the single-tap toast so it
+                // never flashes while the app comes forward.
                 prefs.edit().remove(key).apply()
+                mainHandler.removeCallbacksAndMessages(key)
                 val openIntent = Intent(context, MainActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -393,6 +401,23 @@ object KhatwaWidgetUpdater {
                 context.startActivity(openIntent)
             } else {
                 prefs.edit().putLong(key, now).apply()
+                val appContext = context.applicationContext
+                val toast = Runnable {
+                    try {
+                        if (prefs.getLong(key, -1L) == now) {
+                            Toast.makeText(
+                                appContext,
+                                REFRESH_TOAST,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    } catch (_: Exception) {}
+                }
+                mainHandler.postAtTime(
+                    toast,
+                    key,
+                    SystemClock.uptimeMillis() + DOUBLE_TAP_MS,
+                )
             }
         } catch (_: Exception) {}
     }

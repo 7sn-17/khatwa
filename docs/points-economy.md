@@ -246,3 +246,11 @@ a separate "+10 freeze points" that never existed.
   monthly use the current season's start-day snapshot, or the earliest snapshot
   inside the season when that exact start day has none yet (so a new month is
   never falsely «ثابت»). See `20261227010000_feedback_round.sql`.
+
+## 2026-12-27 — «مصدر النقاط» motion
+
+- The يومي/الكل control now has a sliding selected pill (240 ms) and the
+  content cross-fades between periods.
+- The donut sweeps in clockwise and the center total counts up over 750 ms;
+  the total row counts up with it. `MediaQuery.disableAnimations` makes all of
+  these instant.
