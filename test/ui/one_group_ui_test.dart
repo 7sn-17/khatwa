@@ -5,7 +5,6 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/group.dart';
@@ -98,13 +97,17 @@ Widget _app(Widget home, {bool dark = false, double textScale = 1}) =>
       ),
     );
 
-Widget _groupsApp(
-  _FakeGroupRepository repository,
-  ScrollController controller,
-) {
-  return ProviderScope(
-    // ignore: scoped_providers_should_specify_dependencies
+ProviderContainer _container(_FakeGroupRepository repository) {
+  final container = ProviderContainer(
     overrides: [groupRepositoryProvider.overrideWithValue(repository)],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+Widget _groupsApp(ProviderContainer container, ScrollController controller) {
+  return UncontrolledProviderScope(
+    container: container,
     child: _app(Scaffold(body: GroupsScreen(scrollController: controller))),
   );
 }
@@ -218,8 +221,8 @@ void main() {
     final controller = ScrollController();
     addTearDown(controller.dispose);
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [groupRepositoryProvider.overrideWithValue(repository)],
+      UncontrolledProviderScope(
+        container: _container(repository),
         child: _app(
           Scaffold(body: GroupsScreen(scrollController: controller)),
           dark: true,
@@ -284,7 +287,7 @@ void main() {
     );
     final controller = ScrollController();
     addTearDown(controller.dispose);
-    await tester.pumpWidget(_groupsApp(repository, controller));
+    await tester.pumpWidget(_groupsApp(_container(repository), controller));
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
     final myHeading = find.text(l10n.myGroupSection);
@@ -334,7 +337,7 @@ void main() {
     );
     final controller = ScrollController();
     addTearDown(controller.dispose);
-    await tester.pumpWidget(_groupsApp(repository, controller));
+    await tester.pumpWidget(_groupsApp(_container(repository), controller));
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
     expect(find.text(l10n.myGroupSection), findsNothing);

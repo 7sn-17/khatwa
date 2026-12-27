@@ -32,7 +32,7 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v28** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v29** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
   > `message.token` — and delivers a row that cannot be pushed into the inbox
   > instead of losing it: no registered device, a dead FID FCM answers
@@ -1796,5 +1796,13 @@ Notes:
   personal progress (`user_progress`) that survives leaving/joining/deletion,
   cycle-keyed page credits, full-backlog joins, normal backlog points, fresh
   khatmah cycles, ahead-of-group refusal/bidder exception, and the idempotent
-  `migrate_to_one_group()` report. Tests: `one_group_system.sql`,
+  `migrate_to_one_group()` report. Applied to the remote project
+  `nauuumdjpdqnqgcdtwkb` on 2026-12-28: report `users_migrated=13`,
+  `groups_involved=8`, `memberships_removed=20`, `groups_deleted=1`,
+  `admin_transfers=0`, `manual_review=[]`; verified live active memberships
+  61 with 0 multi-group users, `user_progress` 93 rows, `page_reads` 204
+  preserved, `daily_assignments` 954 preserved, 13 `group_migrated` notices,
+  and `group_members_one_active_per_user_idx` present. `send-notifications`
+  redeployed as **v29** with `verify_jwt: false` (adds `admin_transferred` and
+  `group_migrated` render cases). Tests: `one_group_system.sql`,
   `one_group_migration.sql` plus the full isolated harness.
