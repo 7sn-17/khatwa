@@ -138,6 +138,22 @@ begin
   values ('7.1 clearing removes the badge from the map',
     n = 0, n::text);
 
+  -- 7.2 Every badge grant/switch/removal notified the member.
+  select count(*) into n from public.notifications_log
+  where user_id = member_id and type = 'verification_badge';
+  insert into t_check (name, ok, detail)
+  values ('7.2 badge changes enqueue one notification each',
+    n = 3, n::text);
+
+  select count(*) into n from public.notifications_log
+  where user_id = member_id
+    and type = 'verification_badge'
+    and data ->> 'badge' = 'none'
+    and data ->> 'previous' = 'blue';
+  insert into t_check (name, ok, detail)
+  values ('7.3 the removal notification says the badge was removed',
+    n = 1, n::text);
+
   -- 8. Invalid values are refused.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', admin_id)::text, true);
@@ -162,6 +178,13 @@ begin
   insert into t_check (name, ok, detail)
   values ('9.1 the owner still displays gold over a manual flag',
     got = 'gold', coalesce(got, 'missing'));
+
+  -- 9.2 The owner (always gold) receives no manual-badge notification.
+  select count(*) into n from public.notifications_log
+  where user_id = owner_id and type = 'verification_badge';
+  insert into t_check (name, ok, detail)
+  values ('9.2 changing a manual flag on the owner does not notify',
+    n = 0, n::text);
 
   -- 10. The admin users list carries the owner flag and raw manual badge.
   perform set_config('request.jwt.claims',

@@ -101,8 +101,12 @@ abstract final class AdhkarStyles {
   }
 
   /// The reference under the dhikr (e.g. «آية الكرسى - البقرة 255»).
-  static TextStyle reference(AdhkarPalette p) => TextStyle(
-    fontFamily: uiFontFamily,
+  /// Follows the chosen reading font so the verse/surah name changes with it.
+  static TextStyle reference(
+    AdhkarPalette p, {
+    String fontFamily = arabicFontFamily,
+  }) => TextStyle(
+    fontFamily: fontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: 11.5,
     height: 1.45,
@@ -110,9 +114,14 @@ abstract final class AdhkarStyles {
     color: p.softGold.withValues(alpha: 0.8),
   );
 
-  /// The virtue/guidance note under the dhikr, smaller and faded.
-  static TextStyle note(AdhkarPalette p, {double? fontSize}) => TextStyle(
-    fontFamily: uiFontFamily,
+  /// The virtue/guidance note under the dhikr, smaller and faded. Follows
+  /// the chosen reading font as well.
+  static TextStyle note(
+    AdhkarPalette p, {
+    double? fontSize,
+    String fontFamily = arabicFontFamily,
+  }) => TextStyle(
+    fontFamily: fontFamily,
     fontFamilyFallback: arabicFallback,
     fontSize: fontSize ?? 12.0,
     height: 1.55,

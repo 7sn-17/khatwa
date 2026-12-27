@@ -318,8 +318,7 @@ tokens and the removed ornament.
   text weight 400, line-height 1.6, `TextAlign.justify`, no letter spacing;
   prefix `max(12, round(0.4 × (size − 20) + 14))` (14 at default size 20);
   note size `max(11, round(0.3 × (size − 20) + 12))` (12 at 20), both scaling
-  with the chosen body size. Prefix uses the reading face; reference, note,
-  counters and all UI chrome stay in IBM Plex Sans Arabic as required. The
+  with the chosen body size. Prefix uses the reading face; reference, note and prefix follow the chosen reading font; counters and all UI chrome stay in IBM Plex Sans Arabic. The
   shared PNG follows the same default metrics. Existing faces keep their old
   metrics unchanged (weight 500, height 1.7, centred, fixed 13.5/12 metadata).
 * **Existing fonts are kept and more free faces added.** The picker now lists

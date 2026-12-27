@@ -94,6 +94,8 @@ const SAMPLE_DATA = {
   groups: [{ name: "مجموعة الأمل", pages: 10, days: 7 }],
   total_pages: 10,
   total_days: 7,
+  badge: "blue",
+  previous: "none",
 };
 
 // ---------------------------------------------------------------------------
@@ -208,4 +210,16 @@ test("every kind the notifications CHECK allows renders a real message", () => {
 test("fill isolates a member's own words and substitutes plain values", () => {
   assert.equal(fill("أهلاً {name}", { name: "Zaid" }), "أهلاً \u2068Zaid\u2069");
   assert.equal(fill("وصلك {points} نقاط", { points: 5 }), "وصلك 5 نقاط");
+});
+
+test("verification_badge renders clear grant/removal copy", () => {
+  const blue = renderRow("verification_badge", { badge: "blue", previous: "none" });
+  assert.equal(blue.title, "شارة توثيق");
+  assert.ok(blue.body.includes("شارة التوثيق"));
+  const gray = renderRow("verification_badge", { badge: "gray", previous: "blue" });
+  assert.equal(gray.title, "شارة الإدارة");
+  const removed = renderRow("verification_badge", { badge: "none", previous: "gray" });
+  assert.equal(removed.title, "تحديث شارة الحساب");
+  assert.ok(removed.body.includes("أُزيلت شارة الإدارة"));
+  assert.ok(!blue.body.includes("يدو"));
 });

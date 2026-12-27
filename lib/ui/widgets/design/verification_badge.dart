@@ -1,19 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/verification_badge_provider.dart';
-import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The exact owner-approved SVG artwork for a verification tier.
+/// The owner-approved SVG artwork for a verification tier.
 ///
-/// The files live under `assets/verification_badges/` verbatim; the gold file
-/// has only the `#D18800` shadow path under the check removed so the check is
-/// a clean cut-out showing the background through it in light and dark.
+/// Gray and blue are the supplied files verbatim; gold is the same outer
+/// check-cut-out silhouette flattened to one opaque gold (`#D9A514`) like the
+/// other two flat marks. The check stays transparent in light and dark.
 String verificationBadgeAsset(VerificationBadgeTier tier) => switch (tier) {
   VerificationBadgeTier.gold =>
     'assets/verification_badges/Twitter_Verified_Badge_Gold.svg',
@@ -156,14 +154,14 @@ String _detail(AppLocalizations l10n, VerificationBadgeTier tier) =>
       VerificationBadgeTier.blue => l10n.verifiedBlueDetail,
     };
 
-/// Opens the short bottom note explaining what a verification badge means.
+/// Opens the short explanation card for a verification badge: no bottom
+/// button, just a close (X) in the top corner and the badge meaning.
 Future<void> showVerificationBadgeNote(
   BuildContext context,
   VerificationBadgeTier tier,
-) => showKhatwaModalBottomSheet<void>(
+) => showKhatwaDialog<void>(
   context: context,
-  isScrollControlled: true,
-  backgroundColor: Colors.transparent,
+  barrierLabel: AppLocalizations.of(context).close,
   builder: (_) => _VerificationBadgeNote(tier: tier),
 );
 
@@ -176,61 +174,22 @@ class _VerificationBadgeNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+    return KhatwaDialogCard(
+      title: _title(l10n, tier),
+      closeLabel: l10n.close,
+      onClose: () => Navigator.of(context).maybePop(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Center(child: VerificationBadgeGlyph(tier: tier, size: 88)),
+          const SizedBox(height: 14),
+          Text(
+            _detail(l10n, tier),
+            textAlign: TextAlign.center,
+            style: KhatwaText.body(t.muted),
           ),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            decoration: BoxDecoration(
-              color: t.card,
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: t.line),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: t.muted.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Center(child: VerificationBadgeGlyph(tier: tier, size: 74)),
-                  const SizedBox(height: 12),
-                  Text(
-                    _title(l10n, tier),
-                    textAlign: TextAlign.center,
-                    style: KhatwaText.dialogTitle(t.ink),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _detail(l10n, tier),
-                    textAlign: TextAlign.center,
-                    style: KhatwaText.body(t.muted),
-                  ),
-                  const SizedBox(height: 18),
-                  KhatwaButton(
-                    label: l10n.close,
-                    expand: true,
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        ],
       ),
     );
   }

@@ -403,6 +403,28 @@ function render(row: PendingRow): { title: string; body: string } {
           ? d.excerpt
           : "اطّلع على رد الإدارة على اقتراحك في «رأيك مسموع».",
       };
+    case "verification_badge": {
+      const badge = typeof d.badge === "string" ? d.badge : "none";
+      const previous = typeof d.previous === "string" ? d.previous : "none";
+      if (badge === "gray") {
+        return {
+          title: "شارة الإدارة",
+          body: "أصبحت شارة الإدارة ظاهرة بجانب اسمك في خطوة.",
+        };
+      }
+      if (badge === "blue") {
+        return {
+          title: "شارة توثيق",
+          body: "أصبحت شارة التوثيق ظاهرة بجانب اسمك في خطوة.",
+        };
+      }
+      return {
+        title: "تحديث شارة الحساب",
+        body: previous === "gray"
+          ? "أُزيلت شارة الإدارة من حسابك."
+          : "أُزيلت شارة التوثيق من حسابك.",
+      };
+    }
     case "penalty":
       // A decision about this member — a warning, a mute, a points deduction,
       // a pages/streak reset, or a group/app ban. No switch owns the kind, so

@@ -82,7 +82,7 @@ abstract final class AdhkarCardShare {
             text: TextSpan(
               text: reference,
               style: TextStyle(
-                fontFamily: AdhkarStyles.uiFontFamily,
+                fontFamily: fontFamily,
                 fontFamilyFallback: AdhkarStyles.arabicFallback,
                 fontSize: 27,
                 fontWeight: FontWeight.w600,
@@ -100,7 +100,7 @@ abstract final class AdhkarCardShare {
             text: TextSpan(
               text: note,
               style: TextStyle(
-                fontFamily: AdhkarStyles.uiFontFamily,
+                fontFamily: fontFamily,
                 fontFamilyFallback: AdhkarStyles.arabicFallback,
                 fontSize: athkari
                     ? AdhkarStyles.noteSizeFor(20, fontFamily) * 46 / 20

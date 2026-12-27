@@ -13,6 +13,7 @@ import 'package:khatwa/data/repositories/profile_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
+import 'package:lucide_icons_flutter/lucide_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeProfileRepository extends ProfileRepository {
@@ -91,8 +92,10 @@ void main() {
         .readAsStringSync();
     expect(gold, isNot(contains('path6')));
     expect(gold, isNot(contains('#D18800')));
-    expect(gold, contains('id="path2"'));
-    expect(gold, contains('id="path4"'));
+    expect(gold, isNot(contains('linearGradient')));
+    expect(gold, isNot(contains('url(')));
+    expect(gold, contains('fill="#D9A514"'));
+    expect(gold, contains('fill-rule="evenodd"'));
     expect(gray, contains('#829AAB'));
     expect(blue, contains('#1d9bf0'));
     expect(
@@ -180,8 +183,9 @@ void main() {
       };
       expect(find.text(title), findsOneWidget);
       expect(find.text(detail), findsOneWidget);
-      await tester.ensureVisible(find.text(l10n.close));
-      await tester.tap(find.text(l10n.close));
+      expect(find.text(l10n.close), findsNothing);
+      expect(find.byIcon(LucideIcons.x), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.x));
       await tester.pumpAndSettle();
     }
   });

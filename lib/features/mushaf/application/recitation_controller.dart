@@ -67,7 +67,6 @@ class RecitationState {
     this.position = Duration.zero,
     this.ayahStart = Duration.zero,
     this.ayahEnd = Duration.zero,
-    this.audioOnly = false,
   });
 
   final Reciter? reciter;
@@ -77,9 +76,6 @@ class RecitationState {
   final Duration position;
   final Duration ayahStart;
   final Duration ayahEnd;
-
-  /// Whole-surah playback with no timing document (Midad source).
-  final bool audioOnly;
 
   bool get active => status != RecitationStatus.idle;
   bool get playing => status == RecitationStatus.playing;
@@ -103,7 +99,6 @@ class RecitationState {
     Duration? position,
     Duration? ayahStart,
     Duration? ayahEnd,
-    bool? audioOnly,
   }) => RecitationState(
     reciter: reciter ?? this.reciter,
     location: location ?? this.location,
@@ -112,7 +107,6 @@ class RecitationState {
     position: position ?? this.position,
     ayahStart: ayahStart ?? this.ayahStart,
     ayahEnd: ayahEnd ?? this.ayahEnd,
-    audioOnly: audioOnly ?? this.audioOnly,
   );
 }
 
@@ -329,36 +323,13 @@ class RecitationController extends _$RecitationController {
     _timings = null;
     _advancing = false;
     try {
-      RecitationTimings timings;
-      try {
-        timings = await ref
-            .read(recitationStoreProvider)
-            .timings(reciter: _reciter.id, chapter: chapter);
-      } on RecitationUnavailable {
-        // A downloaded Midad surah can still play offline: it has no timing
-        // document, so the stored audio file alone is enough for whole-surah
-        // playback.
-        if (!ref.mounted || token != _navigation) return;
-        final stored = _reciter.audioOnly
-            ? await ref
-                  .read(recitationAudioStoreProvider)
-                  .file(reciter: _reciter.id, chapter: chapter)
-            : null;
-        if (stored == null) rethrow;
-        timings = RecitationTimings(
-          audioUrl: stored.path,
-          duration: Duration.zero,
-          verses: const <VerseTiming>[],
-        );
-      }
+      final timings = await ref
+          .read(recitationStoreProvider)
+          .timings(reciter: _reciter.id, chapter: chapter);
       if (!ref.mounted || token != _navigation) return;
-      final audioOnly = timings.verses.isEmpty;
-      final verse = audioOnly
-          ? null
-          : (atEnd
-                ? timings.verses.last
-                : timings.verse(location) ?? timings.verses.first);
-      final start = verse?.start ?? Duration.zero;
+      final verse = atEnd
+          ? timings.verses.last
+          : timings.verse(location) ?? timings.verses.first;
       final needsLoad = _loadedChapter != chapter;
       if (needsLoad) {
         final stored = await ref
@@ -368,20 +339,18 @@ class RecitationController extends _$RecitationController {
         final uri = stored?.path ?? timings.audioUrl;
         final ok = await _playback.load(
           uri: uri,
-          metadata: _mediaMetadata(chapter, verse?.location),
+          metadata: _mediaMetadata(chapter, verse.location),
           owner: 'recitation',
-          start: start,
+          start: verse.start,
           autoPlay: autoPlay,
         );
         if (!ref.mounted || token != _navigation) return;
         if (!ok) throw StateError('media_load_failed');
         _loadedChapter = chapter;
       } else {
-        await _playback.seek(start);
+        await _playback.seek(verse.start);
         if (!ref.mounted || token != _navigation) return;
-        await _playback.updateMetadata(
-          _mediaMetadata(chapter, verse?.location),
-        );
+        await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
         if (!ref.mounted || token != _navigation) return;
         if (!autoPlay) await _playback.pause();
         if (!ref.mounted || token != _navigation) return;
@@ -390,28 +359,15 @@ class RecitationController extends _$RecitationController {
       _pendingSeek = null;
       _playWanted = autoPlay;
       if (!ref.mounted || token != _navigation) return;
-      if (audioOnly) {
-        state = state.copyWith(
-          chapter: chapter,
-          status: autoPlay ? RecitationStatus.playing : RecitationStatus.paused,
-          position: Duration.zero,
-          ayahStart: Duration.zero,
-          ayahEnd: Duration.zero,
-          audioOnly: true,
-        );
-        cursor.value = null;
-      } else {
-        state = state.copyWith(
-          location: verse!.location,
-          chapter: chapter,
-          status: autoPlay ? RecitationStatus.playing : RecitationStatus.paused,
-          position: verse.start,
-          ayahStart: verse.start,
-          ayahEnd: verse.end,
-          audioOnly: false,
-        );
-        cursor.value = RecitationCursor(location: verse.location);
-      }
+      state = state.copyWith(
+        location: verse.location,
+        chapter: chapter,
+        status: autoPlay ? RecitationStatus.playing : RecitationStatus.paused,
+        position: verse.start,
+        ayahStart: verse.start,
+        ayahEnd: verse.end,
+      );
+      cursor.value = RecitationCursor(location: verse.location);
     } on RecitationUnavailable {
       if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(status: RecitationStatus.failed);
@@ -470,12 +426,6 @@ class RecitationController extends _$RecitationController {
     final timings = _timings;
     final current = state;
     if (timings == null) return;
-    if (timings.verses.isEmpty) {
-      if (current.position != position) {
-        state = current.copyWith(position: position);
-      }
-      return;
-    }
     final verse = timings.verseAt(position);
     if (verse == null) return;
     final word = _reciter.wordTimings ? verse.wordAt(position) : null;
@@ -512,7 +462,6 @@ class RecitationController extends _$RecitationController {
         chapter: next,
         location: '$next:1',
         status: RecitationStatus.preparing,
-        audioOnly: _reciter.audioOnly,
       );
       await _open(chapter: next, location: '$next:1', autoPlay: _playWanted);
     } finally {
@@ -520,14 +469,11 @@ class RecitationController extends _$RecitationController {
     }
   }
 
-  KhatwaMediaMetadata _mediaMetadata(int chapter, String? location) {
-    final ayah = location?.split(':').last;
-    final title = ayah == null
-        ? _title(chapter)
-        : '${_title(chapter)} · آية ${_arabicDigits(ayah)}';
+  KhatwaMediaMetadata _mediaMetadata(int chapter, String location) {
+    final ayah = location.split(':').last;
     return KhatwaMediaMetadata(
       id: '${_reciter.id}:$chapter',
-      title: title,
+      title: '${_title(chapter)} · آية ${_arabicDigits(ayah)}',
       artist: _reciter.label,
       artworkUrl: _reciter.photoUrl,
     );

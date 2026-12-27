@@ -178,9 +178,9 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   medallion, top source selector capsule + copy/share, highlighted
   emerald/gold tafsir (ayah font scales smoothly by length: 27.5 short → 16
   compact for Ayat al-Kursi/2:282, system text scale still applies); bottom nav
-  shows ALL ayah numbers of the current page
-  (tappable, current highlighted) plus prev/next arrows that cross pages and
-  surahs; copy/share is the clean plain text «سورة …، الآية … / ﴿…﴾ /
+  shows ALL ayah numbers of the current page in one horizontal row of tappable
+  circles (current highlighted), with prev/next arrows on the right/left
+  crossing pages and surahs; copy/share is the clean plain text «سورة …، الآية … / ﴿…﴾ /
   التفسير الميسّر:|التفسير المختصر: / … / من تطبيق خطوة» with no source or
   edition footer; bookmarked ayah taps navigate
   and select (including same-page seed update).
@@ -304,7 +304,8 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   dua default is the exact Athkari 4.0.10 reading font `Muhannad` (file
   `assets/fonts/adhkar/muhannad/Muhannad.ttf`, internal family Droid Naskh Shift
   Alt, Apache 2.0 per its name table) with Athkari's card metrics (weight 400,
-  line-height 1.6, justified, prefix/note size ratios). The picker keeps all
+  line-height 1.6, justified, prefix/note size ratios). Text, prefix, reference
+  and note follow the picked font; counters/UI stay IBM Plex. The picker keeps all
   existing faces and adds 8 more OFL faces (22 total; see
   `lib/features/azkar_lab/reading/adhkar_fonts.dart` and `docs/adhkar-screen.md`).
   Never fetch app fonts at runtime.
@@ -352,7 +353,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
 - **Badge explanation:** every badge shown anywhere in the app (Statistics 16-badge grid, profile/member earned grids, celebration) is tappable and opens `BadgeInfoDialog`: artwork, meaning, how-to-earn text, earned/locked state and (when the server provides a target) real progress + remaining. Badge definitions carry `howTo`; no dead badge taps.
-- **Verification badges:** three owner-approved SVG assets under `assets/verification_badges/` rendered verbatim with `flutter_svg` (gold's check shadow path `path6`/`#D18800` removed so the check is a transparent cut-out; nothing else changed). Gold = app owner (`profiles.is_verified_owner`, server-owned; `verified_owner()` kept for old builds), gray = admin/moderator, blue = trusted user/supporter. `profiles.verification_badge` (`none`/`gray`/`blue`) is protected by trigger; `verified_badges()` returns the small effective map (gold takes precedence); `admin_set_verification_badge` is app-admin-only, never accepts gold, and audits `verification_badge_set`. `VerificationBadge` shows the tier beside member names everywhere (profile/Today top bar, member profile, ranking podium/list/my-rank/tied sheet, groups, Today pending, admin, reports, suggestions); tapping it opens a short meaning note. Admin users expanded row has gray/blue toggles (owner shows gold, not togglable). Achievement badges are separate.
+- **Verification badges:** three SVG assets under `assets/verification_badges/` rendered via `flutter_svg`; gray/blue are verbatim, gold is flattened to flat `#D9A514` like gray/blue (no gradient/shadow, check stays a transparent cut-out). Gold = app owner (`profiles.is_verified_owner`, server-owned; `verified_owner()` kept for old builds), gray = admin/moderator, blue = verified/tier. `profiles.verification_badge` (`none`/`gray`/`blue`) is protected by trigger; `verified_badges()` returns the effective map (gold precedence); `admin_set_verification_badge` is app-admin-only, refuses gold, audits `verification_badge_set`, and enqueues a `verification_badge` notification (inbox + phone push) when a member's badge changes. `VerificationBadge` sits beside member names everywhere; tapping opens a compact dialog with a top-corner close X (no bottom button), badge art and short Twitter-style meaning (gold «مالك التطبيق ومطوّره», gray «فريق الإدارة», blue «شارة توثيق», never mentioning automatic/manual assignment). Admin users expanded row has gray/blue toggles (owner shows gold, not togglable). Achievement badges are separate.
 - **Prayer widgets tap:** single tap refreshes the widget immediately and shows the basic system toast «جاري التحديث» after the double-tap window; a second tap within 380ms opens the prayer screen and cancels the pending toast.
 - **Prayer share image:** compact 1080×1180 offline PNG with date/Hijri/location (location-pin icon kept) and a compact times panel: time on the left, prayer name flush right, no prayer glyph discs; smaller unified QR badge at the bottom; still image-only and verified complete before sharing.
 - **Overlays/effects:** `blurEffectsProvider` (default on) gates toast shadow/
@@ -400,7 +401,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   last resort), gold «أنت» pill; Ranking V2 podium for any non-empty board,
   unit word+icon, finite rise + few subtle twinkling stars (reduce-motion
   static); flat period pill; my-rank card in-flow emerald radius 18 avatar 44
-  no progress bar; chips guarded horizontal scroller.
+  no progress bar; chips guarded horizontal scroller; ranking defaults to all-time (first in the period switch: all-time, monthly, weekly).
 - **Image/share rules:** uploads go device → ImageKit via `imagekit-auth`; private
   key never in app/repo; render remote images through `KhatwaImage`/
   `KhatwaAvatar` (1y disk cache), never bare `Image.network`. Every picture

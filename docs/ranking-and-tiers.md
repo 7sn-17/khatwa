@@ -264,3 +264,21 @@ with the reporter, and that report reaches the app admin only
   tied users remain individually tappable.
 - Rows below the podium start after place 3, and rows plus the in-flow
   «ترتيبك» card keep the server's own place numbers.
+
+
+## 2026-12-27 round 3 — dense ranks and tied podium without names
+
+- Places now use dense ranking: tied members share a rank and the next
+distinct rank is the next number (three tied at 1st → next is 2nd), applied
+consistently in `get_ranking_board`, `my_ranking_position` and
+`snapshot_ranking_places`.
+- Tied podium steps show overlapping avatars only (no names, which cluttered
+the podium); single-member podium steps keep their name and badge. Tapping a
+tied avatar still opens the profile (2) or tied-member sheet (3+).
+
+
+## 2026-12-27 round 3 — default period all-time
+
+The ranking opens on **كل الأوقات** (general) by default for every
+classification (streak remains all-time only), and the period switch order is
+كل الأوقات، شهري، أسبوعي.

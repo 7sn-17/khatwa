@@ -65,7 +65,7 @@ class RankingScreen extends ConsumerStatefulWidget {
 
 class _RankingScreenState extends ConsumerState<RankingScreen> {
   RankingClassification _classification = RankingClassification.points;
-  RankingPeriod _period = RankingPeriod.weekly;
+  RankingPeriod _period = RankingPeriod.allTime;
   Timer? _ticker;
   Duration _serverOffset = Duration.zero;
   DateTime _serverNow = DateTime.now();
@@ -502,7 +502,21 @@ class _SlidingPeriodSwitch extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final labels = [l10n.rankWeekly, l10n.rankMonthly, l10n.rankAllTime];
+    // General first: all-time is the default and sits first in reading order.
+    const order = <RankingPeriod>[
+      RankingPeriod.allTime,
+      RankingPeriod.monthly,
+      RankingPeriod.weekly,
+    ];
+    final labels = <String>[
+      for (final p in order)
+        switch (p) {
+          RankingPeriod.allTime => l10n.rankAllTime,
+          RankingPeriod.monthly => l10n.rankMonthly,
+          RankingPeriod.weekly => l10n.rankWeekly,
+        },
+    ];
+    final active = order.indexOf(period).clamp(0, order.length - 1);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -512,7 +526,7 @@ class _SlidingPeriodSwitch extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final segment = constraints.maxWidth / 3;
-          final right = segment * period.index;
+          final right = segment * active;
           return Stack(
             clipBehavior: Clip.none,
             children: [
@@ -541,10 +555,10 @@ class _SlidingPeriodSwitch extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         button: true,
-                        selected: i == period.index,
+                        selected: i == active,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => onChanged(RankingPeriod.values[i]),
+                          onTap: () => onChanged(order[i]),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4,
@@ -558,10 +572,10 @@ class _SlidingPeriodSwitch extends StatelessWidget {
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    fontWeight: i == period.index
+                                    fontWeight: i == active
                                         ? FontWeight.w700
                                         : FontWeight.w400,
-                                    color: i == period.index ? t.pri : t.ink,
+                                    color: i == active ? t.pri : t.ink,
                                     fontFamily: AppTheme.fontFamily,
                                   ),
                                 ),
@@ -919,8 +933,7 @@ class _Pod extends StatelessWidget {
         if (first)
           const Icon(LucideIcons.crown, size: 30, color: Color(0xFFFFD878)),
         _avatars(metal),
-        const SizedBox(height: 10),
-        _names(context),
+        if (!_tied) ...<Widget>[const SizedBox(height: 10), _names(context)],
         if (entries.any((e) => e.isMe))
           Container(
             margin: const EdgeInsets.only(top: 3),
@@ -1077,7 +1090,16 @@ class _Pod extends StatelessWidget {
           child: circle,
         );
       }
-      circles.add(Positioned(left: i * step, top: 0, child: circle));
+      circles.add(
+        Positioned(
+          left: i * step,
+          top: 0,
+          child: KeyedSubtree(
+            key: ValueKey<String>('podium_avatar_${item.userId}'),
+            child: circle,
+          ),
+        ),
+      );
     }
     if (bubbleCount > 0) {
       circles.add(
@@ -1157,75 +1179,18 @@ class _Pod extends StatelessWidget {
 
   Widget _names(BuildContext context) {
     final style = TextStyle(
-      fontSize: _tied ? 14.5 : 16,
+      fontSize: 16,
       fontWeight: FontWeight.w700,
       color: Colors.white,
       fontFamily: AppTheme.fontFamily,
       height: 1.25,
     );
-    if (!_tied) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Flexible(child: KhatwaFitName(entry.displayName, style: style)),
-          VerificationBadge(userId: entry.userId, size: 16),
-        ],
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scaler = MediaQuery.textScalerOf(context);
-        var total = 0.0;
-        for (final item in entries) {
-          final painter = TextPainter(
-            text: TextSpan(text: item.displayName, style: style),
-            textDirection: TextDirection.rtl,
-            maxLines: 1,
-            textScaler: scaler,
-          )..layout();
-          total += painter.width + 24;
-        }
-        total += (entries.length - 1) * 4;
-        final fitsOneLine = total <= constraints.maxWidth;
-        Widget itemWidget(RankingBoardRow item, {required bool flexible}) {
-          final name = flexible
-              ? Flexible(child: KhatwaFitName(item.displayName, style: style))
-              : Text(item.displayName, maxLines: 1, style: style);
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _opensSheet ? () => _openSheet(context) : () => onTap(item),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                name,
-                VerificationBadge(userId: item.userId, size: 16),
-              ],
-            ),
-          );
-        }
-
-        if (fitsOneLine) {
-          return Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
-            runSpacing: 2,
-            children: <Widget>[
-              for (final item in entries) itemWidget(item, flexible: false),
-            ],
-          );
-        }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final item in entries)
-              SizedBox(
-                width: double.infinity,
-                child: itemWidget(item, flexible: true),
-              ),
-          ],
-        );
-      },
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Flexible(child: KhatwaFitName(entry.displayName, style: style)),
+        VerificationBadge(userId: entry.userId, size: 16),
+      ],
     );
   }
 }

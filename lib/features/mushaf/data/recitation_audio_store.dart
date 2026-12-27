@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:khatwa/features/mushaf/data/midad_source.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
@@ -38,33 +37,6 @@ class RecitationAudioStore {
     final cached = _catalogs[reciter];
     if (cached != null) return cached;
     final info = reciterById(reciter);
-    if (info.source == ReciterSource.midad) {
-      final Map<int, String> urls;
-      try {
-        urls = await MidadSource.resolveUrls(
-          info.sourceReciterId,
-          client: _client,
-        );
-      } on Object {
-        throw const RecitationUnavailable('offline');
-      }
-      final chapters = <ChapterAudio>[];
-      for (final chapter in info.chapters) {
-        final url = urls[chapter];
-        if (url == null || url.isEmpty) continue;
-        chapters.add(
-          ChapterAudio(
-            chapter: chapter,
-            url: url,
-            bytes: 0,
-            duration: Duration.zero,
-          ),
-        );
-      }
-      if (chapters.isEmpty) throw const RecitationUnavailable('no-audio');
-      _catalogs[reciter] = chapters;
-      return chapters;
-    }
     if (info.source == ReciterSource.mp3quran) {
       final chapters = <ChapterAudio>[
         for (final chapter in info.chapters)

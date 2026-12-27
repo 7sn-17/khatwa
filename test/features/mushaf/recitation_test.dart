@@ -4,41 +4,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:khatwa/features/mushaf/data/midad_source.dart';
-import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
-
-String _midadPage(List<(String, String)> entries) {
-  final data = <String, Object?>{
-    'props': <String, Object?>{
-      'data': <String, Object?>{
-        'entries': <String, Object?>{
-          'data': <Object?>[
-            for (final (chapter, url) in entries)
-              <String, Object?>{
-                'chapters': <Object?>[
-                  <String, Object?>{'id': chapter},
-                ],
-                'resources': <Object?>[
-                  <String, Object?>{'path': url},
-                ],
-              },
-          ],
-        },
-      },
-    },
-  };
-  return '<!doctype html><script data-page="app" '
-      'type="application/json">${jsonEncode(data)}</script>';
-}
 
 /// The recitation's data: the document the source publishes, what it means, and
 /// what is kept on the phone.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(MidadSource.clearCache);
 
   /// One surah's document, in the source's own shape.
   ///
@@ -244,8 +217,6 @@ void main() {
         ('المحيسني', 1005),
         ('الكردي', 1006),
         ('التركي', 1007),
-        ('الثبيتي', 1008),
-        ('عمير شميم', 1009),
       ]) {
         expect(
           searchReciters(name).map((reciter) => reciter.id),
@@ -270,8 +241,8 @@ void main() {
     });
   });
 
-  group('new MP3Quran and Midad reciters', () {
-    test('the four full MP3Quran reciters resolve timings and audio', () {
+  group('new MP3Quran reciters', () {
+    test('the three new full MP3Quran reciters resolve timings and audio', () {
       for (final (id, sourceId, base) in <(int, int, String)>[
         (1005, 103, 'https://server11.mp3quran.net/mhsny/'),
         (1006, 184, 'https://server6.mp3quran.net/kurdi/'),
@@ -280,7 +251,6 @@ void main() {
           207,
           'https://server10.mp3quran.net/bader/Rewayat-Hafs-A-n-Assem/',
         ),
-        (1008, 47, 'https://server6.mp3quran.net/thubti/'),
       ]) {
         final reciter = reciterById(id);
         expect(reciter.source, ReciterSource.mp3quran);
@@ -295,81 +265,11 @@ void main() {
       }
     });
 
-    test('Umair Shamim is present with the Midad full-surah collection', () {
-      final umair = reciterById(1009);
-      expect(umair.name, 'عمير شميم');
-      expect(umair.source, ReciterSource.midad);
-      expect(umair.audioOnly, isTrue);
-      expect(umair.wordTimings, isFalse);
-      expect(umair.sourceReciterId, 461256);
-      expect(umair.chapters, hasLength(19));
-      expect(umair.chapters, containsAll(<int>[1, 2, 36, 55, 56, 67, 112]));
-      expect(umair.chapterRelative(112, 1), isNull);
-      expect(umair.chapterRelative(109, 1), 112);
-      expect(
-        searchReciters('عمير شميم').map((reciter) => reciter.id),
-        contains(1009),
-      );
-    });
-
-    test('Midad page JSON resolves full-surah signed URLs only', () async {
-      final page = _midadPage(<(String, String)>[
-        ('001', 'https://cdn.test/001.mp3?sig=one'),
-        ('036', 'https://cdn.test/036.mp3?sig=two'),
-        ('116', 'https://cdn.test/116.mp3?sig=excerpt'),
-      ]);
-      final client = MockClient((request) async {
-        expect(request.url.toString(), 'https://midad.com/collection/461256');
-        return http.Response(page, 200);
-      });
-      final urls = await MidadSource.resolveUrls(
-        461256,
-        client: client,
-        now: () => DateTime(2026, 12, 27),
-      );
-      expect(urls.keys, unorderedEquals(<int>[1, 36]));
-      expect(urls[1], 'https://cdn.test/001.mp3?sig=one');
-    });
-
-    test('the store returns audio-only timings for Midad', () async {
-      final page = _midadPage(<(String, String)>[
-        ('001', 'https://cdn.test/001.mp3?sig=one'),
-      ]);
-      final store = RecitationStore(
-        client: MockClient((request) async => http.Response(page, 200)),
-      );
-      final timings = await store.timings(reciter: 1009, chapter: 1);
-      expect(timings.audioOnly, isTrue);
-      expect(timings.verses, isEmpty);
-      expect(timings.audioUrl, 'https://cdn.test/001.mp3?sig=one');
-      await expectLater(
-        store.timings(reciter: 1009, chapter: 2),
-        throwsA(
-          isA<RecitationUnavailable>().having(
-            (error) => error.reason,
-            'reason',
-            'no-audio',
-          ),
-        ),
-      );
-    });
-
-    test('the audio store lists the Midad full surahs for download', () async {
-      final directory = Directory.systemTemp.createTempSync('khatwa_midad');
-      addTearDown(() {
-        if (directory.existsSync()) directory.deleteSync(recursive: true);
-      });
-      final page = _midadPage(<(String, String)>[
-        ('001', 'https://cdn.test/001.mp3?sig=one'),
-        ('036', 'https://cdn.test/036.mp3?sig=two'),
-      ]);
-      final store = RecitationAudioStore(
-        client: MockClient((request) async => http.Response(page, 200)),
-        root: directory,
-      );
-      final catalog = await store.catalog(1009);
-      expect(catalog.map((chapter) => chapter.chapter), <int>[1, 36]);
-      expect(catalog.first.url, 'https://cdn.test/001.mp3?sig=one');
+    test('removed partial/imageless new entries are not in the catalogue', () {
+      expect(reciterById(1008).id, isNot(1008));
+      expect(reciterById(1009).id, isNot(1009));
+      expect(searchReciters('عمير شميم'), isEmpty);
+      expect(searchReciters('الثبيتي'), isEmpty);
     });
   });
 

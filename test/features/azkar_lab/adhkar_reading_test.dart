@@ -211,6 +211,50 @@ void main() {
     service.dispose();
   });
 
+  testWidgets('chosen font also styles prefix, reference and note', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final service = AdhkarProgressService(AdhkarProgressStore(prefs));
+    const rich = AdhkarItem(
+      id: 'rich',
+      prefix: 'أَعُوذُ بِاللهِ',
+      text: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ',
+      repeat: 1,
+      reference: 'آية الكرسى - البقرة 255',
+      note: 'من قالها حين يصبح',
+    );
+    await _pump(
+      tester,
+      items: const <AdhkarItem>[rich],
+      progressService: service,
+      progressCategory: AdhkarCategoryId.morning,
+      progressDay: DateTime(2026, 12, 20),
+    );
+    await tester.tap(find.byKey(const ValueKey('font_family')));
+    await tester.pumpAndSettle();
+    final option = find.byKey(const ValueKey('font_option_Cairo'));
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+
+    for (final key in <String>[
+      'prefix_rich',
+      'text_rich',
+      'reference_rich',
+      'note_rich',
+    ]) {
+      expect(
+        tester.widget<Text>(find.byKey(ValueKey(key))).style!.fontFamily,
+        'Cairo',
+        reason: key,
+      );
+    }
+    service.dispose();
+  });
+
   test('many bundled dhikr fonts are offered, keeping existing faces', () {
     expect(kAdhkarFontOptions.length, greaterThan(20));
     expect(kAdhkarFontOptions.first.family, 'Muhannad');

@@ -974,7 +974,7 @@ class _AyahCard extends StatelessWidget {
   }
 }
 
-class _AyahNav extends StatelessWidget {
+class _AyahNav extends StatefulWidget {
   const _AyahNav({
     required this.pageAyahs,
     required this.currentLocation,
@@ -1000,56 +1000,107 @@ class _AyahNav extends StatelessWidget {
   final ValueChanged<QcfAyah> onSelectAyah;
 
   @override
+  State<_AyahNav> createState() => _AyahNavState();
+}
+
+class _AyahNavState extends State<_AyahNav> {
+  late List<GlobalKey> _keys;
+
+  @override
+  void initState() {
+    super.initState();
+    _keys = List<GlobalKey>.generate(
+      widget.pageAyahs.length,
+      (_) => GlobalKey(),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _AyahNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pageAyahs.length != widget.pageAyahs.length) {
+      _keys = List<GlobalKey>.generate(
+        widget.pageAyahs.length,
+        (_) => GlobalKey(),
+      );
+    }
+    if (oldWidget.currentLocation != widget.currentLocation ||
+        oldWidget.pageAyahs.length != widget.pageAyahs.length) {
+      _scheduleReveal();
+    }
+  }
+
+  void _scheduleReveal() {
+    final index = widget.pageAyahs.indexWhere(
+      (ayah) => ayah.location == widget.currentLocation,
+    );
+    if (index < 0 || index >= _keys.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _keys[index].currentContext;
+      if (context == null || !mounted) return;
+      final reduce = MediaQuery.disableAnimationsOf(context);
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final entries = widget.pageAyahs;
+    final selectedIndex = entries.indexWhere(
+      (ayah) => ayah.location == widget.currentLocation,
+    );
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          if (pageAyahs.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 112),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: <Widget>[
-                    for (final ayah in pageAyahs)
-                      _PageAyahChip(
-                        key: ValueKey<String>(
-                          'tafsir_page_ayah_${ayah.location}',
-                        ),
-                        ayah: ayah,
-                        selected: ayah.location == currentLocation,
-                        colors: colors,
-                        onTap: () => onSelectAyah(ayah),
+          _ArrowButton(
+            key: const ValueKey('tafsir_previous'),
+            icon: LucideIcons.chevronRight,
+            tooltip: widget.previousTooltip,
+            colors: widget.colors,
+            onTap: widget.hasPrevious ? widget.onPrevious : null,
+          ),
+          const SizedBox(width: 14),
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (var i = 0; i < entries.length; i++) ...<Widget>[
+                    SizedBox(
+                      key: ValueKey<String>(
+                        'tafsir_page_ayah_${entries[i].location}',
                       ),
+                      width: 38,
+                      height: 38,
+                      child: _AyahDot(
+                        key: _keys[i],
+                        label: '${entries[i].ayah}',
+                        selected: i == selectedIndex,
+                        colors: widget.colors,
+                        onTap: () => widget.onSelectAyah(entries[i]),
+                      ),
+                    ),
+                    if (i < entries.length - 1) const SizedBox(width: 10),
                   ],
-                ),
+                ],
               ),
             ),
-          if (pageAyahs.isNotEmpty) const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              _ArrowButton(
-                key: const ValueKey('tafsir_previous'),
-                icon: LucideIcons.chevronRight,
-                tooltip: previousTooltip,
-                colors: colors,
-                onTap: hasPrevious ? onPrevious : null,
-              ),
-              const SizedBox(width: 16),
-              _ArrowButton(
-                key: const ValueKey('tafsir_next'),
-                icon: LucideIcons.chevronLeft,
-                tooltip: nextTooltip,
-                colors: colors,
-                onTap: hasNext ? onNext : null,
-              ),
-            ],
+          ),
+          const SizedBox(width: 14),
+          _ArrowButton(
+            key: const ValueKey('tafsir_next'),
+            icon: LucideIcons.chevronLeft,
+            tooltip: widget.nextTooltip,
+            colors: widget.colors,
+            onTap: widget.hasNext ? widget.onNext : null,
           ),
         ],
       ),
@@ -1057,16 +1108,16 @@ class _AyahNav extends StatelessWidget {
   }
 }
 
-class _PageAyahChip extends StatelessWidget {
-  const _PageAyahChip({
-    required this.ayah,
+class _AyahDot extends StatelessWidget {
+  const _AyahDot({
+    required this.label,
     required this.selected,
     required this.colors,
     required this.onTap,
     super.key,
   });
 
-  final QcfAyah ayah;
+  final String label;
   final bool selected;
   final _TafsirColors colors;
   final VoidCallback onTap;
@@ -1076,32 +1127,30 @@ class _PageAyahChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${ayah.ayah}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      label: label,
+      child: InkResponse(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        radius: 24,
+        child: Container(
+          width: 38,
+          height: 38,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? colors.emerald : colors.segBg,
-            borderRadius: BorderRadius.circular(99),
+            shape: BoxShape.circle,
+            color: selected ? colors.gold : Colors.transparent,
             border: Border.all(
-              color: selected ? colors.emerald : colors.border,
+              color: selected ? colors.gold : colors.border,
+              width: 1.2,
             ),
           ),
           child: Text(
-            '${ayah.ayah}',
+            label,
             maxLines: 1,
             style: _plex(
-              13,
-              selected ? FontWeight.w700 : FontWeight.w500,
+              13.5,
+              FontWeight.w700,
               selected ? Colors.white : colors.sub,
-              h: 1.15,
+              h: 1.1,
             ),
           ),
         ),
