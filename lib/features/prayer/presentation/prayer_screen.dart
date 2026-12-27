@@ -109,7 +109,11 @@ class _PrayerScreenState extends State<PrayerScreen>
                   onChanged: (i) => setState(() => _tab = i),
                 ),
               ),
-              _WidgetBatteryPromptSlot(controller: c),
+              Positioned(
+                top: 0,
+                left: 0,
+                child: _WidgetBatteryPromptSlot(controller: c),
+              ),
             ],
           ),
         );
