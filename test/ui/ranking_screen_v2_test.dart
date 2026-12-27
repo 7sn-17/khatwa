@@ -431,7 +431,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the gold you pill sits under the classification chips', (
+  testWidgets('the gold you badge appears only in the my-rank card', (
     tester,
   ) async {
     final repository = _FakeRankingRepository(
@@ -456,15 +456,11 @@ void main() {
     );
     await pumpRanking(tester, repository: repository);
     final l10n = l10nOf(tester);
-    final pill = find.byKey(const ValueKey<String>('ranking_you_pill'));
-    expect(pill, findsOneWidget);
-    final pillY = tester.getCenter(pill).dy;
-    final chipY = tester.getCenter(find.text(l10n.rankPoints)).dy;
-    final podiumY = tester
-        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_me')))
-        .dy;
-    expect(pillY, greaterThan(chipY));
-    expect(pillY, lessThan(podiumY));
+    expect(
+      find.byKey(const ValueKey<String>('ranking_you_pill')),
+      findsNothing,
+    );
+    expect(find.text(l10n.rankingYouBadge), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

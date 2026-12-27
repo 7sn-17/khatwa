@@ -194,9 +194,8 @@ screen *shows* is still the server's own.
 
 A podium name is drawn **alone** and ellipsised — the old `( أنت )` suffix took
 the width the name needed and cut long names in half. The caller's gold «أنت»
-pill no longer sits under the name/avatar on the podium (it lifted that step
-and broke the alignment); it now sits under the classification chips row that
-carries the icon and category type, above the period switch.
+badge appears **only once**, inside the in-flow «ترتيبك» card at the bottom;
+it is absent from the podium, the classification chips and the podium header.
 
 `get_global_leaderboard(sort_by, period, limit, offset)` answers all three, and
 `my_global_rank` answers the caller's own line so the «ترتيبك» card never claims
@@ -240,9 +239,10 @@ with the reporter, and that report reaches the app admin only
 3. Switch to «الختمات»: the list re-orders by khatmah count and its values read
    «N ختمة». Switch to «السلسلة» and «الدعوات»: each re-orders and shows its own
    metric.
-4. A long name on the podium shows its own ellipsis, with the gold «أنت» pill
-   under the classification chips row — never under your podium name — and
-   tied steps at 1st/2nd/3rd show balanced overlapping avatars without names.
+4. A long name on the podium shows its own ellipsis; the gold «أنت» badge
+   appears only in the bottom «ترتيبك» card, never under your podium name or
+   chips, and tied steps at 1st/2nd/3rd show balanced overlapping avatars
+   without names.
 5. Tap a row on the app-wide board: the profile opens with no «شجّعه», and
    offers «أبلغ عنه» instead — the form opens, and sending it confirms.
 6. Switch the scope to your group and tap a member who has not finished: the
@@ -283,8 +283,8 @@ tied avatar still opens the profile (2) or tied-member sheet (3+).
   stay on the same visual line as untied second/third instead of dropping below
   the next step. Ties are handled the same way at every podium step (1st, 2nd
   and 3rd); rows below the podium stay as they are.
-- The caller's gold «أنت» pill sits under the classification chips (the row
-  with the category icon and type), never under a podium name.
+- The caller's gold «أنت» badge appears only inside the bottom «ترتيبك» card,
+  never under the chips or on a podium name.
 
 
 ## 2026-12-27 round 3 — default period all-time
