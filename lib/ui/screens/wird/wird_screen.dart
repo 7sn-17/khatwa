@@ -3674,16 +3674,9 @@ class _GroupsCard extends StatelessWidget {
 /// with a 23px white icon, name 15px w600, meta 13px muted,
 /// trailing tag. Press = light fade only (opacity .7).
 class _GroupRow extends StatefulWidget {
-  const _GroupRow({
-    required this.group,
-    required this.onTap,
-    this.selected = false,
-    this.selectedLabel,
-  });
+  const _GroupRow({required this.group, required this.onTap});
 
   final UiGroup group;
-  final bool selected;
-  final String? selectedLabel;
   final VoidCallback onTap;
 
   @override
@@ -3743,31 +3736,6 @@ class _GroupRowState extends State<_GroupRow> {
                             ),
                           ),
                         ),
-                        if (widget.selected && widget.selectedLabel != null)
-                          Container(
-                            margin: const EdgeInsets.only(right: 4),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? KhatwaColors.darkSoft
-                                  : KhatwaColors.lightSoft,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              widget.selectedLabel!,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? KhatwaColors.emeraldDark
-                                    : KhatwaColors.emerald,
-                                fontFamily: AppTheme.fontFamily,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                     const SizedBox(height: 2),

@@ -22,7 +22,6 @@ Future<bool> showLeaveCurrentGroupConfirm(
     context,
     builder: (dialogContext) {
       final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
-      final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
       final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
       final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
       return KhatwaDialogCard(

@@ -12,6 +12,7 @@ import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/data/models/group_today_counts.dart';
 import 'package:khatwa/data/models/pending_join_request.dart';
 import 'package:khatwa/data/models/public_group.dart';
+import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -102,6 +103,7 @@ Widget _groupsApp(
   ScrollController controller,
 ) {
   return ProviderScope(
+    // ignore: scoped_providers_should_specify_dependencies
     overrides: [groupRepositoryProvider.overrideWithValue(repository)],
     child: _app(Scaffold(body: GroupsScreen(scrollController: controller))),
   );
