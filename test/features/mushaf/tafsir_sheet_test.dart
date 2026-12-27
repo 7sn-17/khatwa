@@ -123,7 +123,7 @@ void main() {
   /// animation that deliberately never ends.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 10; i++) {
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
     }
   }
 
