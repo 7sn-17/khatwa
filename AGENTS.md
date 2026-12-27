@@ -308,7 +308,8 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   and note follow the picked font; counters/UI stay IBM Plex. The picker keeps all
   existing faces and adds 8 more OFL faces (22 total), shown to members only as
   neutral numbered labels «خطوة 1»…«خطوة 22» (never font names in the picker;
-  licences still name them in About). See
+  licences remain in the ARB copy for the website; the in-app About sources
+  section was removed on owner request). See
   `lib/features/azkar_lab/reading/adhkar_fonts.dart` and `docs/adhkar-screen.md`.
   Never fetch app fonts at runtime.
 - **Icons:** Lucide (`lucide_icons_flutter` + vendored `assets/fonts/lucide/

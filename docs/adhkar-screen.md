@@ -328,4 +328,5 @@ tokens and the removed ornament.
   Changa, Readex Pro, Kufam) are SIL OFL 1.1 from Google Fonts with `OFL.txt`
   beside each TTF under `assets/fonts/adhkar/`.
 * Qumra/Qomra remains excluded (strictly commercial); the free faces above
-  replace it. Licences are summarized in About → «المصادر والتراخيص».
+  replace it. The former About sources section was removed; licence copy stays
+  in the ARB strings for the website.

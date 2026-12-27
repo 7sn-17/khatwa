@@ -95,7 +95,7 @@ quality loss. Total **494,292 B ≈ 0.47 MiB** (previously 429,831 B).
 
 The previous images (one with a visible partial © mark, the others without
 usable provenance) are no longer in the app. The source and licence are also
-shown in About → «المصادر والتراخيص» → «صور الواجهة».
+kept for the website copy; the in-app About sources section was removed.
 
 ## Adhan audio (removed in 1.3.3)
 

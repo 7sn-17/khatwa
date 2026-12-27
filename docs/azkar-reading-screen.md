@@ -190,4 +190,5 @@ Sans Arabic, Rakkas, Lalezar, Harmattan, Changa, Readex Pro and Kufam (22
 faces total, shown to members only as neutral numbered labels «خطوة 1»…«خطوة 22»).
 Text, prefix, reference and note follow the picked font; counters and UI labels
 stay in the UI font. Licences sit beside each TTF and
-are summarized in About → «المصادر والتراخيص».
+are kept in the ARB strings for the website; the in-app About sources
+section was removed.

@@ -94,8 +94,8 @@ active Pro subscription or credits and then needs no attribution.
 
 The app therefore credits all three, which satisfies the free icon and
 over-credits the Pro ones harmlessly — the wording lives in
-`aboutSourceUddaIconsTitle` / `aboutSourceUddaIconsDetail` and is shown in About
-→ «المصادر والتراخيص»:
+`aboutSourceUddaIconsTitle` / `aboutSourceUddaIconsDetail` (the in-app About
+sources section was removed for the website copy):
 
 > أيقونات ثلاثية الأبعاد من Vecteezy.com: المصحف لـ Shiva SJ، والمسجد لـ SABINA
 > YEASMIN، والمسبحة لـ Adrian Adam.

@@ -249,7 +249,8 @@ connection at all — like the printed page itself.
   QuranEnc publishes no version number for المختصر, so its **edition is the date
   its snapshot was taken** rather than an invented number. Both name their
   publisher, their edition and `QuranEnc.com` — in the sheet's quiet footer and
-  in About → «المصادر والتراخيص» — which is what the source's terms require. The
+  in the former About sources section (now moved to the website) — which is what
+  the source's terms require. The
   text is stored exactly as published; the builder refuses an empty entry, one
   carrying markup, one the printed pack does not carry, and a corpus that is not
   the whole 6,236 ayahs.
@@ -281,7 +282,7 @@ connection at all — like the printed page itself.
   own page font, and a page font that happens not to be loaded must never leave
   the ayah unreadable. (The page itself still draws its own glyph stream.)
 - **The publisher, the edition and the corpus's terms are not in the sheet.**
-  They live in About → «المصادر والتراخيص» and nowhere else (owner, 2026-12-16c):
+  They live in the website copy (formerly About → «المصادر والتراخيص»):
   a member reading an explanation does not need a rights line between them and
   the text. The **copied and shared** text keeps them, because a passage that
   leaves the app must carry its source.
@@ -399,7 +400,7 @@ flows with no gap.
   The position ticker runs only while audio is playing.
 - One typed failure (`RecitationUnavailable`) becomes one clean sentence
   («تعذّر تشغيل التلاوة الآن.») with «إعادة المحاولة» — never a host, a code or a
-  tier. Attribution lives in About → «المصادر والتراخيص».
+  tier. Attribution lives on the website copy; the About section was removed.
 
 ## Search
 
