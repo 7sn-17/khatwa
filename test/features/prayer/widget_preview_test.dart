@@ -117,7 +117,7 @@ void main() {
 
     await pump(PrayerWidgetFamily.circular);
     expect(find.text('متبقٍّ على الأذان'), findsOneWidget);
-    expect(find.text('2:11:04'), findsOneWidget);
+    expect(find.text('2:11'), findsOneWidget);
     expect(find.text('العصر'), findsOneWidget);
 
     await pump(PrayerWidgetFamily.circular, iqama: true);
