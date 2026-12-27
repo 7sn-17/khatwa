@@ -13,7 +13,7 @@ enum VerificationBadgeTier {
   /// Trusted user / supporter.
   blue('blue');
 
-  const VerificationBadgeTier(this.wire);
+  VerificationBadgeTier(this.wire);
 
   /// The value the server sends.
   final String wire;

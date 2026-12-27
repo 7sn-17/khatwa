@@ -113,6 +113,24 @@ String tafsirShareText({
   return buffer.toString().trim();
 }
 
+/// The ayah card's font size, scaled smoothly down as the ayah gets longer.
+///
+/// Short ayahs keep the approved 27.5; between 40 and 340 characters the size
+/// eases (smoothstep) down to 16 so long ayahs (Al-Baqarah 212, Ayat al-Kursi,
+/// 2:282) wrap into fewer, more compact lines. The system text scale still
+/// applies on top, so large system fonts are respected without ever clipping.
+double tafsirAyahFontSize(String text) {
+  const full = 27.5;
+  const compact = 16.0;
+  const start = 40.0;
+  const end = 340.0;
+  final length = text.trim().runes.length.toDouble();
+  if (length <= start) return full;
+  final t = ((length - start) / (end - start)).clamp(0.0, 1.0);
+  final eased = t * t * (3 - 2 * t);
+  return full - (full - compact) * eased;
+}
+
 /// The tafsir sheet: ONE ayah at a time, in the approved v4 composition.
 class TafsirSheet extends ConsumerStatefulWidget {
   /// Creates the sheet.

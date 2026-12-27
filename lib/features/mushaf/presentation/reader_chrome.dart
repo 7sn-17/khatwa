@@ -614,7 +614,7 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-/// The reader-theme picker: twelve preview circles, selected gold ring.
+/// The reader-theme picker: sixteen preview circles, selected gold ring.
 class ReaderThemePickerPanel extends StatelessWidget {
   const ReaderThemePickerPanel({
     required this.theme,
@@ -727,6 +727,18 @@ class _ThemeChoice extends StatelessWidget {
     final labelColor = selected
         ? (darkChrome ? const Color(0xFFE3B95C) : kReaderGoldText)
         : fg.withValues(alpha: 0.75);
+    // Exact opaque swatch colours: never blended with the glass panel or the
+    // page behind it. Light circles on a light panel get a subtle ink border so
+    // pale papers still separate cleanly from the surface.
+    final swatch = <Color>[
+      for (final color in candidate.bg) color.withValues(alpha: 1),
+    ];
+    final lightOnLight = !candidate.glassDark && !darkChrome;
+    final borderColor = selected
+        ? kReaderGold
+        : lightOnLight
+        ? Color.lerp(candidate.paper, candidate.ink, 0.34)!
+        : fg.withValues(alpha: 0.24);
     return Semantics(
       button: true,
       selected: selected,
@@ -734,24 +746,28 @@ class _ThemeChoice extends StatelessWidget {
       child: InkResponse(
         onTap: onTap,
         radius: 32,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
         child: SizedBox(
           width: width,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Container(
+                key: ValueKey<String>('theme_swatch_${candidate.id}'),
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
+                  color: swatch.last,
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: candidate.bg,
+                    colors: swatch,
                   ),
                   border: Border.all(
-                    color: selected ? kReaderGold : fg.withValues(alpha: 0.18),
-                    width: selected ? 2.4 : 1,
+                    color: borderColor,
+                    width: selected ? 2.4 : (lightOnLight ? 1.2 : 1),
                   ),
                 ),
                 child: Center(

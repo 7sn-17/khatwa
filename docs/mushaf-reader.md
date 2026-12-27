@@ -79,9 +79,10 @@ acts, so the member lands with the ayah selected.
   `assets/images/basmala.png`, brought from the same repository as the page fonts,
   grey-and-alpha so the page's ink tints it (near-black by day, ivory at night,
   one file). It is never re-typed as app text.
-- **Twelve reader-only themes** (2026-12-26): فاتح، كريمي، رملي، وردي هادئ،
-  أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي، داكن، أزرق ليلي، أرجواني ليلي،
-  أسود نقي. Each recolours the page paper gradient, ink, header/footer
+- **Sixteen reader-only themes** (2026-12-26 + four more 2026-12-27):
+  فاتح، كريمي، رملي، وردي هادئ، أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي،
+  داكن، أزرق ليلي، أرجواني ليلي، أسود نقي، أزرق سماوي، نعناعي، فحمي دافئ،
+  عنابي. Each recolours the page paper gradient, ink, header/footer
   underlines and the chrome surface tint; the choice persists in
   `mushaf_reader_theme_v1` and never changes the app-wide theme. Until the
   member picks one, the reader follows the app's light/dark mode. Switching
@@ -135,7 +136,7 @@ option A (v3 handoff, 2026-12-26):
   ayahs), التلاوة (starts/stops the existing recitation player on this page),
   نسخ الصفحة (copies the page's plain Quran text with a confirmation), and
   إعدادات القراءة (existing reading settings). There is no «حجم خط الآيات» item.
-- **Theme picker panel**: twelve preview circles with «ع» in each theme's
+- **Theme picker panel**: sixteen preview circles with «ع» in each theme's
   ink, label «للمصحف فقط», selected circle carries a gold ring; taps persist
   immediately and keep the panel open to compare themes.
 - **Page-turn performance**: warm-up timers and any in-flight glyph rasterisation
@@ -673,7 +674,7 @@ the one reader everywhere, and it takes effect the next time the reader opens.
     three-dot panel and exercise all seven items (appearance, go-to page field/
     surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
     settings). Copy page confirms with a toast.
-12. **Reader themes**: pick each of the twelve themes — paper, ink, header/
+12. **Reader themes**: pick each of the sixteen themes — paper, ink, header/
     footer underlines and chrome surface change only inside the reader, the
     selected circle has a gold ring, and the choice survives closing/reopening.
     The app theme stays unchanged.
@@ -835,7 +836,7 @@ colours and medallion.
 
 - **Ayah share uses the exact selected reader appearance**, the same source as
   the page share: background gradient `theme.bg`, ayah ink `theme.ink`,
-  reference accent `theme.accent`; audited across all 12 bundled appearances
+  reference accent `theme.accent`; audited across all 16 bundled appearances
   (9 owner-listed light/dark families) in `share_surfaces_qr_test.dart` and
   `ayah_share_card_test.dart`.
 - **QR is now very small (80 px)** in the right corner beside the reference

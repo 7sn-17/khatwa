@@ -16,8 +16,8 @@ import 'package:path_provider/path_provider.dart';
 /// export is then a pure function of the ayah, the reader appearance and the
 /// fonts, with no dependency on what happens to be on screen. The card uses
 /// the **exact selected reader appearance** — the same paper gradient, ink and
-/// accent the reader shows and the page share captures — for all twelve
-/// (nine light/dark) appearances.
+/// accent the reader shows and the page share captures — for all sixteen
+/// bundled appearances (light and dark).
 ///
 /// The card **is** the image: the paper runs edge to edge with no frame, no
 /// inner rule and no letterboxing (owner, 2026-12-16c). The ayah is the centre
@@ -119,7 +119,7 @@ abstract final class MushafAyahCard {
 
     // Leave enough side room beside the reference so the small corner QR can
     // never overlap the reference text on any card.
-    final referenceMaxWidth = width - padding * 2 - qrSize - 48;
+    const referenceMaxWidth = width - padding * 2 - qrSize - 48;
     final referencePainter = TextPainter(
       text: TextSpan(
         text: reference,
@@ -139,7 +139,7 @@ abstract final class MushafAyahCard {
     final ayahY = (height - block) / 2;
     final rowTop = ayahY + ayah.height + _ayahGap;
     final referenceY = rowTop + (rowHeight - referencePainter.height) / 2;
-    final qrX = width - padding * 0.5 - qrSize;
+    const qrX = width - padding * 0.5 - qrSize;
     final qrY = rowTop + (rowHeight - qrSize) / 2;
 
     ui.Image? icon;

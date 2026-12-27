@@ -131,7 +131,6 @@ class VerificationBadgeGlyph extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.contain,
-        excludeFromSemantics: true,
       ),
     );
   }

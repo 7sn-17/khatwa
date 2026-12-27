@@ -170,9 +170,9 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   settings); go-to panel stays visible above the keyboard
   (`resizeToAvoidBottomInset: false`). Reciter list is lazy-built, carries a
   portrait for every reciter; saved ayahs use the sheet design and navigate
-  from both the tab and reader. Twelve reader-only themes (فاتح، كريمي، رملي،
+  from both the tab and reader. Sixteen reader-only themes (فاتح، كريمي، رملي،
   وردي هادئ، أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي، داكن، أزرق ليلي،
-  أرجواني ليلي، أسود نقي) recolour page/ink/underlines/chrome and persist in
+  أرجواني ليلي، أسود نقي، أزرق سماوي، نعناعي، فحمي دافئ، عنابي) recolour page/ink/underlines/chrome and persist in
   `mushaf_reader_theme_v1`; default follows app brightness. Tafsir sheet v4:
   content-sized glass sheet, one ayah at a time in Amiri with gold number
   medallion, top source selector capsule + copy/share, highlighted

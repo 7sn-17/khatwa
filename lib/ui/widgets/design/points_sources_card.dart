@@ -234,7 +234,7 @@ class _PeriodToggle extends StatelessWidget {
               ),
               Row(
                 children: <Widget>[
-                  for (final (i, (value, label)) in labels.indexed)
+                  for (final (value, label) in labels)
                     Expanded(
                       child: Semantics(
                         button: true,
@@ -570,18 +570,16 @@ class _SourcesDonutPainter extends CustomPainter {
     );
     if (slices.isEmpty) return;
     const gap = 0.055;
-    final sweepSoFar = 2 * math.pi * progress.clamp(0.0, 1.0).toDouble();
+    final sweepSoFar = 2 * math.pi * progress.clamp(0.0, 1.0);
     var cursor = 0.0;
     for (final slice in slices) {
       final sweep = 2 * math.pi * slice.fraction;
       final start = -math.pi / 2 + cursor;
-      final visible = (sweepSoFar - cursor).clamp(0.0, sweep).toDouble();
+      final visible = (sweepSoFar - cursor).clamp(0.0, sweep);
       if (visible > 0.001) {
-        final drawSweep =
-            (visible >= sweep
-                    ? math.max(sweep - gap, sweep * 0.6)
-                    : math.max(visible - gap / 2, visible * 0.5))
-                .toDouble();
+        final drawSweep = visible >= sweep
+            ? math.max(sweep - gap, sweep * 0.6)
+            : math.max(visible - gap / 2, visible * 0.5);
         if (drawSweep > 0.001) {
           canvas.drawArc(
             rect,

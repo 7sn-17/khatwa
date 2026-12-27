@@ -329,9 +329,28 @@ class RecitationController extends _$RecitationController {
     _timings = null;
     _advancing = false;
     try {
-      final timings = await ref
-          .read(recitationStoreProvider)
-          .timings(reciter: _reciter.id, chapter: chapter);
+      RecitationTimings timings;
+      try {
+        timings = await ref
+            .read(recitationStoreProvider)
+            .timings(reciter: _reciter.id, chapter: chapter);
+      } on RecitationUnavailable {
+        // A downloaded Midad surah can still play offline: it has no timing
+        // document, so the stored audio file alone is enough for whole-surah
+        // playback.
+        if (!ref.mounted || token != _navigation) return;
+        final stored = _reciter.audioOnly
+            ? await ref
+                  .read(recitationAudioStoreProvider)
+                  .file(reciter: _reciter.id, chapter: chapter)
+            : null;
+        if (stored == null) rethrow;
+        timings = RecitationTimings(
+          audioUrl: stored.path,
+          duration: Duration.zero,
+          verses: const <VerseTiming>[],
+        );
+      }
       if (!ref.mounted || token != _navigation) return;
       final audioOnly = timings.verses.isEmpty;
       final verse = audioOnly

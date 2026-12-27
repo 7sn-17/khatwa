@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/media/png_check.dart';
 import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
-import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/data/reader_theme.dart';
+import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/share_ayah_card.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/screens/khatmah/certificate_sheet.dart';
@@ -106,7 +106,7 @@ void main() {
 
   test('the ayah card follows every reader appearance with a tiny QR', () {
     expect(MushafAyahCard.qrSize, lessThan(100));
-    expect(kReaderThemes, hasLength(12));
+    expect(kReaderThemes, hasLength(16));
     for (final theme in kReaderThemes) {
       expect(MushafAyahCard.backgroundFor(theme), theme.bg, reason: theme.id);
       expect(MushafAyahCard.inkFor(theme), theme.ink, reason: theme.id);

@@ -61,6 +61,7 @@ void main() {
   Widget scope(Widget child, {bool dark = false, double scale = 1}) =>
       ProviderScope(
         overrides: [
+          // ignore: scoped_providers_should_specify_dependencies
           profileRepositoryProvider.overrideWithValue(
             _FakeProfileRepository(<String, VerificationBadgeTier>{
               ownerId: VerificationBadgeTier.gold,

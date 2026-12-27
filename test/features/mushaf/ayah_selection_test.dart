@@ -50,7 +50,7 @@ void main() {
   );
 
   test('every reader appearance gets a harmonised glass bar palette', () {
-    expect(kReaderThemes, hasLength(12));
+    expect(kReaderThemes, hasLength(16));
     for (final theme in kReaderThemes) {
       final p = SelectionPalette.fromTheme(theme);
       expect(p.ink, theme.ink, reason: theme.id);

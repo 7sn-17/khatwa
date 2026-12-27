@@ -27,14 +27,14 @@ abstract final class AdhkarStyles {
   /// existing 13.5.
   static double prefixSizeFor(double bodySize, String fontFamily) =>
       isAthkariDefault(fontFamily)
-      ? math.max(12.0, (0.4 * (bodySize - 20) + 14).roundToDouble())
+      ? math.max(12, (0.4 * (bodySize - 20) + 14).roundToDouble())
       : 13.5;
 
   /// Note size: Athkari's `max(11, round(0.3 * (size - 20) + 12))` for the
   /// default face, else the existing 12.
   static double noteSizeFor(double bodySize, String fontFamily) =>
       isAthkariDefault(fontFamily)
-      ? math.max(11.0, (0.3 * (bodySize - 20) + 12).roundToDouble())
+      ? math.max(11, (0.3 * (bodySize - 20) + 12).roundToDouble())
       : 12;
 
   /// Athkari's card text is justified; the other faces keep centre alignment.

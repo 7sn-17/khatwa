@@ -905,7 +905,6 @@ class _Pod extends StatelessWidget {
       entries: entries,
       place: entry.place,
       valueIcon: valueIcon,
-      unitLabel: unitLabel,
     );
     if (picked != null) onTap(picked);
   }
@@ -1194,7 +1193,6 @@ class _Pod extends StatelessWidget {
                   child: KhatwaFitName(
                     item.displayName,
                     textAlign: TextAlign.center,
-                    minEffectiveFontSize: 10,
                     style: style,
                   ),
                 )
@@ -1243,7 +1241,6 @@ Future<RankingBoardRow?> showTiedPodiumSheet(
   required List<RankingBoardRow> entries,
   required int place,
   required IconData valueIcon,
-  required String unitLabel,
 }) {
   return showKhatwaModalBottomSheet<RankingBoardRow>(
     context: context,
