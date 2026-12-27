@@ -1189,13 +1189,7 @@ class _Pod extends StatelessWidget {
         final fitsOneLine = total <= constraints.maxWidth;
         Widget itemWidget(RankingBoardRow item, {required bool flexible}) {
           final name = flexible
-              ? Flexible(
-                  child: KhatwaFitName(
-                    item.displayName,
-                    textAlign: TextAlign.center,
-                    style: style,
-                  ),
-                )
+              ? Flexible(child: KhatwaFitName(item.displayName, style: style))
               : Text(item.displayName, maxLines: 1, style: style);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,

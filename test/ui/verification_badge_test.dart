@@ -15,6 +15,10 @@ import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
+// ProviderScope is wrapped by this test's helper; the fake repository override
+// is deliberate and the provider has no upstream dependencies.
+// ignore_for_file: scoped_providers_should_specify_dependencies
+
 class _FakeProfileRepository extends ProfileRepository {
   _FakeProfileRepository(this.badges);
 
@@ -61,7 +65,6 @@ void main() {
   Widget scope(Widget child, {bool dark = false, double scale = 1}) =>
       ProviderScope(
         overrides: [
-          // ignore: scoped_providers_should_specify_dependencies
           profileRepositoryProvider.overrideWithValue(
             _FakeProfileRepository(<String, VerificationBadgeTier>{
               ownerId: VerificationBadgeTier.gold,

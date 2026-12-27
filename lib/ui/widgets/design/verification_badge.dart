@@ -130,7 +130,6 @@ class VerificationBadgeGlyph extends StatelessWidget {
         verificationBadgeAsset(tier),
         width: size,
         height: size,
-        fit: BoxFit.contain,
       ),
     );
   }
