@@ -660,7 +660,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         .read(todayWirdProvider(widget.group.id))
         .value
         ?.assignment;
-    if (assignment == null) return;
+    if (assignment == null) {
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).wirdNotAvailable,
+      );
+      return;
+    }
     final myBid = uiMyBid(
       ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
     );
