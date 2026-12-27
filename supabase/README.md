@@ -1729,6 +1729,7 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261227030000_round3_dense_ranking_and_badge_notice.sql` | Dense ranking (`dense_rank()`) in `get_ranking_board`, `my_ranking_position`, `snapshot_ranking_places` so three tied at 1st are followed by 2nd (1,1,1,2); adds `verification_badge` to `notifications_log` types and makes `admin_set_verification_badge` enqueue an inbox+push notification on grant/change/removal (owner gold excluded). Tests: `verification_badges.sql`, `round3_dense_ranking.sql` |
 | `20261228010000_one_group_schema.sql` | One-group schema: `user_progress` (personal pointer/streak/cycle), `page_credits` and cycle-keyed `page_reads` (`cycle_id`), group-deletion FKs set null to preserve `points_ledger`/`daily_assignments`/`bids`/`khatmahs`, personal streak in global totals; group membership mirrors personal progress by trigger |
 | `20261228020000_one_group_functions.sql` | One-group server logic: one active membership gate for create/join/code/approval, ahead-of-group refusal with bidder exception (`join_block_pages`, `ahead_of_group`), atomic leave with admin transfer/oldest notification or sole-member deletion, `group_preview_by_code`, full-backlog join, live pointer/backlog start, cycle-aware credits, backlog pages earn normal points, personal streak across history, fresh khatmah cycle on restart, `admin_transferred`/`group_migrated` notification types, idempotent `migrate_to_one_group()` report, unique partial index `group_members_one_active_per_user_idx`. Tests: `one_group_system.sql`, `one_group_migration.sql` |
+| `20261228030000_transfer_advance_bids.sql` | `transfer_advances` + `group_bids` `is_transfer` column: a joiner's already-read pages ahead of the new group appear as completed bidding in the bidders card with no points or page-credit changes; `join_group_core` records them. Tests: `one_group_system.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1804,5 +1805,7 @@ Notes:
   preserved, `daily_assignments` 954 preserved, 13 `group_migrated` notices,
   and `group_members_one_active_per_user_idx` present. `send-notifications`
   redeployed as **v29** with `verify_jwt: false` (adds `admin_transferred` and
-  `group_migrated` render cases). Tests: `one_group_system.sql`,
-  `one_group_migration.sql` plus the full isolated harness.
+  `group_migrated` render cases). `20261228030000_transfer_advance_bids` also
+  applied (`transfer_advances` table + `group_bids.is_transfer` present).
+  Tests: `one_group_system.sql`, `one_group_migration.sql` plus the full
+  isolated harness.

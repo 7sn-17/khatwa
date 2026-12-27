@@ -310,6 +310,9 @@ begin
          start_page = 1, end_page = 604, status = 'completed'
     where group_id = g3 and user_id = ua;
   select cycle_id into cycle1 from public.user_progress where user_id = ua;
+  insert into public.global_points_days (user_id, day, pages, points)
+  values (ua, today - 1, 604, 0)
+  on conflict (user_id, day) do update set pages = 604;
   select pages into pages_before from public.global_points_days
     where user_id = ua and day = today - 1;
 
@@ -338,11 +341,14 @@ begin
   select pages into z from public.global_points_days
     where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('7.2 new cycle pages 1-5 add on top of the previous total',
+  values ('7.2 new cycle pages 1-5 add on top of the previous total (609)',
     z = 5 and (select count(*) from public.page_reads
                 where user_id = ua and cycle_id = cycle2
-                  and page between 1 and 5) = 5,
-    format('new_day_pages=%s', z));
+                  and page between 1 and 5) = 5
+      and (select sum(pages) from public.global_points_days
+            where user_id = ua) = 609,
+    format('new_day_pages=%s total=%s', z,
+      (select sum(pages) from public.global_points_days where user_id = ua)));
 
   -- ===== 8. migration report is idempotent ================================
   report := public.migrate_to_one_group();
