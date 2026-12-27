@@ -1,3 +1,7 @@
+// ProviderScope is wrapped by this test's helper; the fake repository override
+// is deliberate and the provider has no upstream dependencies.
+// ignore_for_file: scoped_providers_should_specify_dependencies
+
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -14,10 +18,6 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:material_ui/material_ui.dart';
-
-// ProviderScope is wrapped by this test's helper; the fake repository override
-// is deliberate and the provider has no upstream dependencies.
-// ignore_for_file: scoped_providers_should_specify_dependencies
 
 class _FakeProfileRepository extends ProfileRepository {
   _FakeProfileRepository(this.badges);
