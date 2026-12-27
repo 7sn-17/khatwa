@@ -1,7 +1,3 @@
-// ProviderScope is wrapped by this test's helper; the fake repository override
-// is deliberate and the provider has no upstream dependencies.
-// ignore_for_file: scoped_providers_should_specify_dependencies
-
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -62,7 +58,13 @@ void main() {
         ),
       );
 
-  Widget scope(Widget child, {bool dark = false, double scale = 1}) =>
+  Future<void> pumpBadge(
+    WidgetTester tester,
+    Widget child, {
+    bool dark = false,
+    double scale = 1,
+  }) async {
+    await tester.pumpWidget(
       ProviderScope(
         overrides: [
           profileRepositoryProvider.overrideWithValue(
@@ -74,7 +76,9 @@ void main() {
           ),
         ],
         child: app(child, dark: dark, scale: scale),
-      );
+      ),
+    );
+  }
 
   test('the three badge files are the approved SVGs, gold without path6', () {
     final gold = File(
@@ -108,21 +112,20 @@ void main() {
   testWidgets('each server tier renders its own badge and unknown hides', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      scope(
-        const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text('المالك'),
-            VerificationBadge(userId: ownerId),
-            Text('مشرف'),
-            VerificationBadge(userId: grayId),
-            Text('موثوق'),
-            VerificationBadge(userId: blueId),
-            Text('عضو'),
-            VerificationBadge(userId: otherId),
-          ],
-        ),
+    await pumpBadge(
+      tester,
+      const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text('المالك'),
+          VerificationBadge(userId: ownerId),
+          Text('مشرف'),
+          VerificationBadge(userId: grayId),
+          Text('موثوق'),
+          VerificationBadge(userId: blueId),
+          Text('عضو'),
+          VerificationBadge(userId: otherId),
+        ],
       ),
     );
     await tester.pumpAndSettle();
@@ -158,7 +161,7 @@ void main() {
     tester,
   ) async {
     for (final tier in VerificationBadgeTier.values) {
-      await tester.pumpWidget(scope(VerificationBadgeButton(tier: tier)));
+      await pumpBadge(tester, VerificationBadgeButton(tier: tier));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(VerificationBadgeGlyph));
       await tester.pumpAndSettle();
@@ -187,26 +190,25 @@ void main() {
     tester,
   ) async {
     for (final dark in <bool>[false, true]) {
-      await tester.pumpWidget(
-        scope(
-          const SizedBox(
-            width: 280,
-            child: Row(
-              children: <Widget>[
-                Flexible(
-                  child: Text(
-                    'عبد الرحمن محمد عبد الله الطويل جداً',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+      await pumpBadge(
+        tester,
+        const SizedBox(
+          width: 280,
+          child: Row(
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  'عبد الرحمن محمد عبد الله الطويل جداً',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                VerificationBadge(userId: grayId, size: 17),
-              ],
-            ),
+              ),
+              VerificationBadge(userId: grayId, size: 17),
+            ],
           ),
-          dark: dark,
-          scale: 2,
         ),
+        dark: dark,
+        scale: 2,
       );
       await tester.pumpAndSettle();
       expect(find.byType(VerificationBadgeButton), findsOneWidget);
