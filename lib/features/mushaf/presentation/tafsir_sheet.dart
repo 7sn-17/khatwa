@@ -165,35 +165,67 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     final token = ++_token;
     try {
       final manifest = await ref.read(tafsirStoreProvider).manifest();
-      final runtime = await ref.read(qcfRuntimeProvider.future);
-      final ayahs = await runtime.index.ensure();
       if (!mounted || token != _token) return;
-      var initialIndex = 0;
-      for (final wanted in widget.locations) {
-        final found = ayahs.indexWhere((ayah) => ayah.location == wanted);
-        if (found >= 0) {
-          initialIndex = found;
-          break;
-        }
-      }
-      final initial = ayahs.isNotEmpty
-          ? ayahs[initialIndex]
-          : QcfAyah(
-              location: widget.locations.first,
-              text: '',
-              page: widget.page,
-            );
+      // Show the selected ayah's tafsir immediately; the full Quran index is
+      // loaded in the background so an unavailable/slow pack never blocks the
+      // sheet. Until then the page's own ayahs remain navigable.
+      final fallback = <QcfAyah>[
+        for (final location in widget.locations)
+          QcfAyah(location: location, text: '', page: widget.page),
+      ];
+      final initial = fallback.first;
       setState(() {
         _manifest = manifest;
         _sourceId = manifest.defaultSource?.id;
-        _ayahs = ayahs;
-        _index = initialIndex;
+        _ayahs = fallback;
+        _index = 0;
         _location = initial.location;
         _failed = false;
       });
+      unawaited(_loadFullIndex(token, fallback));
       await _loadLocation(token, initial);
     } on Object {
       _fail(token);
+    }
+  }
+
+  /// Replaces the page-local fallback list with the whole Quran's ayah order
+  /// once the bundled pack index is ready, keeping the current ayah selected.
+  Future<void> _loadFullIndex(int token, List<QcfAyah> fallback) async {
+    try {
+      final runtime = await ref.read(qcfRuntimeProvider.future);
+      final ayahs = await runtime.index.ensure();
+      if (!mounted || token != _token || ayahs.isEmpty) return;
+      final current = _location;
+      var index = current == null
+          ? -1
+          : ayahs.indexWhere((ayah) => ayah.location == current);
+      if (index < 0) {
+        for (final wanted in widget.locations) {
+          index = ayahs.indexWhere((ayah) => ayah.location == wanted);
+          if (index >= 0) break;
+        }
+      }
+      if (index < 0) return;
+      setState(() {
+        _ayahs = ayahs;
+        _index = index;
+        if (current == null || ayahs[index].location == current) {
+          _location = ayahs[index].location;
+        }
+      });
+      // The fallback entry had no ayah words; refresh it with real words now
+      // that the pack is available.
+      if (_location == ayahs[index].location && _cache.containsKey(_location)) {
+        final existing = _cache[_location!]!;
+        if (existing.words.isEmpty) {
+          _cache.remove(_location);
+          await _loadLocation(token, ayahs[index]);
+        }
+      }
+    } on Object {
+      // Keep the page-local fallback navigation.
+      if (fallback.isEmpty) return;
     }
   }
 
@@ -895,6 +927,7 @@ class _AyahNav extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           _ArrowButton(
+            key: const ValueKey('tafsir_previous'),
             icon: LucideIcons.chevronRight,
             tooltip: previousTooltip,
             colors: colors,
@@ -929,6 +962,7 @@ class _AyahNav extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           _ArrowButton(
+            key: const ValueKey('tafsir_next'),
             icon: LucideIcons.chevronLeft,
             tooltip: nextTooltip,
             colors: colors,
@@ -946,6 +980,7 @@ class _ArrowButton extends StatelessWidget {
     required this.tooltip,
     required this.colors,
     required this.onTap,
+    super.key,
   });
 
   final IconData icon;

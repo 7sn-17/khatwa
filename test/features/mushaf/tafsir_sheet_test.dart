@@ -127,7 +127,7 @@ void main() {
     }
   }
 
-  testWidgets('shows one ayah at a time with its tafsir and numbered dots', (
+  testWidgets('shows one ayah at a time with its tafsir and arrows', (
     tester,
   ) async {
     await tester.pumpWidget(sheet());
@@ -145,19 +145,21 @@ void main() {
       find.text('تفسير الميسر للآية الثانية', findRichText: true),
       findsNothing,
     );
-    // The current ayah's number is in the medallion and in its gold dot.
+    // The current ayah's number is in the medallion and the nav pill.
     expect(find.text('1'), findsNWidgets(2));
-    expect(find.text('2'), findsOneWidget);
+    expect(find.text('2'), findsNothing);
     expect(find.textContaining('QuranEnc'), findsNothing);
     expect(find.text('النصّ كما نشره المصدر، بلا تعديل.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the dots navigate selected ayahs in RTL order', (tester) async {
+  testWidgets('the next/previous arrows navigate ayahs in RTL order', (
+    tester,
+  ) async {
     await tester.pumpWidget(sheet());
     await settle(tester);
 
-    await tester.tap(find.text('2'));
+    await tester.tap(find.byKey(const ValueKey('tafsir_next')));
     await settle(tester);
     expect(
       find.text('تفسير الميسر للآية الأولى', findRichText: true),
@@ -167,8 +169,15 @@ void main() {
       find.text('تفسير الميسر للآية الثانية', findRichText: true),
       findsOneWidget,
     );
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('1'), findsNothing);
     expect(find.text('2'), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const ValueKey('tafsir_previous')));
+    await settle(tester);
+    expect(
+      find.text('تفسير الميسر للآية الأولى', findRichText: true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a book with no tafsir for an ayah says so, quietly', (
@@ -184,7 +193,7 @@ void main() {
       find.text('تفسير المختصر للآية الأولى', findRichText: true),
       findsOneWidget,
     );
-    await tester.tap(find.text('2'));
+    await tester.tap(find.byKey(const ValueKey('tafsir_next')));
     await settle(tester);
     expect(
       find.text('لا يتوفر تفسير لهذه الآية في هذا الكتاب.'),
@@ -198,7 +207,7 @@ void main() {
     await tester.pumpWidget(sheet());
     await settle(tester);
 
-    await tester.tap(find.text('2'));
+    await tester.tap(find.byKey(const ValueKey('tafsir_next')));
     await settle(tester);
     expect(
       find.text('تفسير الميسر للآية الثانية', findRichText: true),
@@ -215,7 +224,7 @@ void main() {
       find.text('لا يتوفر تفسير لهذه الآية في هذا الكتاب.'),
       findsOneWidget,
     );
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('1'), findsNothing);
     expect(find.text('2'), findsNWidgets(2));
   });
 

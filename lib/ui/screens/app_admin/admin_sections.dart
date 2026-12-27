@@ -1551,7 +1551,6 @@ class _UserCompactCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(KhatwaRadii.card.r),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               KhatwaAvatar(
                 name: user.displayName,
@@ -1569,7 +1568,6 @@ class _UserCompactCard extends StatelessWidget {
                       isMe
                           ? '${user.displayName} · ${l10n.adminDashYou}'
                           : user.displayName,
-                      textAlign: TextAlign.center,
                       minEffectiveFontSize: 10,
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
