@@ -709,3 +709,25 @@ AD
   وحذف الملاحظات الإرشادية من بطاقة الحجم والخلفية، ومفتاح **«تنبيهات
   الإقامة»** في إعدادات الإقامة. الإصدار `1.3.3+34` بنسختي arm64 و
   armeabi-v7a، مع ملاحظات إصدار عربية جديدة في `release_notes/ar.txt`.
+
+
+## 2026-12-27 — widget tap, circular countdown, battery prompt
+
+* **Widget tap:** a single tap on a placed Khatwa prayer widget refreshes it
+  immediately (redraws every placed widget and reschedules the next boundary
+  alarm) without leaving the home screen. A second tap within 380 ms opens the
+  prayer screen. The root click uses a broadcast to `KhatwaWidgetTickReceiver`
+  (`khatwa.widget.TAP`), not a direct activity intent.
+* **Transparent circular countdown:** when one hour or more remains, the
+  circular widget shows hours and minutes only (`H:MM`, e.g. `5:29`);
+  under an hour it keeps minutes and seconds (`MM:SS`). Native uses a static
+  `widget_countdown_static` TextView refreshed by the minute alarm beside the
+  under-hour `Chronometer`; `formatCircleCountdown` mirrors it in the Dart
+  preview and tests.
+* **Battery exemption prompt:** when the member enters the prayer screen and at
+  least one Khatwa widget is placed while Android's battery-optimisation
+  exemption is still off, a `KhatwaDialogCard` appears once for that visit
+  with a battery icon, a short reason (timely widget countdown/times and prayer
+  alerts) and two actions: **«تفعيل الاستثناء»** (opens the system exemption
+  request) and **«لاحقاً»** (closes it). It never appears when no widget is
+  placed or when the exemption is already granted.

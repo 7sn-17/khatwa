@@ -987,33 +987,36 @@ class _PeriodSeg extends StatelessWidget {
       (_Period.month, l10n.periodMonth),
       (_Period.all, l10n.all),
     ];
-    return SegTabs(
-      labels: <String>[for (final option in options) option.$2],
-      index: options.indexWhere((option) => option.$1 == period),
-      onChanged: (i) => onChanged(options[i].$1),
-      trackColor: softColor,
-      trackRadius: 999,
-      thumbColor: cardColor,
-      thumbRadius: 999,
-      // The selected pill keeps the HTML's soft drop shadow; its blur
-      // spills past the 4px track padding, so the control never clips.
-      thumbShadow: <BoxShadow>[
-        BoxShadow(
-          color: isDark
-              ? Colors.black.withValues(alpha: 0.25)
-              : const Color(0xFF12211F).withValues(alpha: 0.10),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SegTabs(
+        labels: <String>[for (final option in options) option.$2],
+        index: options.indexWhere((option) => option.$1 == period),
+        onChanged: (i) => onChanged(options[i].$1),
+        trackColor: softColor,
+        trackRadius: 999,
+        thumbColor: cardColor,
+        thumbRadius: 999,
+        // The selected pill keeps the HTML's soft drop shadow; its blur
+        // spills past the 4px track padding, so the control never clips.
+        thumbShadow: <BoxShadow>[
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.25)
+                : const Color(0xFF12211F).withValues(alpha: 0.10),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+        selectedColor: priColor,
+        unselectedColor: mutedColor,
+        labelStyle: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          fontFamily: AppTheme.fontFamily,
         ),
-      ],
-      selectedColor: priColor,
-      unselectedColor: mutedColor,
-      labelStyle: const TextStyle(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w700,
-        fontFamily: AppTheme.fontFamily,
+        pressScale: 0.97,
       ),
-      pressScale: 0.97,
     );
   }
 }

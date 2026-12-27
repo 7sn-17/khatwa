@@ -450,6 +450,20 @@ void main() {
     }
   });
 
+  test('circular countdown hides seconds at an hour and keeps them under', () {
+    expect(
+      formatCircleCountdown(const Duration(hours: 5, minutes: 29, seconds: 12)),
+      '5:29',
+    );
+    expect(formatCircleCountdown(const Duration(hours: 2)), '2:00');
+    expect(
+      formatCircleCountdown(const Duration(minutes: 12, seconds: 34)),
+      '12:34',
+    );
+    expect(formatCircleCountdown(Duration.zero), '00:00');
+    expect(formatCircleCountdown(const Duration(seconds: -3)), '00:00');
+  });
+
   test('time/date circle formatting: Hijri line, remaining, iqama clamp', () {
     expect(
       formatCompactRemaining(const Duration(hours: 5, minutes: 29)),

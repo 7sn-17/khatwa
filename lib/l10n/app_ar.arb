@@ -3545,5 +3545,11 @@
   "badgeInfoCurrent": "تحملها الآن",
   "badgeInfoLocked": "لم تُكتسب بعد",
   "badgeInfoRemaining": "باقي {count} للحصول عليها",
-  "@badgeInfoRemaining": {"placeholders":{"count":{"type":"int"}}}
+  "@badgeInfoRemaining": {"placeholders":{"count":{"type":"int"}}},
+  "prayerBatteryPromptTitle": "استثناء البطارية لأدوات الصلاة",
+  "prayerBatteryPromptSubtitle": "أداة الصلاة على شاشتك تحتاج إلى تحديث دوري؛ اسمح لخطوة بالعمل دون قيود.",
+  "prayerBatteryPromptPointWidget": "تحديث العدّاد والمواقيت في الأداة دون تأخير.",
+  "prayerBatteryPromptPointAlerts": "وصول تنبيهات الصلاة في وقتها.",
+  "prayerBatteryPromptAllow": "تفعيل الاستثناء",
+  "prayerBatteryPromptLater": "لاحقاً"
 }

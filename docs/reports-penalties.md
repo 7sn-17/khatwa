@@ -247,3 +247,19 @@ name-only. The server's `member_profile_summary` still carries the existing
 `penalties`/`capabilities` shape for the admin/security contracts and the
 existing SQL suites; the app simply does not render it in the profile. Reports
 still open from the profile's red «أبلغ عن هذا العضو» button.
+
+
+### 2026-12-27 — historical pages reduction and admin users ordering
+
+* `remove_latest_credited_pages` removes the newest credited `page_reads` and
+  recomputes touched days, but no longer raises when historical pages predate
+  `page_reads`. `admin_adjust_user_totals` carries any residual reduction as a
+  durable negative `member_adjustments` row, so reducing a member with only
+  historical pages (for example 10 → 5) succeeds and keeps every total/ranking
+  read consistent; auto-points also reduces remaining page-earned points for
+  the residual proportionally. Covered by `admin_adjust_user_totals.sql`.
+* `admin_users_list` orders by account creation time (newest account first),
+  not last sign-in. The app-admin users section now has the same list/grid
+  toggle as groups; grid cards show avatar/name/email/counts and open the
+  member profile.
+* Migration: `20261227010000_feedback_round.sql`.

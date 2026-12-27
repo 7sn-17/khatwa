@@ -284,21 +284,23 @@ begin
   values ('10.5 auto points conflicts with an explicit points target',
     err = 'invalid_adjustment', coalesce(err, 'no error'));
 
-  -- A member with pages but no page_reads cannot be reduced; the whole call
-  -- rolls back and leaves no adjustment or audit row.
+  -- A member with historical pages but no page_reads can still be reduced:
+  -- the residual is carried by a durable negative pages adjustment.
   insert into public.global_points_days (user_id, day, points, pages)
   values (ux, today, 0, 10);
   begin
-    perform public.admin_adjust_user_totals(ux, 'لا صفحات', 5, null, false);
+    res := public.admin_adjust_user_totals(ux, 'خصم صفحات قديمة', 5, null, false);
     err := null;
   exception when others then err := SQLERRM; end;
-  select count(*) into n from public.member_adjustments where user_id = ux;
+  select coalesce(sum(pages_delta), 0) into n
+  from public.member_adjustments where user_id = ux;
   select coalesce(pages, 0) into pg
   from public.global_totals where user_id = ux;
   insert into t_check (name, ok, detail)
-  values ('10.6 insufficient pages raises and rolls back cleanly',
-    err = 'insufficient_pages' and n = 0 and pg = 10,
-    format('err=%s adjustments=%s pages=%s', err, n, pg));
+  values ('10.6 historical pages without page_reads reduce cleanly',
+    err is null and n = -5 and pg = 5
+      and (res->>'pages_after')::bigint = 5,
+    format('err=%s adjustments=%s pages=%s result=%s', err, n, pg, res));
 
   -- 11. A global reset clears the manual adjustments.
   perform public.admin_reset_user_points(null, um, 'global', 'تصفير شامل');

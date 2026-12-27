@@ -667,9 +667,10 @@ the one reader everywhere, and it takes effect the next time the reader opens.
     The app theme stays unchanged.
 13. **Tafsir sheet v4**: select an ayah and tap «تفسير» — content-sized sheet
     over dimmed mushaf, one ayah in Amiri with gold number medallion, source
-    capsule الميسّر/المختصر beside copy/share, highlighted tafsir, numbered dots
-    and arrows in RTL order. Switch books and navigate dots; copy/share act on
-    the shown ayah.
+    capsule الميسّر/المختصر beside copy/share, highlighted tafsir, and
+    previous/next arrows in RTL order. The arrows cross pages and surahs through
+    the whole Quran; the ayah card and number animate on each move. Switch books
+    and navigate; copy/share act on the shown ayah.
 14. **Page turn feel**: turn pages quickly — the page follows the finger 1:1
     with no warm-up burst, chrome steps aside during the drag and returns on
     settle; position saves on settle and on app pause; opening the reader is a
@@ -766,3 +767,28 @@ member/day across all groups, and the legacy `record_page_display` RPC is a
 harmless no-op for older installed clients. The points/counters live in the
 Ranking V2/V3 economy (`docs/points-economy.md`); past completions blocked by
 the old 30-second rule were backfilled by migration `20261226010000`.
+
+
+## 2026-12-27 — tafsir across the Quran, chrome press feedback, appearance grid
+
+* **Tafsir sheet navigation is no longer limited to one page.** The sheet loads
+  the full printed ayah order from `QcfTextIndex`, caches each viewed ayah and
+  its tafsir/note per book, and the RTL previous/next arrows move across page
+  and surah boundaries (disabled only at the first/last ayah of the Quran).
+  Each move animates the ayah number medallion, the ayah card and the tafsir
+  body with a fade/slide/scale switch (disabled under reduce-motion). The
+  page-only numbered dot strip was replaced by the current ayah pill.
+* **Reader chrome press feedback.** Top-bar buttons (close, bookmark, share,
+  menu) and the bottom progress pill's settings button now use a rounded/
+  circular press wash plus a small scale spring (`_ChromePress`), never the
+  square Material ripple that spilled past the glass capsules.
+* **Reader appearance panel.** The theme picker fills the panel width with an
+  even grid (four columns, three at large text scales), removes excess outer
+  padding and uses tighter spacing so no unused side/bottom margin distorts the
+  panel.
+* **Five-second dwell and physical readers.** There is no 10-second limit:
+  `record_reading_page` is only called after five continuous seconds on a page
+  in the in-app reader. Finishing «أنهيت وردي» still credits the full assignment
+  immediately, including for members reading from a physical mushaf who never
+  open the reader. Extra pages read in-app outside the assignment still count
+  as extra live pages; ahead readers keep their ahead assignment range.

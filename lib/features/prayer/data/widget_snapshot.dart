@@ -97,6 +97,22 @@ enum PrayerWidgetBackground {
 const List<PrayerWidgetBackground> kPrayerWidgetBackgrounds =
     PrayerWidgetBackground.values;
 
+/// The circular widget's countdown: hours and minutes only once an hour or
+/// more remains (`5:29`), and minutes with seconds under an hour (`12:34`).
+/// Negative durations clamp at zero.
+String formatCircleCountdown(Duration remaining) {
+  final safe = remaining.isNegative ? Duration.zero : remaining;
+  String two(int v) => v.toString().padLeft(2, '0');
+  if (safe.inHours >= 1) {
+    final h = safe.inHours;
+    final m = safe.inMinutes % 60;
+    return '$h:${two(m)}';
+  }
+  final m = safe.inMinutes % 60;
+  final s = safe.inSeconds % 60;
+  return '${two(m)}:${two(s)}';
+}
+
 /// The compact remaining-time wording for the time/date circle, e.g. «5س 29د».
 /// Negative durations are clamped at zero, so the widget can never show a
 /// value below zero.

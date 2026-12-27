@@ -258,6 +258,100 @@ class ReaderChromeTopBar extends StatelessWidget {
   }
 }
 
+/// Polished press feedback for the reader chrome: a rounded/circular wash
+/// plus a small spring-like scale, never a square Material ripple that spills
+/// past the glass capsule.
+class _ChromePress extends StatefulWidget {
+  const _ChromePress({
+    required this.child,
+    required this.onTap,
+    this.onLongPress,
+    this.radius = 21,
+    this.circle = false,
+    this.pressedColor = const Color(0x1F000000),
+    this.pressedScale = 0.93,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double radius;
+  final bool circle;
+  final Color pressedColor;
+  final double pressedScale;
+
+  @override
+  State<_ChromePress> createState() => _ChromePressState();
+}
+
+class _ChromePressState extends State<_ChromePress> {
+  bool _pressed = false;
+  bool _cancelled = false;
+
+  void _setPressed(bool value) {
+    if (!mounted || _pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    if (!enabled) return widget.child;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final shape = widget.circle
+        ? const BoxDecoration(shape: BoxShape.circle)
+        : BoxDecoration(borderRadius: BorderRadius.circular(widget.radius));
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) {
+        _cancelled = false;
+        _setPressed(true);
+      },
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () {
+        _cancelled = true;
+        _setPressed(false);
+      },
+      onTap: widget.onTap == null
+          ? null
+          : () {
+              if (_cancelled) return;
+              widget.onTap!.call();
+            },
+      onLongPress: widget.onLongPress == null
+          ? null
+          : () {
+              _setPressed(false);
+              widget.onLongPress!.call();
+            },
+      child: AnimatedScale(
+        scale: _pressed && !reduce ? widget.pressedScale : 1,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            widget.child,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 110),
+                  curve: Curves.easeOut,
+                  decoration: shape.copyWith(
+                    color: _pressed
+                        ? widget.pressedColor
+                        : widget.pressedColor.withValues(alpha: 0),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _GlassCircleButton extends StatelessWidget {
   const _GlassCircleButton({
     required this.theme,
@@ -282,17 +376,15 @@ class _GlassCircleButton extends StatelessWidget {
         child: Semantics(
           button: true,
           label: tooltip,
-          child: Material(
-            color: Colors.transparent,
-            child: InkResponse(
-              onTap: onTap,
-              radius: 24,
-              customBorder: const CircleBorder(),
-              child: SizedBox(
-                width: 42,
-                height: 42,
-                child: Icon(icon, size: 19, color: fg),
-              ),
+          child: _ChromePress(
+            onTap: onTap,
+            circle: true,
+            radius: 21,
+            pressedColor: fg.withValues(alpha: 0.14),
+            child: SizedBox(
+              width: 42,
+              height: 42,
+              child: Icon(icon, size: 19, color: fg),
             ),
           ),
         ),
@@ -325,25 +417,24 @@ class _GlassIconAction extends StatelessWidget {
       child: Semantics(
         button: true,
         label: tooltip,
-        child: Material(
-          color: Colors.transparent,
-          child: InkResponse(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            radius: 18,
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: active
-                  ? Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: kReaderEmeraldBright.withValues(alpha: 0.28),
-                      ),
-                      child: Icon(icon, size: 19, color: color),
-                    )
-                  : Icon(icon, size: 19, color: color),
-            ),
+        child: _ChromePress(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          circle: true,
+          radius: 18,
+          pressedColor: color.withValues(alpha: 0.14),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: active
+                ? Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: kReaderEmeraldBright.withValues(alpha: 0.28),
+                    ),
+                    child: Icon(icon, size: 19, color: color),
+                  )
+                : Icon(icon, size: 19, color: color),
           ),
         ),
       ),
@@ -549,7 +640,7 @@ class ReaderThemePickerPanel extends StatelessWidget {
         theme: theme,
         radius: 26,
         blurred: false,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -581,22 +672,29 @@ class ReaderThemePickerPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 13),
-              Wrap(
-                spacing: 10,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: <Widget>[
-                  for (final candidate in kReaderThemes)
-                    _ThemeChoice(
-                      candidate: candidate,
-                      selected: candidate.id == selected.id,
-                      darkChrome: theme.glassDark,
-                      fg: fg,
-                      labelScale: scale,
-                      onTap: () => onSelect(candidate),
-                    ),
-                ],
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 8.0;
+                  final columns = scale > 1.5 ? 3 : 4;
+                  final itemWidth =
+                      (constraints.maxWidth - gap * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: 10,
+                    children: <Widget>[
+                      for (final candidate in kReaderThemes)
+                        _ThemeChoice(
+                          candidate: candidate,
+                          selected: candidate.id == selected.id,
+                          darkChrome: theme.glassDark,
+                          fg: fg,
+                          width: itemWidth,
+                          onTap: () => onSelect(candidate),
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
           ),
@@ -612,7 +710,7 @@ class _ThemeChoice extends StatelessWidget {
     required this.selected,
     required this.darkChrome,
     required this.fg,
-    required this.labelScale,
+    required this.width,
     required this.onTap,
   });
 
@@ -620,7 +718,7 @@ class _ThemeChoice extends StatelessWidget {
   final bool selected;
   final bool darkChrome;
   final Color fg;
-  final double labelScale;
+  final double width;
   final VoidCallback onTap;
 
   @override
@@ -637,7 +735,7 @@ class _ThemeChoice extends StatelessWidget {
         onTap: onTap,
         radius: 32,
         child: SizedBox(
-          width: 56 + (labelScale - 1) * 10,
+          width: width,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -969,22 +1067,21 @@ class _GlassActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: Container(
-          height: height,
-          padding: padding,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            gradient: gradient,
-            color: color,
-          ),
-          child: child,
+    return _ChromePress(
+      onTap: onTap,
+      radius: radius,
+      pressedColor: Colors.white.withValues(alpha: 0.16),
+      pressedScale: 0.97,
+      child: Container(
+        height: height,
+        padding: padding,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: gradient,
+          color: color,
         ),
+        child: child,
       ),
     );
   }
@@ -1047,18 +1144,17 @@ class _ReaderProgressPillState extends State<ReaderProgressPill> {
             child: Semantics(
               button: true,
               label: l10n.readerQuickSettings,
-              child: Material(
-                color: Colors.transparent,
-                child: InkResponse(
-                  onTap: widget.onQuickSettings,
-                  radius: 20,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Lu.slidersHorizontal,
-                      size: 20,
-                      color: fg.withValues(alpha: 0.85),
-                    ),
+              child: _ChromePress(
+                onTap: widget.onQuickSettings,
+                circle: true,
+                radius: 20,
+                pressedColor: fg.withValues(alpha: 0.14),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Lu.slidersHorizontal,
+                    size: 20,
+                    color: fg.withValues(alpha: 0.85),
                   ),
                 ),
               ),

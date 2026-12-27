@@ -1219,6 +1219,7 @@ class AdminUsersSection extends ConsumerStatefulWidget {
 
 class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
   final ScrollController _scroll = ScrollController();
+  AdminListMode _mode = AdminListMode.list;
   String? _busyId;
   String? _expandedId;
 
@@ -1415,12 +1416,25 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
             KhatwaSpace.page,
             10,
           ),
-          child: AdminSearchField(
-            hint: l10n.adminDashSearchUsers,
-            onChanged: (value) {
-              if (_expandedId != null) setState(() => _expandedId = null);
-              unawaited(ref.read(appAdminUsersProvider.notifier).search(value));
-            },
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: AdminSearchField(
+                  hint: l10n.adminDashSearchUsers,
+                  onChanged: (value) {
+                    if (_expandedId != null) setState(() => _expandedId = null);
+                    unawaited(
+                      ref.read(appAdminUsersProvider.notifier).search(value),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              AdminViewToggle(
+                mode: _mode,
+                onChanged: (mode) => setState(() => _mode = mode),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -1441,6 +1455,35 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                 );
               }
               final footer = AdminListFooter(loading: page.loadingMore);
+              if (_mode == AdminListMode.grid) {
+                final columns = MediaQuery.sizeOf(context).width > 620 ? 3 : 2;
+                return GridView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(
+                    KhatwaSpace.page,
+                    0,
+                    KhatwaSpace.page,
+                    KhatwaSpace.subBottom,
+                  ),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    mainAxisExtent: 174,
+                  ),
+                  itemCount: page.items.length,
+                  itemBuilder: (context, index) {
+                    final user = page.items[index];
+                    final isMe = user.id == myId;
+                    return _UserCompactCard(
+                      key: ValueKey<String>('grid_${user.id}'),
+                      user: user,
+                      isMe: isMe,
+                      onTap: () => _viewProfile(user, isMe: isMe),
+                    );
+                  },
+                );
+              }
               return ListView.separated(
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(
@@ -1475,6 +1518,100 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _UserCompactCard extends StatelessWidget {
+  const _UserCompactCard({
+    required this.user,
+    required this.isMe,
+    required this.onTap,
+    super.key,
+  });
+
+  final AdminUserRow user;
+  final bool isMe;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    return Material(
+      color: t.card,
+      borderRadius: BorderRadius.circular(KhatwaRadii.card.r),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(KhatwaRadii.card.r),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            border: Border.all(color: t.line),
+            borderRadius: BorderRadius.circular(KhatwaRadii.card.r),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              KhatwaAvatar(
+                name: user.displayName,
+                backgroundColor: t.soft,
+                foregroundColor: t.pri,
+                imageUrl: user.avatarUrl,
+                size: 42,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Flexible(
+                    child: KhatwaFitName(
+                      isMe
+                          ? '${user.displayName} · ${l10n.adminDashYou}'
+                          : user.displayName,
+                      textAlign: TextAlign.center,
+                      minEffectiveFontSize: 10,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: t.ink,
+                      ),
+                    ),
+                  ),
+                  VerifiedOwnerBadge(userId: user.id, size: 15),
+                ],
+              ),
+              if (user.email != null && user.email!.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  user.email!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 10.5,
+                    color: t.muted,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 5,
+                runSpacing: 5,
+                children: <Widget>[
+                  AdminBadge(
+                    label: l10n.adminDashGroupsCount(user.groupsCount),
+                  ),
+                  AdminBadge(label: l10n.adminDashPagesCount(user.pagesRead)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

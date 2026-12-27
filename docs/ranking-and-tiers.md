@@ -44,10 +44,11 @@
   Weekly movement compares the live place with the current week's start-day
   (Saturday) snapshot, and monthly with the current month's start-day snapshot
   — from the beginning of the current season until now, never against the
-  previous week or month; on the season's first day there is no start-day
-  snapshot yet, so movement is 0. All-time keeps comparing with yesterday's
-  snapshot. Late writes and backfills refresh affected snapshots, and past-day
-  all-time snapshots are computed from that day's dated facts. Ties: metric,
+  previous week or month; if the exact start-day snapshot is missing, the
+  earliest snapshot inside the season is used instead of falsely reporting
+  «ثابت». All-time compares with the earliest recorded snapshot (app start).
+  Late writes and backfills refresh affected snapshots, and past-day all-time
+  snapshots are computed from that day's dated facts. Ties: metric,
   then active days, then pages, then shared `rank()`.
 - **Podium + rows + movement arrows** match the reference. The podium is used
   for every non-empty board (1, 2 or 3 people too; missing steps are empty

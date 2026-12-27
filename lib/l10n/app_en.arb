@@ -3668,5 +3668,11 @@
   "badgeInfoCurrent": "You hold it now",
   "badgeInfoLocked": "Not earned yet",
   "badgeInfoRemaining": "{count} to go",
-  "@badgeInfoRemaining": {"placeholders":{"count":{"type":"int"}}}
+  "@badgeInfoRemaining": {"placeholders":{"count":{"type":"int"}}},
+  "prayerBatteryPromptTitle": "Battery exemption for prayer widgets",
+  "prayerBatteryPromptSubtitle": "Your home-screen prayer widget needs regular updates. Allow Khatwa to run without restrictions.",
+  "prayerBatteryPromptPointWidget": "Keeps the widget countdown and times refreshed on time.",
+  "prayerBatteryPromptPointAlerts": "Lets prayer alerts arrive at the right time.",
+  "prayerBatteryPromptAllow": "Enable exemption",
+  "prayerBatteryPromptLater": "Later"
 }
