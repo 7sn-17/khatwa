@@ -13,7 +13,7 @@ import 'package:khatwa/data/repositories/profile_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
-import 'package:lucide_icons_flutter/lucide_icons_flutter.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeProfileRepository extends ProfileRepository {

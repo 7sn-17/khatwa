@@ -1178,7 +1178,7 @@ class _Pod extends StatelessWidget {
   }
 
   Widget _names(BuildContext context) {
-    final style = TextStyle(
+    const style = TextStyle(
       fontSize: 16,
       fontWeight: FontWeight.w700,
       color: Colors.white,

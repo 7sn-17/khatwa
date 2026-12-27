@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/verification_badge.dart';
@@ -160,7 +161,7 @@ Future<void> showVerificationBadgeNote(
   BuildContext context,
   VerificationBadgeTier tier,
 ) => showKhatwaDialog<void>(
-  context: context,
+  context,
   barrierLabel: AppLocalizations.of(context).close,
   builder: (_) => _VerificationBadgeNote(tier: tier),
 );
