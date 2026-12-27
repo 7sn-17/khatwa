@@ -401,9 +401,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   congratulations/nudges. Strings in `lib/l10n/*.arb` Arabic-first.
 - **Ranking screen:** header «؟» explains boards; periodic metric reads «نشاط
   اليوم»; podium names via `KhatwaFitName` (min 10px, up to 2 lines, ellipsis
-  last resort), gold «أنت» pill under the classification chips (never on the
-  podium name); ties at 1st/2nd/3rd use avatars-only steps with balanced avatar
-  heights and the same tied sheet; Ranking V2 podium for any non-empty board,
+  last resort); the only gold «أنت» badge is inside the in-flow «ترتيبك» card
+  (never on the podium or under the chips); ties at 1st/2nd/3rd use avatars-only
+  steps with balanced avatar heights and the same tied sheet; Ranking V2 podium
+  for any non-empty board,
   unit word+icon, finite rise + few subtle twinkling stars (reduce-motion
   static); flat period pill; my-rank card in-flow emerald radius 18 avatar 44
   no progress bar; chips guarded horizontal scroller; ranking defaults to all-time (first in the period switch: all-time, monthly, weekly).
