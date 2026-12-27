@@ -22,7 +22,7 @@ declare
   today date := (now() at time zone 'Asia/Damascus')::date;
   a_id uuid;
   bid_id uuid;
-  ptr int; st int; x int; y int; z int;
+  ptr int; st int; x int; y int; z int; ptr2 int; is_xfer boolean;
   pages_before int; points_before int; streak_before int;
   jr jsonb; raised text; report jsonb;
   s int; e int; ds int; de int;
@@ -229,6 +229,17 @@ begin
   values ('5.2 advanced pages are bidding ahead: 26-30',
     s = 26 and e = 30, format('%s-%s', s, e));
 
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ua)::text, true);
+  execute 'set local role authenticated';
+  select extra_pages, counted_pages, is_transfer into x, y, is_xfer
+  from public.group_bids(g3) where bidder_id = ua;
+  execute 'reset role';
+  insert into t_check (name, ok, detail)
+  values ('5.2b already-read pages show as completed bidding (15)',
+    x = 15 and y = 15 and is_xfer,
+    format('extra=%s counted=%s transfer=%s', x, y, is_xfer));
+
   -- Pages 1-25 were credited in ua's current cycle already: a new day must
   -- not re-credit them.
   delete from public.page_reads where user_id = ua;
@@ -254,12 +265,12 @@ begin
     where user_id = ua and day = today and page between 26 and 30;
   select count(*) into y from public.page_reads
     where user_id = ua and day = today and page <= 25;
-  select pages into z from public.global_points_days
+  select pages, extra_pages into z, ptr2 from public.global_points_days
     where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('5.3 only genuinely new pages 26-30 are credited',
-    x = 5 and y = 0 and z = 5,
-    format('new=%s old=%s pages_today=%s', x, y, z));
+    x = 5 and y = 0 and z = 5 and ptr2 = 0,
+    format('new=%s old=%s pages_today=%s extra=%s', x, y, z, ptr2));
 
   -- ===== 6. admin transfer notifies the oldest remaining member ==========
   -- ub owns g3 with ua (and uc joined later). ub leaves; ua (oldest) takes it.

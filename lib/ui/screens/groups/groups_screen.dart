@@ -599,17 +599,19 @@ class _EntranceState extends State<_Entrance>
     vsync: this,
     duration: const Duration(milliseconds: 250),
   );
+  Timer? _delayTimer;
 
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(widget.delay, () {
+    _delayTimer = Timer(widget.delay, () {
       if (mounted) _controller.forward();
     });
   }
 
   @override
   void dispose() {
+    _delayTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

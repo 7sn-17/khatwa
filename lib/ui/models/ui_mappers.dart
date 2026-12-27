@@ -252,8 +252,9 @@ TodayWirdView uiTodayWird({
   final rawFrom =
       wird?.startPage ?? (fallbackStart > 604 ? 604 : fallbackStart);
   final toPage = wird?.endPage ?? (fallbackEnd > 604 ? 604 : fallbackEnd);
-  final backlogLeading =
-      wird != null && rawFrom > 1 && rawFrom <= group.currentGroupPage;
+  final dueStart =
+      wird?.assignment?.dueStartPage ?? (group.currentGroupPage + 1);
+  final backlogLeading = wird != null && rawFrom > 1 && rawFrom < dueStart;
   final fromPage = backlogLeading ? rawFrom - 1 : rawFrom;
   final finished = wird?.isCompleted ?? false;
 
@@ -478,7 +479,7 @@ List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
   Iterable<GroupBid> bids,
 ) {
   for (final bid in bids) {
-    if (bid.isMe) {
+    if (bid.isMe && !bid.isTransfer) {
       final pending = bid.extraPages - bid.countedPages;
       return (
         id: bid.id,

@@ -20,6 +20,7 @@ class GroupBid {
     this.finishedAt,
     this.startPage,
     this.endPage,
+    this.isTransfer = false,
   });
 
   /// Decodes one `group_bids` row.
@@ -46,6 +47,7 @@ class GroupBid {
           : DateTime.parse(json['finished_at']! as String),
       startPage: (json['bid_start_page'] as num?)?.toInt(),
       endPage: (json['bid_end_page'] as num?)?.toInt(),
+      isTransfer: json['is_transfer'] == true,
     );
   }
 
@@ -86,4 +88,9 @@ class GroupBid {
 
   /// The last page the bid added, when the server reported it.
   final int? endPage;
+
+  /// A joiner's already-read pages ahead of the new group, shown as completed
+  /// bidding without points. It is display-only: the member's own bid controls
+  /// ignore it (the next real bid still edits/confirms normally).
+  final bool isTransfer;
 }
