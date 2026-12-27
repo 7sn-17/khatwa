@@ -301,3 +301,32 @@ tokens and the removed ornament.
   يتحرك بسلاسة. إتمام المجموعة يعرض `KhatwaCelebration` («أنهيته لليوم»)
   مرة واحدة لكل إتمام، قابلاً للإغلاق باللمس، ويحترم تقليل الحركة
   (`MediaQuery.disableAnimations`) وإعداد «تقليل التأثيرات».
+
+
+## 2026-12-27 — real Athkari card font + many free faces
+
+* **Default font is now the exact Athkari 4.0.10 reading font.** Extracted
+  from `assets/fonts/muhannad_font.ttf` in the Athkari XAPK: 662,796 bytes,
+  SHA-256 `68829f7a70d33aa589ef42c42a22e100f6a388be9c08ad79174de65b7004e83e`,
+  Flutter family `Muhannad` (label «مهند»). Its internal family/PostScript name
+  is still **Droid Naskh Shift Alt** (Regular, Version 1.10, designer Pascal
+  Zoghbi, © 2010 Google), but this is a different, larger build than the AOSP
+  SystemUI file Khatwa previously bundled; its own name table declares
+  **Apache License 2.0** (no standalone licence file exists in the Athkari
+  APK). Licence record: `assets/fonts/adhkar/muhannad/LICENSE.txt`.
+* **Athkari card settings replicated for the default `Muhannad` face:** main
+  text weight 400, line-height 1.6, `TextAlign.justify`, no letter spacing;
+  prefix `max(12, round(0.4 × (size − 20) + 14))` (14 at default size 20);
+  note size `max(11, round(0.3 × (size − 20) + 12))` (12 at 20), both scaling
+  with the chosen body size. Prefix uses the reading face; reference, note and prefix follow the chosen reading font; counters and all UI chrome stay in IBM Plex Sans Arabic. The
+  shared PNG follows the same default metrics. Existing faces keep their old
+  metrics unchanged (weight 500, height 1.7, centred, fixed 13.5/12 metadata).
+* **Existing fonts are kept and more free faces added.** The picker now lists
+  22 faces, shown to members only as neutral numbered names **خطوة 1 … خطوة 22**
+  (never the actual font names; the default Muhannad is خطوة 1). The 8 added
+  faces (Noto Kufi Arabic, Noto Sans Arabic, Rakkas, Lalezar, Harmattan,
+  Changa, Readex Pro, Kufam) are SIL OFL 1.1 from Google Fonts with `OFL.txt`
+  beside each TTF under `assets/fonts/adhkar/`.
+* Qumra/Qomra remains excluded (strictly commercial); the free faces above
+  replace it. The former About sources section was removed; licence copy stays
+  in the ARB strings for the website.

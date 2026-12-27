@@ -17,7 +17,7 @@ import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/fit_name.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -28,11 +28,11 @@ import 'package:material_ui/material_ui.dart';
 
 extension on RankingClassification {
   IconData get icon => switch (this) {
-    RankingClassification.pages => LucideIcons.list,
+    RankingClassification.pages => LucideIcons.fileText,
     RankingClassification.points => LucideIcons.star,
-    RankingClassification.khatmahs => LucideIcons.book,
+    RankingClassification.khatmahs => LucideIcons.bookOpenCheck,
     RankingClassification.streak => LucideIcons.flame,
-    RankingClassification.invitations => LucideIcons.users,
+    RankingClassification.invitations => LucideIcons.userPlus,
   };
 
   String unitLabel(AppLocalizations l10n) => switch (this) {
@@ -65,7 +65,7 @@ class RankingScreen extends ConsumerStatefulWidget {
 
 class _RankingScreenState extends ConsumerState<RankingScreen> {
   RankingClassification _classification = RankingClassification.points;
-  RankingPeriod _period = RankingPeriod.weekly;
+  RankingPeriod _period = RankingPeriod.allTime;
   Timer? _ticker;
   Duration _serverOffset = Duration.zero;
   DateTime _serverNow = DateTime.now();
@@ -116,6 +116,9 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
         RankingPeriod.allTime => l10n.rankAllTime,
       };
 
+  bool _isOnPodium(RankingBoardSnapshot snapshot) =>
+      snapshot.rows.any((row) => row.isMe && row.place >= 1 && row.place <= 3);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -155,6 +158,12 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                   _ticker?.cancel();
                 }),
               ),
+              if (snapshot != null && _isOnPodium(snapshot)) ...[
+                const SizedBox(height: 8),
+                const Center(
+                  child: _YouPill(key: ValueKey<String>('ranking_you_pill')),
+                ),
+              ],
               if (_classification != RankingClassification.streak) ...[
                 const SizedBox(height: 10),
                 _SlidingPeriodSwitch(
@@ -355,6 +364,31 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   );
 }
 
+class _YouPill extends StatelessWidget {
+  const _YouPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC08A2E),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        l10n.rankingYouBadge,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          fontFamily: AppTheme.fontFamily,
+        ),
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({required this.onHelp});
 
@@ -390,7 +424,7 @@ class _Header extends StatelessWidget {
               child: SizedBox(
                 width: 42,
                 height: 42,
-                child: Icon(LucideIcons.helpCircle, size: 19, color: t.ink),
+                child: Icon(LucideIcons.circleHelp, size: 19, color: t.ink),
               ),
             ),
           ),
@@ -412,13 +446,17 @@ class _ClassificationChips extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     final chips = <(RankingClassification, String, IconData)>[
       (RankingClassification.points, l10n.rankPoints, LucideIcons.star),
-      (RankingClassification.pages, l10n.rankPages, LucideIcons.list),
-      (RankingClassification.khatmahs, l10n.rankKhatmahs, LucideIcons.book),
+      (RankingClassification.pages, l10n.rankPages, LucideIcons.fileText),
+      (
+        RankingClassification.khatmahs,
+        l10n.rankKhatmahs,
+        LucideIcons.bookOpenCheck,
+      ),
       (RankingClassification.streak, l10n.streak, LucideIcons.flame),
       (
         RankingClassification.invitations,
         l10n.globalSortInvitations,
-        LucideIcons.users,
+        LucideIcons.userPlus,
       ),
     ];
     return KhatwaHorizontalSwipeGuard(
@@ -498,7 +536,21 @@ class _SlidingPeriodSwitch extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final labels = [l10n.rankWeekly, l10n.rankMonthly, l10n.rankAllTime];
+    // General first: all-time is the default and sits first in reading order.
+    const order = <RankingPeriod>[
+      RankingPeriod.allTime,
+      RankingPeriod.monthly,
+      RankingPeriod.weekly,
+    ];
+    final labels = <String>[
+      for (final p in order)
+        switch (p) {
+          RankingPeriod.allTime => l10n.rankAllTime,
+          RankingPeriod.monthly => l10n.rankMonthly,
+          RankingPeriod.weekly => l10n.rankWeekly,
+        },
+    ];
+    final active = order.indexOf(period).clamp(0, order.length - 1);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -508,7 +560,7 @@ class _SlidingPeriodSwitch extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final segment = constraints.maxWidth / 3;
-          final right = segment * period.index;
+          final right = segment * active;
           return Stack(
             clipBehavior: Clip.none,
             children: [
@@ -537,10 +589,10 @@ class _SlidingPeriodSwitch extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         button: true,
-                        selected: i == period.index,
+                        selected: i == active,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => onChanged(RankingPeriod.values[i]),
+                          onTap: () => onChanged(order[i]),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4,
@@ -554,10 +606,10 @@ class _SlidingPeriodSwitch extends StatelessWidget {
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    fontWeight: i == period.index
+                                    fontWeight: i == active
                                         ? FontWeight.w700
                                         : FontWeight.w400,
-                                    color: i == period.index ? t.pri : t.ink,
+                                    color: i == active ? t.pri : t.ink,
                                     fontFamily: AppTheme.fontFamily,
                                   ),
                                 ),
@@ -614,23 +666,35 @@ class _Board extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final rows = snapshot.rows;
-    final top = rows.take(3).toList();
-    final rest = rows.skip(3).toList();
+    final podium = <int, List<RankingBoardRow>>{
+      1: <RankingBoardRow>[],
+      2: <RankingBoardRow>[],
+      3: <RankingBoardRow>[],
+    };
+    final rest = <RankingBoardRow>[];
+    for (final row in rows) {
+      if (row.place >= 1 && row.place <= 3) {
+        podium[row.place]!.add(row);
+      } else if (row.place > 3) {
+        rest.add(row);
+      }
+    }
+    final hasPodium = podium.values.any((entries) => entries.isNotEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (top.isNotEmpty)
+        if (hasPodium)
           _Podium(
-            first: top[0],
-            second: top.length > 1 ? top[1] : null,
-            third: top.length > 2 ? top[2] : null,
+            first: podium[1]!,
+            second: podium[2]!,
+            third: podium[3]!,
             topLine: _topLine(context),
             valueIcon: classification.icon,
             unitLabel: classification.unitLabel(l10n),
             onTap: onEntryTap,
           ),
         if (rest.isNotEmpty) ...[
-          if (top.isNotEmpty) const SizedBox(height: 10),
+          if (hasPodium) const SizedBox(height: 10),
           _RowsCard(
             rows: rest,
             valueIcon: classification.icon,
@@ -653,9 +717,9 @@ class _Podium extends StatefulWidget {
     required this.onTap,
   });
 
-  final RankingBoardRow first;
-  final RankingBoardRow? second;
-  final RankingBoardRow? third;
+  final List<RankingBoardRow> first;
+  final List<RankingBoardRow> second;
+  final List<RankingBoardRow> third;
   final String topLine;
   final IconData valueIcon;
   final String unitLabel;
@@ -730,10 +794,10 @@ class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
     required int order,
     required double height,
     required bool first,
-    required RankingBoardRow? entry,
+    required List<RankingBoardRow> entries,
   }) {
     final flex = first ? 115 : 100;
-    if (entry == null) {
+    if (entries.isEmpty) {
       return Expanded(
         flex: flex,
         child: SizedBox(height: height),
@@ -750,7 +814,7 @@ class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
             end: Offset.zero,
           ).animate(rise),
           child: _Pod(
-            entry: entry,
+            entries: entries,
             height: height,
             valueIcon: widget.valueIcon,
             unitLabel: widget.unitLabel,
@@ -800,7 +864,7 @@ class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(
-                    LucideIcons.clock,
+                    LucideIcons.hourglass,
                     size: 14,
                     color: Color(0xFFCFE6DA),
                   ),
@@ -826,21 +890,21 @@ class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
                 children: [
                   _slot(
                     order: 1,
-                    entry: widget.second,
+                    entries: widget.second,
                     height: 96,
                     first: false,
                   ),
                   const SizedBox(width: 6),
                   _slot(
                     order: 0,
-                    entry: widget.first,
+                    entries: widget.first,
                     height: 118,
                     first: true,
                   ),
                   const SizedBox(width: 6),
                   _slot(
                     order: 2,
-                    entry: widget.third,
+                    entries: widget.third,
                     height: 84,
                     first: false,
                   ),
@@ -856,7 +920,7 @@ class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
 
 class _Pod extends StatelessWidget {
   const _Pod({
-    required this.entry,
+    required this.entries,
     required this.height,
     required this.valueIcon,
     required this.unitLabel,
@@ -864,12 +928,12 @@ class _Pod extends StatelessWidget {
     this.first = false,
   });
 
-  final RankingBoardRow entry;
+  final List<RankingBoardRow> entries;
   final double height;
   final IconData valueIcon;
   final String unitLabel;
-  final bool first;
   final ValueChanged<RankingBoardRow> onTap;
+  final bool first;
 
   static const _metals = {
     1: [Color(0xFFFFD878), Color(0xFFA86F17)],
@@ -877,173 +941,438 @@ class _Pod extends StatelessWidget {
     3: [Color(0xFFEEAC7C), Color(0xFF8A4B24)],
   };
 
+  RankingBoardRow get entry => entries.first;
+
+  bool get _tied => entries.length > 1;
+
+  bool get _opensSheet => entries.length >= 3;
+
+  Future<void> _openSheet(BuildContext context) async {
+    final picked = await showTiedPodiumSheet(
+      context,
+      entries: entries,
+      place: entry.place,
+      valueIcon: valueIcon,
+    );
+    if (picked != null) onTap(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final metal = _metals[entry.place] ?? _metals[3]!;
-    final color = GroupLook.colorsFor(null, entry.userId).$1;
-    return Semantics(
-      button: true,
-      label: entry.displayName,
-      child: GestureDetector(
-        onTap: () => onTap(entry),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (first)
-              const Icon(LucideIcons.crown, size: 30, color: Color(0xFFFFD878)),
-            Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: metal),
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: KhatwaColors.hero, width: 2),
-                    ),
-                    child: KhatwaAvatar(
-                      name: entry.displayName,
-                      backgroundColor: color,
-                      imageUrl: entry.avatarUrl,
-                      size: first ? 74 : 54,
-                    ),
-                  ),
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (first)
+          const Icon(LucideIcons.crown, size: 30, color: Color(0xFFFFD878)),
+        _avatars(metal),
+        if (!_tied) ...<Widget>[
+          if (first) const SizedBox(height: 10),
+          _names(context),
+        ],
+        // A tied second/third step has no name; keep its avatars on the same
+        // visual line as the untied step instead of dropping below it.
+        if (_tied && !first) const SizedBox(height: 24),
+        const SizedBox(height: 8),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _tied
+              ? (_opensSheet ? () => _openSheet(context) : () => onTap(entry))
+              : null,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
                 ),
-                Positioned(
-                  bottom: -9,
-                  child: Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: metal),
-                    ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.18),
+                    Colors.white.withValues(alpha: 0.02),
+                  ],
+                ),
+                border: Border(top: BorderSide(color: metal[0], width: 3)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      '${entry.place}',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      '${entry.value}',
+                      style: TextStyle(
+                        fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1D1503),
+                        height: 1.1,
+                        color: metal[0],
                         fontFamily: AppTheme.fontFamily,
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Flexible(
-                  child: KhatwaFitName(
-                    entry.displayName,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      fontFamily: AppTheme.fontFamily,
-                      height: 1.25,
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          unitLabel,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFD8EBE3),
+                            fontFamily: AppTheme.fontFamily,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          valueIcon,
+                          size: 11,
+                          color: const Color(0xFFD8EBE3),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                VerifiedOwnerBadge(userId: entry.userId, size: 16),
-              ],
+                ],
+              ),
             ),
-            if (entry.isMe)
-              Container(
-                margin: const EdgeInsets.only(top: 3),
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFC08A2E),
-                  borderRadius: BorderRadius.circular(20),
-                ),
+          ),
+        ),
+      ],
+    );
+    if (!_tied) {
+      return Semantics(
+        button: true,
+        label: entry.displayName,
+        child: GestureDetector(onTap: () => onTap(entry), child: content),
+      );
+    }
+    if (_opensSheet) {
+      return Semantics(
+        button: true,
+        label: l10n.rankTiedTitle(entry.place),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _openSheet(context),
+          child: content,
+        ),
+      );
+    }
+    return content;
+  }
+
+  Widget _avatars(List<Color> metal) {
+    final visible = entries.length <= 3 ? entries : entries.take(2).toList();
+    final bubbleCount = entries.length > 3 ? entries.length - 2 : 0;
+    final slotCount = visible.length + (bubbleCount > 0 ? 1 : 0);
+    final avatarSize = !_tied
+        ? (first ? 74.0 : 54.0)
+        : slotCount >= 3
+        ? (first ? 50.0 : 40.0)
+        : (first ? 62.0 : 46.0);
+    final outer = avatarSize + 10;
+    final step = avatarSize * 0.5;
+    final totalWidth = outer + (slotCount - 1) * step;
+    final circles = <Widget>[];
+    for (var i = 0; i < visible.length; i++) {
+      final item = visible[i];
+      final color = GroupLook.colorsFor(null, item.userId).$1;
+      Widget circle = Container(
+        width: outer,
+        height: outer,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(colors: metal),
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: KhatwaColors.hero, width: 2),
+          ),
+          child: KhatwaAvatar(
+            name: item.displayName,
+            backgroundColor: color,
+            imageUrl: item.avatarUrl,
+            size: avatarSize,
+          ),
+        ),
+      );
+      if (!_opensSheet) {
+        circle = GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onTap(item),
+          child: circle,
+        );
+      }
+      circles.add(
+        Positioned(
+          left: i * step,
+          top: 0,
+          child: KeyedSubtree(
+            key: ValueKey<String>('podium_avatar_${item.userId}'),
+            child: circle,
+          ),
+        ),
+      );
+    }
+    if (bubbleCount > 0) {
+      circles.add(
+        Positioned(
+          left: visible.length * step,
+          top: 0,
+          child: Container(
+            width: outer,
+            height: outer,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: metal),
+            ),
+            child: Container(
+              width: avatarSize,
+              height: avatarSize,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: KhatwaColors.hero,
+                border: Border.all(color: metal[0], width: 1.5),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Text(
-                  l10n.rankingYouBadge,
+                  '+$bubbleCount',
                   style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                     color: Colors.white,
                     fontFamily: AppTheme.fontFamily,
                   ),
                 ),
               ),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: height),
+            ),
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      width: totalWidth,
+      height: outer + 10,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final circle in circles) circle,
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: Center(
               child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 10,
-                ),
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.18),
-                      Colors.white.withValues(alpha: 0.02),
-                    ],
-                  ),
-                  border: Border(top: BorderSide(color: metal[0], width: 3)),
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: metal),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${entry.value}',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          height: 1.1,
-                          color: metal[0],
-                          fontFamily: AppTheme.fontFamily,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            unitLabel,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFFD8EBE3),
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            valueIcon,
-                            size: 11,
-                            color: const Color(0xFFD8EBE3),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  '${entry.place}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1D1503),
+                    fontFamily: AppTheme.fontFamily,
+                  ),
                 ),
               ),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _names(BuildContext context) {
+    const style = TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+      fontFamily: AppTheme.fontFamily,
+      height: 1.25,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Flexible(child: KhatwaFitName(entry.displayName, style: style)),
+        VerificationBadge(userId: entry.userId, size: 16),
+      ],
+    );
+  }
+}
+
+Future<RankingBoardRow?> showTiedPodiumSheet(
+  BuildContext context, {
+  required List<RankingBoardRow> entries,
+  required int place,
+  required IconData valueIcon,
+}) {
+  return showKhatwaModalBottomSheet<RankingBoardRow>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) {
+      final t = KhatwaTokens.of(sheetContext);
+      final l10n = AppLocalizations.of(sheetContext);
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.82,
+            ),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+              decoration: BoxDecoration(
+                color: t.card,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: t.line),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: t.muted.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.rankTiedTitle(place),
+                    textAlign: TextAlign.center,
+                    style: KhatwaText.dialogTitle(t.ink),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.rankTiedHint,
+                    textAlign: TextAlign.center,
+                    style: KhatwaText.body(t.muted),
+                  ),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: <Widget>[
+                          for (final item in entries)
+                            _TiedPodiumRow(
+                              key: ValueKey<String>('tied_${item.userId}'),
+                              entry: item,
+                              valueIcon: valueIcon,
+                              onTap: () => Navigator.of(sheetContext).pop(item),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _TiedPodiumRow extends StatelessWidget {
+  const _TiedPodiumRow({
+    required this.entry,
+    required this.valueIcon,
+    required this.onTap,
+    super.key,
+  });
+
+  final RankingBoardRow entry;
+  final IconData valueIcon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = KhatwaTokens.of(context);
+    final color = GroupLook.colorsFor(null, entry.userId).$1;
+    return Semantics(
+      button: true,
+      label: entry.displayName,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+          child: Row(
+            children: <Widget>[
+              SizedBox(
+                width: 26,
+                child: Text(
+                  '${entry.place}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: t.muted,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              KhatwaAvatar(
+                name: entry.displayName,
+                backgroundColor: color,
+                imageUrl: entry.avatarUrl,
+                size: 44,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: KhatwaFitName(
+                        entry.displayName,
+                        textAlign: TextAlign.start,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: t.ink,
+                          fontFamily: AppTheme.fontFamily,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                    VerificationBadge(userId: entry.userId, size: 17),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _MetricValue(
+                value: entry.value,
+                icon: valueIcon,
+                iconColor: t.gold,
+                valueColor: t.pri,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1255,29 +1584,21 @@ class _RankRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                        VerifiedOwnerBadge(userId: entry.userId, size: 17),
+                        VerificationBadge(userId: entry.userId, size: 17),
                       ],
                     ),
                     const SizedBox(height: 1),
                     Row(
                       children: [
-                        if (movement > 0)
-                          Transform.rotate(
-                            angle: math.pi,
-                            child: Icon(
-                              LucideIcons.arrowDown,
-                              size: 12,
-                              color: moveColor,
-                            ),
-                          )
-                        else
-                          Icon(
-                            movement < 0
-                                ? LucideIcons.arrowDown
-                                : LucideIcons.minus,
-                            size: 12,
-                            color: moveColor,
-                          ),
+                        Icon(
+                          movement > 0
+                              ? LucideIcons.arrowUp
+                              : movement < 0
+                              ? LucideIcons.arrowDown
+                              : LucideIcons.minus,
+                          size: 12,
+                          color: moveColor,
+                        ),
                         const SizedBox(width: 2),
                         Flexible(
                           child: Text(
@@ -1457,7 +1778,7 @@ class _MyRankCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      VerifiedOwnerBadge(userId: userId, size: 15),
+                      VerificationBadge(userId: userId, size: 15),
                     ],
                   ),
                   const SizedBox(height: 1),

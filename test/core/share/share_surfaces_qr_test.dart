@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/media/png_check.dart';
 import 'package:khatwa/core/share/share_qr_badge.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_share_image.dart';
 import 'package:khatwa/features/mushaf/presentation/share_ayah_card.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -90,8 +91,8 @@ void main() {
       () => MushafAyahCard.render(
         glyphs: 'قل هو الله أحد',
         fontFamily: 'IBM Plex Sans Arabic',
-        reference: 'سورة الإخلاص',
-        slogan: 'رفيقك لقراءة القرآن',
+        reference: 'الإخلاص 1',
+        theme: readerThemeGreen,
         directoryProvider: () async => dir,
       ),
     );
@@ -101,6 +102,21 @@ void main() {
     expect(width, MushafAyahCard.width.round());
     expect(height, greaterThanOrEqualTo(MushafAyahCard.minHeight));
     expect(file.path, endsWith('/share/khatwa-ayah.png'));
+  });
+
+  test('the ayah card follows every reader appearance with a tiny QR', () {
+    expect(MushafAyahCard.qrSize, lessThan(100));
+    expect(kReaderThemes, hasLength(16));
+    for (final theme in kReaderThemes) {
+      expect(MushafAyahCard.backgroundFor(theme), theme.bg, reason: theme.id);
+      expect(MushafAyahCard.inkFor(theme), theme.ink, reason: theme.id);
+      expect(MushafAyahCard.accentFor(theme), theme.accent, reason: theme.id);
+      expect(
+        MushafAyahCard.qrPaletteFor(theme),
+        theme.isDark ? ShareQrPalette.dark : ShareQrPalette.khatwa,
+        reason: theme.id,
+      );
+    }
   });
 
   testWidgets('the page share is the clean page with no footer or QR', (

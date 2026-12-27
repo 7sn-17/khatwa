@@ -17,8 +17,28 @@ class AdhkarFontOption {
 
 /// The bundled adhkar text fonts, in picker order. The first is the default.
 const List<AdhkarFontOption> kAdhkarFontOptions = <AdhkarFontOption>[
-  AdhkarFontOption(family: AdhkarStyles.arabicFontFamily, label: 'أميري'),
-  AdhkarFontOption(family: AdhkarStyles.uiFontFamily, label: 'خطوة'),
+  AdhkarFontOption(family: AdhkarStyles.arabicFontFamily, label: 'خطوة 1'),
+  AdhkarFontOption(family: 'DroidNaskhShiftAlt', label: 'خطوة 2'),
+  AdhkarFontOption(family: 'NotoNaskhArabic', label: 'خطوة 3'),
+  AdhkarFontOption(family: 'ScheherazadeNew', label: 'خطوة 4'),
+  AdhkarFontOption(family: 'Lateef', label: 'خطوة 5'),
+  AdhkarFontOption(family: 'Amiri', label: 'خطوة 6'),
+  AdhkarFontOption(family: 'ArefRuqaa', label: 'خطوة 7'),
+  AdhkarFontOption(family: 'ReemKufi', label: 'خطوة 8'),
+  AdhkarFontOption(family: 'ElMessiri', label: 'خطوة 9'),
+  AdhkarFontOption(family: 'Tajawal', label: 'خطوة 10'),
+  AdhkarFontOption(family: 'Almarai', label: 'خطوة 11'),
+  AdhkarFontOption(family: 'Cairo', label: 'خطوة 12'),
+  AdhkarFontOption(family: 'Mirza', label: 'خطوة 13'),
+  AdhkarFontOption(family: 'NotoKufiArabic', label: 'خطوة 14'),
+  AdhkarFontOption(family: 'NotoSansArabic', label: 'خطوة 15'),
+  AdhkarFontOption(family: 'Rakkas', label: 'خطوة 16'),
+  AdhkarFontOption(family: 'Lalezar', label: 'خطوة 17'),
+  AdhkarFontOption(family: 'Harmattan', label: 'خطوة 18'),
+  AdhkarFontOption(family: 'Changa', label: 'خطوة 19'),
+  AdhkarFontOption(family: 'ReadexPro', label: 'خطوة 20'),
+  AdhkarFontOption(family: 'Kufam', label: 'خطوة 21'),
+  AdhkarFontOption(family: AdhkarStyles.uiFontFamily, label: 'خطوة 22'),
 ];
 
 /// Resolves a stored family to a bundled option, or the default when the

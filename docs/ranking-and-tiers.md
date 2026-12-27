@@ -44,10 +44,11 @@
   Weekly movement compares the live place with the current week's start-day
   (Saturday) snapshot, and monthly with the current month's start-day snapshot
   — from the beginning of the current season until now, never against the
-  previous week or month; on the season's first day there is no start-day
-  snapshot yet, so movement is 0. All-time keeps comparing with yesterday's
-  snapshot. Late writes and backfills refresh affected snapshots, and past-day
-  all-time snapshots are computed from that day's dated facts. Ties: metric,
+  previous week or month; if the exact start-day snapshot is missing, the
+  earliest snapshot inside the season is used instead of falsely reporting
+  «ثابت». All-time compares with the earliest recorded snapshot (app start).
+  Late writes and backfills refresh affected snapshots, and past-day all-time
+  snapshots are computed from that day's dated facts. Ties: metric,
   then active days, then pages, then shared `rank()`.
 - **Podium + rows + movement arrows** match the reference. The podium is used
   for every non-empty board (1, 2 or 3 people too; missing steps are empty
@@ -191,10 +192,11 @@ a value sits on its own line under its label so a large system font wraps
 instead of clipping. The copy restates `docs/points-economy.md`; a number a
 screen *shows* is still the server's own.
 
-A podium name is drawn **alone** and ellipsised, with a small gold «أنت» pill
-underneath —
-the old `( أنت )` suffix took the width the name needed and cut long names in
-half.
+A podium name is drawn **alone** and ellipsised — the old `( أنت )` suffix took
+the width the name needed and cut long names in half. The caller's gold «أنت»
+pill no longer sits under the name/avatar on the podium (it lifted that step
+and broke the alignment); it now sits under the classification chips row that
+carries the icon and category type, above the period switch.
 
 `get_global_leaderboard(sort_by, period, limit, offset)` answers all three, and
 `my_global_rank` answers the caller's own line so the «ترتيبك» card never claims
@@ -239,7 +241,8 @@ with the reporter, and that report reaches the app admin only
    «N ختمة». Switch to «السلسلة» and «الدعوات»: each re-orders and shows its own
    metric.
 4. A long name on the podium shows its own ellipsis, with the gold «أنت» pill
-   underneath your own name — never a name cut short by a bracket.
+   under the classification chips row — never under your podium name — and
+   tied steps at 1st/2nd/3rd show balanced overlapping avatars without names.
 5. Tap a row on the app-wide board: the profile opens with no «شجّعه», and
    offers «أبلغ عنه» instead — the form opens, and sending it confirms.
 6. Switch the scope to your group and tap a member who has not finished: the
@@ -248,3 +251,44 @@ with the reporter, and that report reaches the app admin only
 8. Your own profile shows «الختمات المكتملة» beside pages, points and freezes.
 9. In a group above 30 members, a member finishing does not update the roster by
    itself; a pull does.
+
+## 2026-12-27 — tied podium
+
+- Ranking board rows are grouped by the server's `place` (competition ranking
+  from the shared `rank()`: ties keep the same place and the next place skips,
+  e.g. two tied at 1st → next is 3rd). The podium groups every row whose
+  `place` is 1–3 on its own step; tied users never sit on a higher step.
+- A tied step shows overlapping avatars (up to three circles, then a `+N`
+  bubble), with the rank medal below. Names show on one line if they fit;
+  otherwise one name per line, with each name's verification badge.
+- Three or more tied on a step open a bottom sheet listing each member as a
+  row (avatar + name + value); tapping a row opens that member's profile. Two
+  tied users remain individually tappable.
+- Rows below the podium start after place 3, and rows plus the in-flow
+  «ترتيبك» card keep the server's own place numbers.
+
+
+## 2026-12-27 round 3 — dense ranks and tied podium without names
+
+- Places now use dense ranking: tied members share a rank and the next
+distinct rank is the next number (three tied at 1st → next is 2nd), applied
+consistently in `get_ranking_board`, `my_ranking_position` and
+`snapshot_ranking_places`.
+- Tied podium steps show overlapping avatars only (no names, which cluttered
+the podium); single-member podium steps keep their name and badge. Tapping a
+tied avatar still opens the profile (2) or tied-member sheet (3+).
+- Visual balance on the podium: second/third avatars sit closer to their name
+  (gap lowered) so a tied first step's avatars no longer appear lower than the
+  neighbours; tied second/third steps reserve the hidden-name space so they
+  stay on the same visual line as untied second/third instead of dropping below
+  the next step. Ties are handled the same way at every podium step (1st, 2nd
+  and 3rd); rows below the podium stay as they are.
+- The caller's gold «أنت» pill sits under the classification chips (the row
+  with the category icon and type), never under a podium name.
+
+
+## 2026-12-27 round 3 — default period all-time
+
+The ranking opens on **كل الأوقات** (general) by default for every
+classification (streak remains all-time only), and the period switch order is
+كل الأوقات، شهري، أسبوعي.

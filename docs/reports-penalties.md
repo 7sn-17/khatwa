@@ -96,16 +96,20 @@ A companion to reset for corrections that are not zero: `admin_adjust_user_total
 points total, in either direction:
 
 - **Pages reduction** removes the newest credited `page_reads` and recomputes
-  the touched days. With `auto_points` on, points follow that recompute; with
-  it off the member's points are preserved (or set explicitly by a points
-  target). Additions and points-only changes are durable `member_adjustments`
-  rows, folded into rankings by `adjusted_global_points_days`, `global_totals`,
-  `my_totals`, `user_points_balance`, `my_points_sources` and
-  `admin_users_list`.
-- Every call rolls back atomically on refusal (`insufficient_pages`,
-  `invalid_target`, `nothing_changed`, `auto_points_requires_page_reduction`,
+  the touched days; any residual historical pages that predate `page_reads` are
+  carried by a durable negative `member_adjustments` row (so the old
+  `insufficient_pages` failure is gone for every non-negative target). With
+  `auto_points` on, points follow that recompute and remaining page-earned
+  points are reduced proportionally for the residual; with it off the member's
+  points are preserved (or set explicitly by a points target). Additions and
+  points-only changes are durable `member_adjustments` rows, folded into
+  rankings by `adjusted_global_points_days`, `global_totals`, `my_totals`,
+  `user_points_balance`, `my_points_sources` and `admin_users_list`.
+- Every call rolls back atomically on refusal (`invalid_target`,
+  `nothing_changed`, `auto_points_requires_page_reduction`,
   `invalid_adjustment`), and a global reset clears the adjustments.
-- Migration `20261226100000_admin_adjust_user_totals.sql`; test
+- Migration `20261226100000_admin_adjust_user_totals.sql` (refined by
+  `20261227010000_feedback_round.sql`); test
   `supabase/tests/admin_adjust_user_totals.sql`.
 
 ## The sanction ladder — decided and built (owner, 2026-12-15)
@@ -247,3 +251,19 @@ name-only. The server's `member_profile_summary` still carries the existing
 `penalties`/`capabilities` shape for the admin/security contracts and the
 existing SQL suites; the app simply does not render it in the profile. Reports
 still open from the profile's red «أبلغ عن هذا العضو» button.
+
+
+### 2026-12-27 — historical pages reduction and admin users ordering
+
+* `remove_latest_credited_pages` removes the newest credited `page_reads` and
+  recomputes touched days, but no longer raises when historical pages predate
+  `page_reads`. `admin_adjust_user_totals` carries any residual reduction as a
+  durable negative `member_adjustments` row, so reducing a member with only
+  historical pages (for example 10 → 5) succeeds and keeps every total/ranking
+  read consistent; auto-points also reduces remaining page-earned points for
+  the residual proportionally. Covered by `admin_adjust_user_totals.sql`.
+* `admin_users_list` orders by account creation time (newest account first),
+  not last sign-in. The app-admin users section now has the same list/grid
+  toggle as groups; grid cards show avatar/name/email/counts and open the
+  member profile.
+* Migration: `20261227010000_feedback_round.sql`.

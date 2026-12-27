@@ -54,7 +54,7 @@ refused by every RPC inside the dashboard whatever the screen shows.
 ☰  الإحصائيات                    (the panel slides aside to reveal:)
      ├ الإحصائيات        hero khatmahs, users/groups pair, wide pages card + updated_at
      ├ المجموعات         search + list/grid, one card per group
-     ├ المستخدمون        search + newest-first compact rows; actions expand on tap
+     ├ المستخدمون        search + list/grid; newest account first; actions expand on tap
      ├ طلبات زيادة الأعضاء  filter: الكل / قيد الانتظار / تم البتّ
      └ إرسال إشعار       one channel, one audience, one preview
 ```
@@ -107,7 +107,7 @@ these notifications are delivered, not merely queued — there is no blocker.
 | `admin_member_limit_requests(status, group, exclude)` | the pending badge (once per dashboard open) and the requests section | ≤100 rows, two joins, oldest first, carrying the group's **cached** member count so a card never counts |
 | `admin_stats_get()` | the statistics section | **one row** of `admin_stats`; no scan of the reading history |
 | `admin_groups_list(search, limit, offset)` | the groups section, once per search/page | ≤50 rows, one join, reading `groups.member_count` instead of a count per row |
-| `admin_users_list(search, limit, offset)` | the users section, once per search/page | ≤50 rows, ordered by latest sign-in (`coalesce(auth.users.last_sign_in_at, profiles.created_at)`) descending, with the group counts and page totals for that page only |
+| `admin_users_list(search, limit, offset)` | the users section, once per search/page | ≤50 rows, ordered by account creation (`profiles.created_at`) descending, with the group counts and page totals for that page only |
 | `admin_group_members(group)` | only when a group is opened | one group's roster, ≤50 rows |
 | `admin_set_group_limit(group, limit)` | a limit override | one update + one audit row, returning the settled numbers so the card updates **in place** |
 
@@ -126,8 +126,7 @@ admin screen once showed initials where every other screen showed the photo.
 No Realtime, no polling, and no timer anywhere. The dashboard reads the pending
 count when it opens, a section reads its own data the first time it is shown and
 keeps it for the session, and the groups list/grid toggle plus the request
-filters cost **nothing** — they filter what is already loaded. «المستخدمون» is a
-single compact-row list (no grid toggle): avatar, name, email and the two counts
+filters cost **nothing** — they filter what is already loaded. «المستخدمون» has the same list/grid toggle as groups: list rows expand actions on tap; grid cards show avatar, name, email and the two counts and open the profile
 only; tapping a row smoothly reveals its four actions underneath (view profile,
 warning, phone/IP ban, account deletion) and tapping again — or opening another
 row — collapses it, so only one row is expanded at a time. Search still runs on
@@ -289,7 +288,7 @@ Two signed-in accounts (the app admin's, and a normal one) and one group:
    waiting and opens the requests section. Light/dark and a large system font
    both read without clipping.
 4. Search waits for a typing pause; the groups list/grid toggle reloads nothing
-   and keeps the scroll position; the users list is newest-first with compact
+   and keeps the scroll position; the users list is newest-account-first with compact
    rows, tap reveals the four actions smoothly under only that row, tapping
    again collapses, and search still works on the sorted list.
 5. A group's limit can be raised with the stepper (never below its member count)
@@ -303,3 +302,11 @@ Two signed-in accounts (the app admin's, and a normal one) and one group:
 8. Broadcast: the preview follows the chosen channel; in-app pops once on the next
    entry and never again; push arrives as a system notification.
 
+
+## 2026-12-27 — manual verification badges
+
+The «المستخدمون» expanded row adds gray (admin/moderator) and blue
+(trusted/supporter) verification toggles for non-owner members. Tapping a
+selected badge clears it (`none`); the owner row shows gold and is not toggled.
+Writes call `admin_set_verification_badge`, update the row in place, and
+invalidate the shared server badge map. See `docs/owner-verification-badge.md`.

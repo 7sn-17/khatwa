@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/tafsir_providers.dart';
 import 'package:khatwa/features/mushaf/data/qcf_data.dart';
+import 'package:khatwa/features/mushaf/data/qcf_text_index.dart';
 import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/data/tafsir_source.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_glass_sheet.dart';
@@ -94,27 +95,40 @@ String tafsirShareText({
   final source = manifest?.byId(sourceId ?? '');
   final book = source?.shortNameFor(arabic: arabic) ?? '';
   final buffer = StringBuffer()
-    ..writeln('$name ${entry.ayah}')
-    ..writeln(entry.text)
+    ..writeln(l10n.tafsirShareHeader(name, '${entry.ayah}'))
+    ..writeln()
+    ..writeln('﴿${entry.text.trim()}﴾')
     ..writeln();
   if (book.isNotEmpty) {
     buffer
-      ..writeln(book)
+      ..writeln(l10n.tafsirShareBook(book))
+      ..writeln(entry.tafsir ?? l10n.tafsirMissing)
+      ..writeln();
+  } else {
+    buffer
+      ..writeln(entry.tafsir ?? l10n.tafsirMissing)
       ..writeln();
   }
-  buffer.writeln(entry.tafsir ?? l10n.tafsirMissing);
-  if (source != null) {
-    buffer
-      ..writeln()
-      ..writeln(
-        l10n.tafsirEdition(
-          source.publisherFor(arabic: arabic),
-          source.editionFor(arabic: arabic),
-        ),
-      )
-      ..writeln(l10n.tafsirAttribution);
-  }
+  buffer.write(l10n.tafsirShareFooter);
   return buffer.toString().trim();
+}
+
+/// The ayah card's font size, scaled smoothly down as the ayah gets longer.
+///
+/// Short ayahs keep the approved 27.5; between 40 and 340 characters the size
+/// eases (smoothstep) down to 16 so long ayahs (Al-Baqarah 212, Ayat al-Kursi,
+/// 2:282) wrap into fewer, more compact lines. The system text scale still
+/// applies on top, so large system fonts are respected without ever clipping.
+double tafsirAyahFontSize(String text) {
+  const full = 27.5;
+  const compact = 16.0;
+  const start = 40.0;
+  const end = 340.0;
+  final length = text.trim().runes.length.toDouble();
+  if (length <= start) return full;
+  final t = ((length - start) / (end - start)).clamp(0.0, 1.0);
+  final eased = t * t * (3 - 2 * t);
+  return full - (full - compact) * eased;
 }
 
 /// The tafsir sheet: ONE ayah at a time, in the approved v4 composition.
@@ -143,16 +157,23 @@ class TafsirSheet extends ConsumerStatefulWidget {
 class _TafsirSheetState extends ConsumerState<TafsirSheet> {
   TafsirManifest? _manifest;
   String? _sourceId;
-  List<TafsirAyah>? _entries;
-  bool _failed = false;
+  List<QcfAyah>? _ayahs;
+  final Map<String, TafsirAyah> _cache = <String, TafsirAyah>{};
+  String? _location;
   int _index = 0;
+  late int _currentPage;
+  Map<int, List<String>> _pageLocations = const <int, List<String>>{};
+  bool _loading = false;
+  bool _failed = false;
 
-  /// Guards against a slow read of one book landing after another was picked.
+  /// Guards against a slow read of one book/ayah landing after another was
+  /// picked.
   int _token = 0;
 
   @override
   void initState() {
     super.initState();
+    _currentPage = widget.page;
     unawaited(_open());
   }
 
@@ -161,85 +182,218 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
     try {
       final manifest = await ref.read(tafsirStoreProvider).manifest();
       if (!mounted || token != _token) return;
+      // Show the selected ayah's tafsir immediately; the full Quran index is
+      // loaded in the background so an unavailable/slow pack never blocks the
+      // sheet. Until then the page's own ayahs remain navigable.
+      final fallback = <QcfAyah>[
+        for (final location in widget.locations)
+          QcfAyah(location: location, text: '', page: widget.page),
+      ];
+      final initial = fallback.first;
       setState(() {
         _manifest = manifest;
         _sourceId = manifest.defaultSource?.id;
+        _ayahs = fallback;
+        _index = 0;
+        _location = initial.location;
+        _failed = false;
       });
-      await _read(token);
+      unawaited(_loadFullIndex(token, fallback));
+      await _loadLocation(token, initial);
     } on Object {
       _fail(token);
     }
   }
 
-  Future<void> _read(int token) async {
-    final sourceId = _sourceId;
-    if (!mounted || token != _token) return;
-    if (sourceId == null) {
-      setState(() => _entries = const <TafsirAyah>[]);
-      return;
-    }
-    setState(() {
-      _entries = null;
-      _failed = false;
-    });
-    final store = ref.read(tafsirStoreProvider);
-    final data = ref.read(qcfRuntimeProvider).value?.data;
-    final entries = <TafsirAyah>[];
+  /// Replaces the page-local fallback list with the whole Quran's ayah order
+  /// once the bundled pack index is ready, keeping the current ayah selected.
+  Future<void> _loadFullIndex(int token, List<QcfAyah> fallback) async {
     try {
-      for (final location in widget.locations) {
-        final parts = location.split(':');
-        final surah = int.parse(parts.first);
-        final ayah = int.parse(parts.last);
-        final words = data == null
-            ? const <QcfAyahWord>[]
-            : await data.ayahWords(location, nearPage: widget.page);
-        entries.add(
-          TafsirAyah(
-            location: location,
-            surah: surah,
-            ayah: ayah,
-            words: words,
-            tafsir: await store.ayah(sourceId, surah, ayah),
-            note: await store.note(sourceId, surah, ayah),
-          ),
-        );
+      final runtime = await ref.read(qcfRuntimeProvider.future);
+      final ayahs = await runtime.index.ensure();
+      final pageLocations = await runtime.index.pageLocations();
+      if (!mounted || token != _token || ayahs.isEmpty) return;
+      final current = _location;
+      var index = current == null
+          ? -1
+          : ayahs.indexWhere((ayah) => ayah.location == current);
+      if (index < 0) {
+        for (final wanted in widget.locations) {
+          index = ayahs.indexWhere((ayah) => ayah.location == wanted);
+          if (index >= 0) break;
+        }
+      }
+      if (index < 0) return;
+      setState(() {
+        _ayahs = ayahs;
+        _pageLocations = pageLocations;
+        _index = index;
+        if (current == null || ayahs[index].location == current) {
+          _location = ayahs[index].location;
+        }
+        final pageList = pageLocations[_currentPage];
+        if (pageList == null || !pageList.contains(ayahs[index].location)) {
+          _currentPage = ayahs[index].page;
+        }
+      });
+      // The fallback entry had no ayah words; refresh it with real words now
+      // that the pack is available.
+      if (_location == ayahs[index].location && _cache.containsKey(_location)) {
+        final existing = _cache[_location!]!;
+        if (existing.words.isEmpty) {
+          _cache.remove(_location);
+          await _loadLocation(token, ayahs[index]);
+        }
       }
     } on Object {
-      _fail(token);
+      // Keep the page-local fallback navigation.
+      if (fallback.isEmpty) return;
+    }
+  }
+
+  Future<TafsirAyah> _buildEntry(QcfAyah ayah, String? sourceId) async {
+    final parts = ayah.location.split(':');
+    final surah = int.parse(parts.first);
+    final number = int.parse(parts.last);
+    final store = ref.read(tafsirStoreProvider);
+    final data = ref.read(qcfRuntimeProvider).value?.data;
+    final words = data == null
+        ? const <QcfAyahWord>[]
+        : await data.ayahWords(ayah.location, nearPage: ayah.page);
+    return TafsirAyah(
+      location: ayah.location,
+      surah: surah,
+      ayah: number,
+      words: words,
+      tafsir: sourceId == null
+          ? null
+          : await store.ayah(sourceId, surah, number),
+      note: sourceId == null ? null : await store.note(sourceId, surah, number),
+    );
+  }
+
+  Future<void> _loadLocation(int token, QcfAyah ayah) async {
+    if (!mounted || token != _token) return;
+    if (_cache.containsKey(ayah.location)) {
+      setState(() {
+        _loading = false;
+        _failed = false;
+      });
       return;
     }
-    if (!mounted || token != _token) return;
     setState(() {
-      _entries = entries;
-      if (_index >= entries.length) _index = 0;
+      _loading = true;
+      _failed = false;
     });
+    try {
+      final entry = await _buildEntry(ayah, _sourceId);
+      if (!mounted || token != _token) return;
+      setState(() {
+        _cache[ayah.location] = entry;
+        _loading = false;
+      });
+    } on Object {
+      _fail(token);
+    }
   }
 
   void _fail(int token) {
     if (!mounted || token != _token) return;
     setState(() {
       _failed = true;
-      _entries = null;
+      _loading = false;
     });
   }
 
   void _pick(TafsirSource source) {
     if (_sourceId == source.id) return;
-    setState(() => _sourceId = source.id);
-    unawaited(_read(++_token));
+    setState(() {
+      _sourceId = source.id;
+      _cache.clear();
+    });
+    final ayah = _currentAyah;
+    if (ayah == null) return;
+    unawaited(_loadLocation(++_token, ayah));
   }
 
-  void _selectAyah(int index) {
-    final entries = _entries;
-    if (entries == null || index < 0 || index >= entries.length) return;
-    if (index == _index) return;
-    setState(() => _index = index);
+  QcfAyah? get _currentAyah {
+    final ayahs = _ayahs;
+    if (ayahs == null || ayahs.isEmpty) return null;
+    return ayahs[_index.clamp(0, ayahs.length - 1)];
   }
 
   TafsirAyah? get _current {
-    final entries = _entries;
-    if (entries == null || entries.isEmpty) return null;
-    return entries[_index.clamp(0, entries.length - 1)];
+    final location = _location;
+    if (location == null) return null;
+    return _cache[location];
+  }
+
+  void _selectAyah(QcfAyah ayah) {
+    final ayahs = _ayahs;
+    if (ayahs == null) return;
+    final index = ayahs.indexWhere((item) => item.location == ayah.location);
+    if (index < 0) return;
+    final pageList = _pageLocations[_currentPage];
+    final onCurrentPage = pageList == null
+        ? ayah.page == _currentPage
+        : pageList.contains(ayah.location);
+    setState(() {
+      _index = index;
+      _location = ayah.location;
+      if (!onCurrentPage) _currentPage = ayah.page;
+    });
+    final token = ++_token;
+    if (!_cache.containsKey(ayah.location)) {
+      unawaited(_loadLocation(token, ayah));
+    }
+  }
+
+  /// All ayah numbers printed on the page the current ayah belongs to.
+  List<QcfAyah> get _pageAyahs {
+    final ayahs = _ayahs;
+    final current = _currentAyah;
+    if (ayahs == null || current == null) return const <QcfAyah>[];
+    final locations = _pageLocations[_currentPage];
+    if (locations != null && locations.isNotEmpty) {
+      final byLocation = <String, QcfAyah>{
+        for (final ayah in ayahs) ayah.location: ayah,
+      };
+      final pageAyahs = <QcfAyah>[];
+      for (final location in locations) {
+        final ayah = byLocation[location];
+        if (ayah != null) pageAyahs.add(ayah);
+      }
+      if (pageAyahs.any((ayah) => ayah.location == current.location)) {
+        return pageAyahs;
+      }
+    }
+    final pageAyahs = ayahs.where((ayah) => ayah.page == _currentPage).toList();
+    if (pageAyahs.isEmpty) return <QcfAyah>[current];
+    if (!pageAyahs.any((ayah) => ayah.location == current.location)) {
+      pageAyahs.add(current);
+    }
+    return pageAyahs;
+  }
+
+  void _selectRelative(int delta) {
+    final ayahs = _ayahs;
+    if (ayahs == null || ayahs.isEmpty) return;
+    final next = (_index + delta).clamp(0, ayahs.length - 1);
+    if (next == _index) return;
+    final ayah = ayahs[next];
+    final pageList = _pageLocations[_currentPage];
+    final onCurrentPage = pageList == null
+        ? ayah.page == _currentPage
+        : pageList.contains(ayah.location);
+    setState(() {
+      _index = next;
+      _location = ayah.location;
+      if (!onCurrentPage) _currentPage = ayah.page;
+    });
+    final token = ++_token;
+    if (!_cache.containsKey(ayah.location)) {
+      unawaited(_loadLocation(token, ayah));
+    }
   }
 
   /// The whole copied/shared message: the shown ayah, the tafsir the member
@@ -295,6 +449,9 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
         Theme.of(context).brightness == Brightness.dark;
     final colors = _TafsirColors(dark: dark);
     final manifest = _manifest;
+    final ayahs = _ayahs;
+    final hasPrevious = _index > 0;
+    final hasNext = ayahs != null && _index < ayahs.length - 1;
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -373,15 +530,19 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
                   ),
                   const SizedBox(height: 18),
                   Flexible(child: _body(l10n, colors)),
-                  if (_entries != null && _entries!.length > 1) ...<Widget>[
-                    const SizedBox(height: 14),
+                  if (ayahs != null && ayahs.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 12),
                     _AyahNav(
-                      entries: _entries!,
-                      index: _index,
+                      pageAyahs: _pageAyahs,
+                      currentLocation: _location,
                       colors: colors,
                       previousTooltip: l10n.readerPrevAyah,
                       nextTooltip: l10n.readerNextAyah,
-                      onSelect: _selectAyah,
+                      hasPrevious: hasPrevious,
+                      hasNext: hasNext,
+                      onPrevious: () => _selectRelative(-1),
+                      onNext: () => _selectRelative(1),
+                      onSelectAyah: _selectAyah,
                     ),
                   ],
                 ],
@@ -394,7 +555,8 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
   }
 
   Widget _body(AppLocalizations l10n, _TafsirColors colors) {
-    if (_failed) {
+    final entry = _current;
+    if (_failed && entry == null) {
       return _Note(
         text: l10n.tafsirLoadFailed,
         colors: colors,
@@ -402,19 +564,18 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
         onRetry: () => unawaited(_open()),
       );
     }
-    final entries = _entries;
-    if (entries == null) {
+    if (entry == null) {
+      if (!_loading && _location == null) {
+        return _Note(text: l10n.tafsirMissing, colors: colors);
+      }
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 28),
         child: Center(child: KhatwaSpinner(color: colors.sub)),
       );
     }
-    final entry = _current;
-    if (entry == null) {
-      return _Note(text: l10n.tafsirMissing, colors: colors);
-    }
     final tafsir = entry.tafsir;
-    return SingleChildScrollView(
+    final content = SingleChildScrollView(
+      key: ValueKey<String>(entry.location),
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -463,6 +624,36 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
           ],
         ],
       ),
+    );
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSwitcher(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: <Widget>[...previous, ?current],
+      ),
+      transitionBuilder: (child, animation) {
+        if (reduceMotion) return child;
+        final slide = Tween<Offset>(
+          begin: const Offset(0.08, 0),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: slide,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.98, end: 1).animate(animation),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: content,
     );
   }
 }
@@ -708,6 +899,7 @@ class _AyahCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = entry.text.trim();
+    final fontSize = tafsirAyahFontSize(text);
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
@@ -731,7 +923,7 @@ class _AyahCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: kQuranicFace,
-                fontSize: 27.5,
+                fontSize: fontSize,
                 height: 2.05,
                 color: colors.ink,
               ),
@@ -752,9 +944,27 @@ class _AyahCard extends StatelessWidget {
                 color: colors.sheet,
                 border: Border.all(color: colors.gold, width: 1.6),
               ),
-              child: Text(
-                '${entry.ayah}',
-                style: _plex(15, FontWeight.w700, colors.highlightGold, h: 1.1),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: Tween<double>(begin: 0.72, end: 1).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: Curves.easeOutBack,
+                    ),
+                  ),
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: Text(
+                  '${entry.ayah}',
+                  key: ValueKey<String>(entry.location),
+                  style: _plex(
+                    15,
+                    FontWeight.w700,
+                    colors.highlightGold,
+                    h: 1.1,
+                  ),
+                ),
               ),
             ),
           ),
@@ -766,20 +976,28 @@ class _AyahCard extends StatelessWidget {
 
 class _AyahNav extends StatefulWidget {
   const _AyahNav({
-    required this.entries,
-    required this.index,
+    required this.pageAyahs,
+    required this.currentLocation,
     required this.colors,
     required this.previousTooltip,
     required this.nextTooltip,
-    required this.onSelect,
+    required this.hasPrevious,
+    required this.hasNext,
+    required this.onPrevious,
+    required this.onNext,
+    required this.onSelectAyah,
   });
 
-  final List<TafsirAyah> entries;
-  final int index;
+  final List<QcfAyah> pageAyahs;
+  final String? currentLocation;
   final _TafsirColors colors;
   final String previousTooltip;
   final String nextTooltip;
-  final ValueChanged<int> onSelect;
+  final bool hasPrevious;
+  final bool hasNext;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+  final ValueChanged<QcfAyah> onSelectAyah;
 
   @override
   State<_AyahNav> createState() => _AyahNavState();
@@ -791,48 +1009,62 @@ class _AyahNavState extends State<_AyahNav> {
   @override
   void initState() {
     super.initState();
-    _keys = List<GlobalKey>.generate(widget.entries.length, (_) => GlobalKey());
+    _keys = List<GlobalKey>.generate(
+      widget.pageAyahs.length,
+      (_) => GlobalKey(),
+    );
   }
 
   @override
   void didUpdateWidget(covariant _AyahNav oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.entries.length != widget.entries.length) {
+    if (oldWidget.pageAyahs.length != widget.pageAyahs.length) {
       _keys = List<GlobalKey>.generate(
-        widget.entries.length,
+        widget.pageAyahs.length,
         (_) => GlobalKey(),
       );
     }
-    if (oldWidget.index != widget.index) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final key = _keys[widget.index.clamp(0, _keys.length - 1)];
-        final context = key.currentContext;
-        if (context != null && mounted) {
-          Scrollable.ensureVisible(
-            context,
-            alignment: 0.5,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-          );
-        }
-      });
+    if (oldWidget.currentLocation != widget.currentLocation ||
+        oldWidget.pageAyahs.length != widget.pageAyahs.length) {
+      _scheduleReveal();
     }
+  }
+
+  void _scheduleReveal() {
+    final index = widget.pageAyahs.indexWhere(
+      (ayah) => ayah.location == widget.currentLocation,
+    );
+    if (index < 0 || index >= _keys.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _keys[index].currentContext;
+      if (context == null || !mounted) return;
+      final reduce = MediaQuery.disableAnimationsOf(context);
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final entries = widget.entries;
-    final index = widget.index.clamp(0, entries.length - 1);
+    final entries = widget.pageAyahs;
+    final selectedIndex = entries.indexWhere(
+      (ayah) => ayah.location == widget.currentLocation,
+    );
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           _ArrowButton(
+            key: const ValueKey('tafsir_previous'),
             icon: LucideIcons.chevronRight,
             tooltip: widget.previousTooltip,
             colors: widget.colors,
-            onTap: index > 0 ? () => widget.onSelect(index - 1) : null,
+            onTap: widget.hasPrevious ? widget.onPrevious : null,
           ),
           const SizedBox(width: 14),
           Flexible(
@@ -842,12 +1074,19 @@ class _AyahNavState extends State<_AyahNav> {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   for (var i = 0; i < entries.length; i++) ...<Widget>[
-                    _AyahDot(
-                      key: _keys[i],
-                      label: '${entries[i].ayah}',
-                      selected: i == index,
-                      colors: widget.colors,
-                      onTap: () => widget.onSelect(i),
+                    SizedBox(
+                      key: ValueKey<String>(
+                        'tafsir_page_ayah_${entries[i].location}',
+                      ),
+                      width: 38,
+                      height: 38,
+                      child: _AyahDot(
+                        key: _keys[i],
+                        label: '${entries[i].ayah}',
+                        selected: i == selectedIndex,
+                        colors: widget.colors,
+                        onTap: () => widget.onSelectAyah(entries[i]),
+                      ),
                     ),
                     if (i < entries.length - 1) const SizedBox(width: 10),
                   ],
@@ -857,53 +1096,13 @@ class _AyahNavState extends State<_AyahNav> {
           ),
           const SizedBox(width: 14),
           _ArrowButton(
+            key: const ValueKey('tafsir_next'),
             icon: LucideIcons.chevronLeft,
             tooltip: widget.nextTooltip,
             colors: widget.colors,
-            onTap: index < entries.length - 1
-                ? () => widget.onSelect(index + 1)
-                : null,
+            onTap: widget.hasNext ? widget.onNext : null,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ArrowButton extends StatelessWidget {
-  const _ArrowButton({
-    required this.icon,
-    required this.tooltip,
-    required this.colors,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final _TafsirColors colors;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: tooltip,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 20,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Icon(
-              icon,
-              size: 19,
-              color: colors.sub.withValues(alpha: enabled ? 1 : 0.28),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -952,6 +1151,46 @@ class _AyahDot extends StatelessWidget {
               FontWeight.w700,
               selected ? Colors.white : colors.sub,
               h: 1.1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ArrowButton extends StatelessWidget {
+  const _ArrowButton({
+    required this.icon,
+    required this.tooltip,
+    required this.colors,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final _TafsirColors colors;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: tooltip,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 20,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(
+              icon,
+              size: 19,
+              color: colors.sub.withValues(alpha: enabled ? 1 : 0.28),
             ),
           ),
         ),

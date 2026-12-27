@@ -1,4 +1,5 @@
 import 'package:khatwa/data/models/profile.dart';
+import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 
 /// Reads/writes the `profiles` table (PRD §14.1).
@@ -6,16 +7,21 @@ class ProfileRepository {
   // Explicit columns only — no `SELECT *` (PRD §3.2).
   static const _columns = 'id, display_name, avatar_url, total_points_lifetime';
 
-  /// The verified app owner's member id, when the server marks one.
-  Future<String?> fetchVerifiedOwnerId() async {
-    final data = await SupabaseService.client.rpc<Object?>('verified_owner');
-    if (data is! List) return null;
+  /// Every member carrying a verification badge, keyed by member id.
+  ///
+  /// The server resolves precedence (gold owner takes precedence over any
+  /// manual flag) and returns only ids and tiers.
+  Future<Map<String, VerificationBadgeTier>> fetchVerificationBadges() async {
+    final data = await SupabaseService.client.rpc<Object?>('verified_badges');
+    if (data is! List) return const <String, VerificationBadgeTier>{};
+    final result = <String, VerificationBadgeTier>{};
     for (final row in data) {
-      if (row is Map && row['user_id'] is String) {
-        return row['user_id']! as String;
-      }
+      if (row is! Map) continue;
+      final id = row['user_id'];
+      final tier = VerificationBadgeTier.tryParse(row['badge']);
+      if (id is String && tier != null) result[id] = tier;
     }
-    return null;
+    return result;
   }
 
   /// Loads a profile by id, or null if it does not exist.

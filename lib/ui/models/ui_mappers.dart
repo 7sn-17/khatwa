@@ -677,6 +677,11 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _alertTile,
     kind: l10n.notifKindAlert,
   ),
+  'verification_badge' => (
+    icon: LucideIcons.badgeCheck,
+    tile: _goldTile,
+    kind: l10n.notifKindVerification,
+  ),
   // A warning from a group admin is a person's words about that one member, so
   // it carries the alert tile; an announcement is the group's own notice.
   'member_warning' => (

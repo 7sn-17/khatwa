@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +48,30 @@ void main() {
       expect(dark.ground.computeLuminance(), lessThan(0.1));
     },
   );
+
+  test('every reader appearance gets a harmonised glass bar palette', () {
+    expect(kReaderThemes, hasLength(16));
+    for (final theme in kReaderThemes) {
+      final p = SelectionPalette.fromTheme(theme);
+      expect(p.ink, theme.ink, reason: theme.id);
+      expect(p.accent, theme.accent, reason: theme.id);
+      expect(p.ground, isNot(p.accent), reason: theme.id);
+      expect(p.groundTop, isNot(p.ground), reason: theme.id);
+      expect(p.border.a, greaterThan(0), reason: theme.id);
+      final gap = (p.ink.computeLuminance() - p.ground.computeLuminance())
+          .abs();
+      expect(gap, greaterThan(0.35), reason: theme.id);
+      if (theme.isDark) {
+        expect(p.ground.computeLuminance(), lessThan(0.12), reason: theme.id);
+      } else {
+        expect(
+          p.ground.computeLuminance(),
+          greaterThan(0.75),
+          reason: theme.id,
+        );
+      }
+    }
+  });
 
   testWidgets('the bar shows the count, the reference and its actions', (
     tester,

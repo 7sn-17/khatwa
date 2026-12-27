@@ -37,8 +37,8 @@ void main() {
         ),
       );
 
-  test('the twelve approved reader themes are in picker order', () {
-    expect(kReaderThemes, hasLength(12));
+  test('the sixteen approved reader themes are in picker order', () {
+    expect(kReaderThemes, hasLength(16));
     expect(kReaderThemes.map((theme) => theme.id), <String>[
       'light',
       'cream',
@@ -52,11 +52,47 @@ void main() {
       'night_blue',
       'violet',
       'black',
+      'sky',
+      'mint',
+      'charcoal',
+      'wine',
     ]);
     expect(resolveReaderTheme(null, Brightness.light).id, 'light');
     expect(resolveReaderTheme(null, Brightness.dark).id, 'dark');
     expect(resolveReaderTheme('sand', Brightness.dark).id, 'sand');
     expect(resolveReaderTheme('unknown', Brightness.light).id, 'light');
+  });
+
+  testWidgets('appearance swatches are opaque true colours with borders', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        ReaderThemePickerPanel(
+          theme: readerThemeLight,
+          selected: readerThemeSand,
+          onSelect: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    for (final theme in kReaderThemes) {
+      final swatch = tester.widget<Container>(
+        find.byKey(ValueKey<String>('theme_swatch_${theme.id}')),
+      );
+      final decoration = swatch.decoration! as BoxDecoration;
+      final gradient = decoration.gradient! as LinearGradient;
+      expect(gradient.colors, <Color>[
+        for (final color in theme.bg) color.withValues(alpha: 1),
+      ], reason: theme.id);
+      expect(
+        gradient.colors.every((color) => color.a == 1),
+        isTrue,
+        reason: theme.id,
+      );
+      final border = decoration.border! as Border;
+      expect(border.top.color.a, greaterThan(0.2), reason: theme.id);
+    }
   });
 
   test('the reader theme persists without touching the app theme', () async {
@@ -82,7 +118,7 @@ void main() {
   });
 
   testWidgets(
-    'theme picker shows twelve preview circles and a gold selected ring',
+    'theme picker shows sixteen preview circles and a gold selected ring',
     (tester) async {
       ReaderTheme? picked;
       await tester.pumpWidget(
@@ -94,13 +130,17 @@ void main() {
           ),
         ),
       );
-      expect(find.text('ع'), findsNWidgets(12));
+      expect(find.text('ع'), findsNWidgets(16));
       expect(find.text('للمصحف فقط'), findsOneWidget);
       expect(find.text('فاتح'), findsOneWidget);
       expect(find.text('زيتوني هادئ'), findsOneWidget);
       expect(find.text('بحري فاتح'), findsOneWidget);
       expect(find.text('أرجواني ليلي'), findsOneWidget);
       expect(find.text('أسود نقي'), findsOneWidget);
+      expect(find.text('أزرق سماوي'), findsOneWidget);
+      expect(find.text('نعناعي'), findsOneWidget);
+      expect(find.text('فحمي دافئ'), findsOneWidget);
+      expect(find.text('عنابي'), findsOneWidget);
       final goldRings = find.byWidgetPredicate(
         (widget) =>
             widget is Container &&

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// An ayah-level selection on one printed page.
@@ -90,23 +91,78 @@ class AyahSelectionAction {
 /// light mode (owner, 2026-12-16).
 @immutable
 class SelectionPalette {
-  /// Reads the palette for the app's brightness.
-  const SelectionPalette({required this.dark});
+  /// Reads the palette for the app's brightness (legacy fallback).
+  const SelectionPalette({required this.dark, this.theme});
 
-  /// Whether the app is in dark mode.
+  /// Derives the palette from the selected reader appearance so the bar
+  /// harmonises with every paper/ink/accent combination.
+  factory SelectionPalette.fromTheme(ReaderTheme theme) =>
+      SelectionPalette(dark: theme.isDark, theme: theme);
+
+  /// Whether the appearance is dark.
   final bool dark;
 
-  /// The bar's ground.
-  Color get ground => dark ? const Color(0xFF16261F) : const Color(0xFFFFFDF6);
+  /// The selected reader appearance, when available.
+  final ReaderTheme? theme;
+
+  Color _surface(ReaderTheme t) => t.isDark
+      ? Color.lerp(t.bg.first, t.ink, 0.10)!
+      : Color.lerp(t.bg.last, Colors.white, 0.66)!;
+
+  /// The bar's ground: theme-tinted paper lift, never a second brand colour.
+  Color get ground {
+    final t = theme;
+    if (t != null) return _surface(t);
+    return dark ? const Color(0xFF16261F) : const Color(0xFFFFFDF6);
+  }
+
+  /// The bar's top stop for its subtle vertical glass gradient.
+  Color get groundTop {
+    final t = theme;
+    if (t == null) return ground;
+    final base = _surface(t);
+    return t.isDark
+        ? Color.lerp(base, t.ink, 0.035)!
+        : Color.lerp(base, Colors.white, 0.35)!;
+  }
+
+  /// A hairline border derived from the appearance accent.
+  Color get border {
+    final t = theme;
+    if (t == null) {
+      return dark ? const Color(0x24FFFFFF) : const Color(0x1F14603F);
+    }
+    return t.accent.withValues(alpha: dark ? 0.34 : 0.24);
+  }
+
+  /// A soft shadow tinted by the appearance (never a heavy black slab).
+  Color get shadow {
+    final t = theme;
+    if (t == null) {
+      return dark ? const Color(0x66000000) : const Color(0x26000000);
+    }
+    return t.isDark
+        ? const Color(0x66000000)
+        : t.accent.withValues(alpha: 0.18);
+  }
 
   /// The bar's text and glyphs.
-  Color get ink => dark ? const Color(0xFFF3EEE2) : const Color(0xFF14110B);
+  Color get ink =>
+      theme?.ink ?? (dark ? const Color(0xFFF3EEE2) : const Color(0xFF14110B));
 
   /// The accent: the count, the reference and the handles.
-  Color get accent => dark ? const Color(0xFF8FD3B4) : const Color(0xFF14603F);
+  Color get accent =>
+      theme?.accent ??
+      (dark ? const Color(0xFF8FD3B4) : const Color(0xFF14603F));
 
   /// The wash painted under selected words.
-  Color get wash => dark ? const Color(0x338FD3B4) : const Color(0x2E14603F);
+  Color get wash {
+    final t = theme;
+    if (t == null) {
+      return dark ? const Color(0x338FD3B4) : const Color(0x2E14603F);
+    }
+    return t.accent.withValues(alpha: dark ? 0.22 : 0.16);
+  }
 
   /// The wash under the word (or ayah) being recited.
   ///
@@ -116,8 +172,11 @@ class SelectionPalette {
       dark ? const Color(0x33E8C46A) : const Color(0x33C08A2E);
 
   /// The rim around a handle, so it reads on any ground.
-  Color get handleRim =>
-      dark ? const Color(0xFF0B1513) : const Color(0xFFFFFDF6);
+  Color get handleRim {
+    final t = theme;
+    if (t != null) return ground;
+    return dark ? const Color(0xFF0B1513) : const Color(0xFFFFFDF6);
+  }
 }
 
 /// The compact, rounded, soft-shadowed bar that floats over a selection.
@@ -145,59 +204,76 @@ class AyahSelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: palette.ground,
-      elevation: 10,
-      shadowColor: const Color(0x40000000),
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
-        // A `Wrap`, not a `Row`: the count and the five actions sit on one line
-        // whenever they fit and flow onto the next when they do not (a narrow
-        // phone, a large system font). The bar grows, so a control is never
-        // clipped and the page never paints the overflow stripes.
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 2,
-          runSpacing: 2,
-          children: <Widget>[
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 132),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                      color: palette.accent,
+    final radius = BorderRadius.circular(16);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[palette.groundTop, palette.ground],
+        ),
+        border: Border.all(color: palette.border, width: 1),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: palette.shadow,
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
+          // A Wrap, not a Row: the count and actions sit on one line when
+          // they fit and flow onto the next when they do not (narrow phone,
+          // large font). The bar grows; no control is clipped or overflows.
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 2,
+            runSpacing: 2,
+            children: <Widget>[
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 132),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.2,
+                        color: palette.accent,
+                      ),
                     ),
-                  ),
-                  Text(
-                    reference,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      fontFamily: 'IBM Plex Sans Arabic',
-                      fontSize: 11,
-                      height: 1.2,
-                      color: palette.ink.withValues(alpha: 0.72),
+                    Text(
+                      reference,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        fontFamily: 'IBM Plex Sans Arabic',
+                        fontSize: 11,
+                        height: 1.2,
+                        color: palette.ink.withValues(alpha: 0.72),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            for (final action in actions)
-              _BarAction(action: action, palette: palette),
-          ],
+              for (final action in actions)
+                _BarAction(action: action, palette: palette),
+            ],
+          ),
         ),
       ),
     );

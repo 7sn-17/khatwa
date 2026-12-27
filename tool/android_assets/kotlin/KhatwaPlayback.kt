@@ -288,8 +288,12 @@ class KhatwaPlaybackService : MediaSessionService() {
                         }
                     }
                     .build()
+            // The app is Arabic-first/RTL: the previous-surah control points
+            // right (toward the beginning) and the next-surah control points
+            // left (toward what follows). Media3's ICON_PREVIOUS/ICON_NEXT
+            // are LTR arrows, so swap the glyphs for the Arabic direction.
             val previous = custom(
-                CommandButton.ICON_PREVIOUS,
+                CommandButton.ICON_NEXT,
                 ACTION_PREVIOUS,
                 "السورة السابقة",
                 0,
@@ -307,7 +311,7 @@ class KhatwaPlaybackService : MediaSessionService() {
                 })
                 .build()
             val next = custom(
-                CommandButton.ICON_NEXT,
+                CommandButton.ICON_PREVIOUS,
                 ACTION_NEXT,
                 "السورة التالية",
                 2,

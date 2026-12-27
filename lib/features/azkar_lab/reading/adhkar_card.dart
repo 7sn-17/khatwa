@@ -140,7 +140,11 @@ class AdhkarCard extends StatelessWidget {
           final painter = TextPainter(
             text: TextSpan(
               text: prefix,
-              style: AdhkarStyles.prefix(palette, fontFamily: fontFamily),
+              style: AdhkarStyles.prefix(
+                palette,
+                fontFamily: fontFamily,
+                fontSize: AdhkarStyles.prefixSizeFor(fontSize, fontFamily),
+              ),
             ),
             textDirection: TextDirection.rtl,
             textScaler: MediaQuery.textScalerOf(context),
@@ -200,7 +204,11 @@ class AdhkarCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   textDirection: TextDirection.rtl,
                   softWrap: true,
-                  style: AdhkarStyles.prefix(palette, fontFamily: fontFamily),
+                  style: AdhkarStyles.prefix(
+                    palette,
+                    fontFamily: fontFamily,
+                    fontSize: AdhkarStyles.prefixSizeFor(fontSize, fontFamily),
+                  ),
                 ),
               ),
             // Real Flutter text, perfectly centred in the body. The bottom
@@ -216,7 +224,7 @@ class AdhkarCard extends StatelessWidget {
                       Text(
                         item.text,
                         key: ValueKey('text_${item.id}'),
-                        textAlign: TextAlign.center,
+                        textAlign: AdhkarStyles.alignmentFor(fontFamily),
                         textDirection: TextDirection.rtl,
                         softWrap: true,
                         style: AdhkarStyles.adhkarText(
@@ -235,7 +243,10 @@ class AdhkarCard extends StatelessWidget {
                             textAlign: TextAlign.center,
                             textDirection: TextDirection.rtl,
                             softWrap: true,
-                            style: AdhkarStyles.reference(palette),
+                            style: AdhkarStyles.reference(
+                              palette,
+                              fontFamily: fontFamily,
+                            ),
                           ),
                         if (hasReference && hasNote) const SizedBox(height: 4),
                         if (hasNote)
@@ -245,7 +256,14 @@ class AdhkarCard extends StatelessWidget {
                             textAlign: TextAlign.center,
                             textDirection: TextDirection.rtl,
                             softWrap: true,
-                            style: AdhkarStyles.note(palette),
+                            style: AdhkarStyles.note(
+                              palette,
+                              fontFamily: fontFamily,
+                              fontSize: AdhkarStyles.noteSizeFor(
+                                fontSize,
+                                fontFamily,
+                              ),
+                            ),
                           ),
                       ],
                     ],

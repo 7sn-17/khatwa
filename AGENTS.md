@@ -170,14 +170,19 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   settings); go-to panel stays visible above the keyboard
   (`resizeToAvoidBottomInset: false`). Reciter list is lazy-built, carries a
   portrait for every reciter; saved ayahs use the sheet design and navigate
-  from both the tab and reader. Twelve reader-only themes (فاتح، كريمي، رملي،
+  from both the tab and reader. Sixteen reader-only themes (فاتح، كريمي، رملي،
   وردي هادئ، أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي، داكن، أزرق ليلي،
-  أرجواني ليلي، أسود نقي) recolour page/ink/underlines/chrome and persist in
+  أرجواني ليلي، أسود نقي، أزرق سماوي، نعناعي، فحمي دافئ، عنابي) recolour page/ink/underlines/chrome and persist in
   `mushaf_reader_theme_v1`; default follows app brightness. Tafsir sheet v4:
   content-sized glass sheet, one ayah at a time in Amiri with gold number
   medallion, top source selector capsule + copy/share, highlighted
-  emerald/gold tafsir, numbered dots/arrows; copy/share includes the ayah plus
-  the selected tafsir named as الميسّر / المختصر; bookmarked ayah taps navigate
+  emerald/gold tafsir (ayah font scales smoothly by length: 27.5 short → 16
+  compact for Ayat al-Kursi/2:282, system text scale still applies); bottom nav
+  shows ALL ayah numbers of the current page in one horizontal row of tappable
+  circles (current highlighted), with prev/next arrows on the right/left
+  crossing pages and surahs; copy/share is the clean plain text «سورة …، الآية … / ﴿…﴾ /
+  التفسير الميسّر:|التفسير المختصر: / … / من تطبيق خطوة» with no source or
+  edition footer; bookmarked ayah taps navigate
   and select (including same-page seed update).
 - **Mushaf text selection/recitation** (`docs/mushaf-reader.md`): whole-ayah
   selection with two taps, handles snap to ayah boundaries; plain `text` field
@@ -295,8 +300,18 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   in `app_theme.dart` as light/dark pairs. `KhatwaColors.hero` frozen (launch
   ground + `brand_ground_test.dart`).
 - **Fonts:** IBM Plex Sans Arabic bundled 400/500/600/700; Amiri 400/700 OFL
-  bundled for Quranic print (surah names, cartouche, tafsir quote, adhkar
-  default). Never fetch app fonts at runtime.
+  bundled for Quranic print (surah names, cartouche, tafsir quote). The adhkar/
+  dua default is the exact Athkari 4.0.10 reading font `Muhannad` (file
+  `assets/fonts/adhkar/muhannad/Muhannad.ttf`, internal family Droid Naskh Shift
+  Alt, Apache 2.0 per its name table) with Athkari's card metrics (weight 400,
+  line-height 1.6, justified, prefix/note size ratios). Text, prefix, reference
+  and note follow the picked font; counters/UI stay IBM Plex. The picker keeps all
+  existing faces and adds 8 more OFL faces (22 total), shown to members only as
+  neutral numbered labels «خطوة 1»…«خطوة 22» (never font names in the picker;
+  licences remain in the ARB copy for the website; the in-app About sources
+  section was removed on owner request). See
+  `lib/features/azkar_lab/reading/adhkar_fonts.dart` and `docs/adhkar-screen.md`.
+  Never fetch app fonts at runtime.
 - **Icons:** Lucide (`lucide_icons_flutter` + vendored `assets/fonts/lucide/
   lucide.ttf` via `Lu` in `lu_icons.dart`) everywhere except bottom bar
   Hugeicons stroke-rounded (`HugeIcons.strokeRoundedHome01`, `kUddaTabIcon`,
@@ -341,7 +356,8 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
 - **Badge explanation:** every badge shown anywhere in the app (Statistics 16-badge grid, profile/member earned grids, celebration) is tappable and opens `BadgeInfoDialog`: artwork, meaning, how-to-earn text, earned/locked state and (when the server provides a target) real progress + remaining. Badge definitions carry `howTo`; no dead badge taps.
-- **Verified owner badge:** the owner account (`hasantaha5689@gmail.com`) is flagged server-side by `profiles.is_verified_owner` (protected trigger; `handle_new_user` sets it; `verified_owner()` exposes only the id). `VerifiedOwnerBadge` shows the standalone bevelled silver check mark (`SilverSeal`, custom-painted with no circle/logo/icon font) beside that member's name on profile/Today top bar, member profile, ranking podium/list/my-rank, group roster/bidders/ranking, Today pending list, admin users/rosters, group-settings members, reports/penalties and admin suggestion authors; tapping opens the bottom owner note with distinct title/subtitle/description. Fail-soft without a provider scope; see `docs/owner-verification-badge.md`.
+- **Verification badges:** three SVG assets under `assets/verification_badges/` rendered via `flutter_svg`; gray/blue are verbatim, gold is flattened to flat `#D9A514` like gray/blue (no gradient/shadow, check stays a transparent cut-out). Gold = app owner (`profiles.is_verified_owner`, server-owned; `verified_owner()` kept for old builds), gray = admin/moderator, blue = verified/tier. `profiles.verification_badge` (`none`/`gray`/`blue`) is protected by trigger; `verified_badges()` returns the effective map (gold precedence); `admin_set_verification_badge` is app-admin-only, refuses gold, audits `verification_badge_set`, and enqueues a `verification_badge` notification (inbox + phone push) when a member's badge changes. `VerificationBadge` sits beside member names everywhere; tapping opens a compact bottom sheet with a top-corner close X (no bottom button), badge art and short Twitter-style meaning (gold «مالك التطبيق ومطوّره», gray «فريق الإدارة», blue «شارة توثيق», never mentioning automatic/manual assignment). Admin users expanded row has gray/blue toggles (owner shows gold, not togglable). Achievement badges are separate.
+- **Prayer widgets tap:** single tap refreshes the widget immediately and shows the basic system toast «جاري التحديث» after the double-tap window; a second tap within 380ms opens the prayer screen and cancels the pending toast.
 - **Prayer share image:** compact 1080×1180 offline PNG with date/Hijri/location (location-pin icon kept) and a compact times panel: time on the left, prayer name flush right, no prayer glyph discs; smaller unified QR badge at the bottom; still image-only and verified complete before sharing.
 - **Overlays/effects:** `blurEffectsProvider` (default on) gates toast shadow/
   spring via Appearance → «تقليل التأثيرات»; no blur. Reduce-motion via
@@ -385,10 +401,12 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   congratulations/nudges. Strings in `lib/l10n/*.arb` Arabic-first.
 - **Ranking screen:** header «؟» explains boards; periodic metric reads «نشاط
   اليوم»; podium names via `KhatwaFitName` (min 10px, up to 2 lines, ellipsis
-  last resort), gold «أنت» pill; Ranking V2 podium for any non-empty board,
+  last resort), gold «أنت» pill under the classification chips (never on the
+  podium name); ties at 1st/2nd/3rd use avatars-only steps with balanced avatar
+  heights and the same tied sheet; Ranking V2 podium for any non-empty board,
   unit word+icon, finite rise + few subtle twinkling stars (reduce-motion
   static); flat period pill; my-rank card in-flow emerald radius 18 avatar 44
-  no progress bar; chips guarded horizontal scroller.
+  no progress bar; chips guarded horizontal scroller; ranking defaults to all-time (first in the period switch: all-time, monthly, weekly).
 - **Image/share rules:** uploads go device → ImageKit via `imagekit-auth`; private
   key never in app/repo; render remote images through `KhatwaImage`/
   `KhatwaAvatar` (1y disk cache), never bare `Image.network`. Every picture
@@ -532,7 +550,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
 - **Push tiers:** see notifications above.
 - **Queued notifications:** statement-level trigger once per transaction;
   never per-row; never rely on caller poke.
-- **Phone notification channels (2026-12-26):** fresh MAX-importance identities so every push/local alert is heads-up even on existing installs: `khatwa_activity_v2` (sender v27 + Dart `ensureActivityChannel()`; manifest default-channel metadata is deferred to the next host release because an OTA patch cannot change `AndroidManifest.xml`), `wird_reminders_v2`, `prayer_notifications_v2`, `adhkar_reminders_v1`; foreground in-app banner stays. Local adhkar reminders: three fixed Damascus times (07:00/17:00/21:30), one persisted «تذكير الأذكار» switch (default on), payload taps open that reading screen; Profile shows `my_adhkar_stats()` morning/evening streaks + completed days. Prayer header share draws today's compact image-only PNG (1080×1180, verified complete) with date/location/five times and the unified QR badge. Mushaf tab `_Pressable` uses `StackFit.passthrough` so page/surah/juz cards fill their press cell. Duas gateway/category screens use clean borderless centred `DuaScreenHeader` (no image/header) and door cards share the `.985` press spring; door cards wrap their decorative circle in `ClipRRect` (`Clip.antiAlias`) inside the card's 22 radius so no square corner edge shows; ranking chips order النقاط، الصفحات، الختمات، السلسلة، الدعوات.
+- **Phone notification channels (2026-12-26):** fresh MAX-importance identities so every push/local alert is heads-up even on existing installs: `khatwa_activity_v2` (sender v27 + Dart `ensureActivityChannel()`; the 1.3.4+35 host adds the deferred manifest default-channel meta-data naming it because an OTA patch cannot change `AndroidManifest.xml`), `wird_reminders_v2`, `prayer_notifications_v2`, `adhkar_reminders_v1`; foreground in-app banner stays. Local adhkar reminders: three fixed Damascus times (07:00/17:00/21:30), one persisted «تذكير الأذكار» switch (default on), payload taps open that reading screen; Profile shows `my_adhkar_stats()` morning/evening streaks + completed days. Prayer header share draws today's compact image-only PNG (1080×1180, verified complete) with date/location/five times and the unified QR badge. Mushaf tab `_Pressable` uses `StackFit.passthrough` so page/surah/juz cards fill their press cell. Duas gateway/category screens use clean borderless centred `DuaScreenHeader` (no image/header) and door cards share the `.985` press spring; door cards wrap their decorative circle in `ClipRRect` (`Clip.antiAlias`) inside the card's 22 radius so no square corner edge shows; ranking chips order النقاط، الصفحات، الختمات، السلسلة، الدعوات.
 - **Sender deployment:** `send-notifications` `verify_jwt: false` pinned
   `supabase/config.toml`; check `list_edge_functions` after deploy; 401 in
   `net._http_response` = setting; never write `failed` rows (inbox `sent` with

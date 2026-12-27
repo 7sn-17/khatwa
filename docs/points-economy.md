@@ -226,3 +226,31 @@ a separate "+10 freeze points" that never existed.
   identities).
 - History was recomputed once in the new scale by the migration's backfill (the
   function is idempotent, so the backfill is safe to re-run).
+
+
+## 2026-12-27 — feedback round
+
+* **Today assignment is ensured lazily.** `my_today_assignment(group)` now
+  creates the member's same backlog+due row when the 06:00 batch has not made
+  it yet (including after midnight before the batch), so Today shows the
+  member's own pointer range instead of the group's upcoming range and
+  Finish/Bid never silently no-op.
+* **Admin totals reductions work on historical pages.** Pages predating
+  `page_reads` no longer fail with `insufficient_pages`: newest credited
+  `page_reads` are removed/recomputed first, and any residual is carried by a
+  durable negative `member_adjustments` row. Auto-points follows recomputed
+  page points and proportionally reduces remaining page-earned points for the
+  residual. Add/points-only/manual targets keep their previous semantics.
+* **Ranking movement baselines.** All-time movement compares with the earliest
+  recorded `ranking_places` snapshot (app start), not yesterday. Weekly and
+  monthly use the current season's start-day snapshot, or the earliest snapshot
+  inside the season when that exact start day has none yet (so a new month is
+  never falsely «ثابت»). See `20261227010000_feedback_round.sql`.
+
+## 2026-12-27 — «مصدر النقاط» motion
+
+- The يومي/الكل control now has a sliding selected pill (240 ms) and the
+  content cross-fades between periods.
+- The donut sweeps in clockwise and the center total counts up over 750 ms;
+  the total row counts up with it. `MediaQuery.disableAnimations` makes all of
+  these instant.

@@ -825,11 +825,13 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     final reference = selection.reference(
       (surah) => surah >= 1 && surah <= names.length ? names[surah - 1] : '',
     );
+    final readerTheme =
+        widget.theme ?? readerThemeForBrightness(Theme.of(context).brightness);
     final file = await MushafAyahCard.render(
       glyphs: _selectionGlyphs(),
       fontFamily: QcfFontLoader.familyOf(widget.page.page),
       reference: reference,
-      slogan: l10n.appTagline,
+      theme: readerTheme,
     );
     if (!mounted) return;
     if (file == null) {
@@ -877,10 +879,9 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   Widget build(BuildContext context) {
     final theme =
         widget.theme ?? readerThemeForBrightness(Theme.of(context).brightness);
-    final dark = theme.isDark;
     final family = QcfFontLoader.familyOf(widget.page.page);
     final lines = widget.page.lines;
-    final palette = SelectionPalette(dark: dark);
+    final palette = SelectionPalette.fromTheme(theme);
     final paperGradient = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,

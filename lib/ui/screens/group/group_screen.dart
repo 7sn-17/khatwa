@@ -32,7 +32,7 @@ import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
-import 'package:khatwa/ui/widgets/design/verified_owner_badge.dart';
+import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -329,9 +329,15 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final groupId = widget.group.id;
     if (_finished) return;
     final view = ref.read(todayWirdProvider(groupId)).value;
-    // Nothing to finish before the day's distribution: the card shows the
-    // group's pointer, but there is no assignment row yet.
+    // The server ensures today's assignment on read; if the group is closed
+    // or the member is no longer eligible, say so instead of doing nothing.
     if (view == null || (view.assignment == null && view.pending == null)) {
+      if (mounted) {
+        KhatwaToast.show(
+          context,
+          title: AppLocalizations.of(context).wirdNotAvailable,
+        );
+      }
       return;
     }
     final l10n = AppLocalizations.of(context);
@@ -654,7 +660,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         .read(todayWirdProvider(widget.group.id))
         .value
         ?.assignment;
-    if (assignment == null) return;
+    if (assignment == null) {
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).wirdNotAvailable,
+      );
+      return;
+    }
     final myBid = uiMyBid(
       ref.read(groupBidsProvider(widget.group.id)).value ?? const [],
     );
@@ -2672,7 +2684,7 @@ class _BidderRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  VerifiedOwnerBadge(userId: member.id, size: 16),
+                  VerificationBadge(userId: member.id, size: 16),
                 ],
               ),
               const SizedBox(height: 3),
@@ -3660,7 +3672,7 @@ class _MemberRow extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              VerifiedOwnerBadge(userId: member.id, size: 17),
+                              VerificationBadge(userId: member.id, size: 17),
                               if (member.role.isAdmin) ...<Widget>[
                                 const SizedBox(width: 5),
                                 Container(
@@ -4135,7 +4147,7 @@ class _GroupRankRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  VerifiedOwnerBadge(userId: member.id, size: 17),
+                  VerificationBadge(userId: member.id, size: 17),
                   // Order in the name line, exactly like the
                   // "مشرف" chip in the Members tab and the HTML
                   // `.mname` span: name → "مشرف" chip (admin

@@ -87,6 +87,17 @@ class Reciter {
   List<int> get chapters =>
       chapterList ?? List<int>.generate(114, (index) => index + 1);
 
+  /// The next/previous chapter this reciter actually publishes, or null at
+  /// the end of their catalogue. Keeps partial reciters inside their list.
+  int? chapterRelative(int chapter, int delta) {
+    final available = chapters;
+    final index = available.indexOf(chapter);
+    if (index < 0) return null;
+    final target = index + delta;
+    if (target < 0 || target >= available.length) return null;
+    return available[target];
+  }
+
   /// The audio URL for [chapter] on this reciter's source.
   String audioUrlFor(int chapter) {
     final base = audioBase;
@@ -384,6 +395,38 @@ const List<Reciter> kWordReciters = <Reciter>[
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'mohamed-ayoub.jpg?v=1778816324619',
+  ),
+  Reciter(
+    id: 1005,
+    name: 'محمد المحيسني',
+    source: ReciterSource.mp3quran,
+    sourceId: 103,
+    audioBase: 'https://server11.mp3quran.net/mhsny/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'muhammad-al-muhaisni.jpg?v=1780521285938',
+  ),
+  Reciter(
+    id: 1006,
+    name: 'رعد محمد الكردي',
+    source: ReciterSource.mp3quran,
+    sourceId: 184,
+    audioBase: 'https://server6.mp3quran.net/kurdi/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'raad-al-kurdi.jpg?v=1781016155494',
+  ),
+  Reciter(
+    id: 1007,
+    name: 'بدر التركي',
+    source: ReciterSource.mp3quran,
+    sourceId: 207,
+    audioBase:
+        'https://server10.mp3quran.net/bader/'
+        'Rewayat-Hafs-A-n-Assem/',
+    photoUrl:
+        'https://media.way2quran.com/imgs/'
+        'badr-al-turki.jpg?v=1780248824304',
   ),
 ];
 

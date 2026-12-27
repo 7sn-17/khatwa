@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'package:khatwa/core/constants/app_constants.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
@@ -14,6 +15,7 @@ import 'package:khatwa/features/prayer/presentation/prayer_share_image.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_theme.dart';
 import 'package:khatwa/features/prayer/presentation/settings_screens.dart';
 import 'package:khatwa/features/prayer/presentation/widgets_gallery.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -106,6 +108,11 @@ class _PrayerScreenState extends State<PrayerScreen>
                   index: _tab,
                   onChanged: (i) => setState(() => _tab = i),
                 ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                child: _WidgetBatteryPromptSlot(controller: c),
               ),
             ],
           ),
@@ -601,6 +608,166 @@ class _WidgetReminderSlotState extends State<_WidgetReminderSlot> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Asks the member to exempt Khatwa from battery optimisation when a home
+/// screen prayer widget is placed but the exemption is still missing. The
+/// prompt appears once when the prayer screen opens, explains why the widget
+/// needs it, and always offers «لاحقاً» alongside the enable action.
+class _WidgetBatteryPromptSlot extends StatefulWidget {
+  const _WidgetBatteryPromptSlot({required this.controller});
+
+  final PrayerController controller;
+
+  @override
+  State<_WidgetBatteryPromptSlot> createState() =>
+      _WidgetBatteryPromptSlotState();
+}
+
+class _WidgetBatteryPromptSlotState extends State<_WidgetBatteryPromptSlot> {
+  Timer? _timer;
+  bool _checked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 650), _maybeShow);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _maybeShow() async {
+    if (!mounted || _checked) return;
+    _checked = true;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    try {
+      final instances = await PrayerDevice.widgetInstances();
+      if (instances.isEmpty) return;
+      final exempt = await PrayerDevice.isIgnoringBatteryOptimizations();
+      if (exempt) return;
+      if (!mounted) return;
+      final current = ModalRoute.of(context);
+      if (current != null && !current.isCurrent) return;
+      final allow = await showKhatwaDialog<bool>(
+        context,
+        barrierLabel: 'لاحقاً',
+        builder: (_) => const _WidgetBatteryPromptDialog(),
+      );
+      if (allow == true) {
+        await widget.controller.scheduler.requestBatteryExemption();
+      }
+    } on Object {
+      // A prompt is never worth disturbing the prayer screen.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+class _WidgetBatteryPromptDialog extends StatelessWidget {
+  const _WidgetBatteryPromptDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tok = KhatwaTokens.of(context);
+    final accent = tok.isDark ? tok.pri : KhatwaColors.emerald;
+    Widget reason(IconData icon, String text) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: accent.withValues(alpha: tok.isDark ? 0.22 : 0.10),
+          ),
+          child: Icon(icon, size: 16, color: accent),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 13.5,
+                height: 1.55,
+                color: tok.ink,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    return KhatwaDialogCard(
+      key: const ValueKey('widget_battery_prompt'),
+      icon: LucideIcons.batteryCharging,
+      title: l10n.prayerBatteryPromptTitle,
+      subtitle: l10n.prayerBatteryPromptSubtitle,
+      onClose: () => Navigator.of(context).pop(false),
+      closeLabel: l10n.prayerBatteryPromptLater,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: tok.soft,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: tok.line),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                reason(
+                  LucideIcons.layoutGrid,
+                  l10n.prayerBatteryPromptPointWidget,
+                ),
+                const SizedBox(height: 10),
+                reason(
+                  LucideIcons.bellRing,
+                  l10n.prayerBatteryPromptPointAlerts,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            key: const ValueKey('widget_battery_prompt_allow'),
+            onPressed: () => Navigator.of(context).pop(true),
+            icon: const Icon(LucideIcons.batteryCharging, size: 18),
+            label: Text(l10n.prayerBatteryPromptAllow),
+            style: FilledButton.styleFrom(
+              backgroundColor: accent,
+              foregroundColor: tok.isDark ? tok.bg : Colors.white,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            key: const ValueKey('widget_battery_prompt_later'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              l10n.prayerBatteryPromptLater,
+              style: TextStyle(color: tok.muted, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _WidgetReminderDialog extends StatelessWidget {

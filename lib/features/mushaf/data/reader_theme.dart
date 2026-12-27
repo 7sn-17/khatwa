@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// One reader-only mushaf theme.
 ///
-/// The twelve approved themes recolour only the mushaf reader — its paper, ink,
-/// page header/footer and chrome surface. They never touch the app's own
+/// The sixteen approved themes recolour only the mushaf reader — its paper,
+/// ink, page header/footer and chrome surface. They never touch the app's own
 /// light/dark theme. The colour values are the approved preview's own.
 @immutable
 class ReaderTheme {
@@ -52,6 +52,10 @@ class ReaderTheme {
     'night_blue' => l10n.readerThemeNightBlue,
     'violet' => l10n.readerThemeViolet,
     'black' => l10n.readerThemeBlack,
+    'sky' => l10n.readerThemeSky,
+    'mint' => l10n.readerThemeMint,
+    'charcoal' => l10n.readerThemeCharcoal,
+    'wine' => l10n.readerThemeWine,
     _ => l10n.readerThemeLight,
   };
 }
@@ -168,7 +172,44 @@ const ReaderTheme readerThemeBlack = ReaderTheme(
   glassDark: true,
 );
 
-/// The twelve themes in picker order (owner-approved 2026-12-26).
+/// The sixteen themes in picker order (twelve approved 2026-12-26, plus
+/// four more on 2026-12-27: sky, mint, charcoal, wine).
+/// أزرق سماوي — airy cool sky.
+const ReaderTheme readerThemeSky = ReaderTheme(
+  id: 'sky',
+  bg: <Color>[Color(0xFFEEF4FA), Color(0xFFE1ECF6)],
+  ink: Color(0xFF1B2836),
+  accent: Color(0xFF3A6F9B),
+  glassDark: false,
+);
+
+/// نعناعي — fresh quiet mint.
+const ReaderTheme readerThemeMint = ReaderTheme(
+  id: 'mint',
+  bg: <Color>[Color(0xFFEDF7F0), Color(0xFFDFF0E5)],
+  ink: Color(0xFF173229),
+  accent: Color(0xFF2C7A60),
+  glassDark: false,
+);
+
+/// فحمي دافئ — warm charcoal for low-light reading.
+const ReaderTheme readerThemeCharcoal = ReaderTheme(
+  id: 'charcoal',
+  bg: <Color>[Color(0xFF1B1A18), Color(0xFF11100F)],
+  ink: Color(0xFFEDE7DC),
+  accent: Color(0xFFC9A46A),
+  glassDark: true,
+);
+
+/// عنابي — deep wine with a calm rose accent.
+const ReaderTheme readerThemeWine = ReaderTheme(
+  id: 'wine',
+  bg: <Color>[Color(0xFF24161B), Color(0xFF150D10)],
+  ink: Color(0xFFF3E8EA),
+  accent: Color(0xFFD9A3AC),
+  glassDark: true,
+);
+
 const List<ReaderTheme> kReaderThemes = <ReaderTheme>[
   readerThemeLight,
   readerThemeCream,
@@ -182,6 +223,10 @@ const List<ReaderTheme> kReaderThemes = <ReaderTheme>[
   readerThemeNightBlue,
   readerThemeViolet,
   readerThemeBlack,
+  readerThemeSky,
+  readerThemeMint,
+  readerThemeCharcoal,
+  readerThemeWine,
 ];
 
 /// The default reader theme for the app's current mode.

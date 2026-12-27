@@ -148,7 +148,10 @@ class UddaScreen extends StatelessWidget {
                           archHeight: 158,
                           iconSize: 112,
                           nameSize: 18,
-                          gradient: <Color>[tokens.soft, tokens.card2],
+                          // Same bottom colour as the card: the arch opens and
+                          // merges into the card exactly like the mushaf and
+                          // prayer cards.
+                          gradient: <Color>[tokens.soft, tokens.card],
                           onTap: onOpenAdhkar,
                         ),
                       ),

@@ -9,6 +9,7 @@ import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/data/models/profile.dart';
 import 'package:khatwa/data/models/ranking_board.dart';
+import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/data/repositories/profile_repository.dart';
 import 'package:khatwa/data/repositories/ranking_repository.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -28,6 +29,10 @@ class _FakeProfileRepository extends ProfileRepository {
   @override
   Future<Profile?> fetchProfile(String userId) async =>
       Profile(id: userId, displayName: name);
+
+  @override
+  Future<Map<String, VerificationBadgeTier>> fetchVerificationBadges() async =>
+      const <String, VerificationBadgeTier>{};
 }
 
 class _FakeRankingRepository extends RankingRepository {
@@ -64,6 +69,7 @@ RankingBoardRow _row({
   required String name,
   required int place,
   required int value,
+  bool isMe = false,
 }) => RankingBoardRow(
   userId: id,
   displayName: name,
@@ -72,6 +78,7 @@ RankingBoardRow _row({
   movement: 0,
   activeDays: 5,
   pages: value,
+  isMe: isMe,
 );
 
 void main() {
@@ -202,14 +209,14 @@ void main() {
   testWidgets('one-person board still uses the podium design', (tester) async {
     final repository = _FakeRankingRepository(
       rows: {
-        (RankingClassification.points, RankingPeriod.weekly): [
+        (RankingClassification.points, RankingPeriod.allTime): [
           _row(id: 'solo', name: 'Solo Reader', place: 1, value: 300),
         ],
       },
       positions: {
         (
           RankingClassification.points,
-          RankingPeriod.weekly,
+          RankingPeriod.allTime,
         ): const RankingPosition(
           place: 1,
           value: 0,
@@ -234,10 +241,10 @@ void main() {
   ) async {
     final repository = _FakeRankingRepository(
       rows: {
-        (RankingClassification.pages, RankingPeriod.weekly): [
+        (RankingClassification.pages, RankingPeriod.allTime): [
           _row(id: 'a', name: 'A', place: 1, value: 90),
         ],
-        (RankingClassification.points, RankingPeriod.weekly): [
+        (RankingClassification.points, RankingPeriod.allTime): [
           _row(id: 'a', name: 'A', place: 1, value: 130),
         ],
         (RankingClassification.streak, RankingPeriod.allTime): [
@@ -247,7 +254,7 @@ void main() {
       positions: {
         (
           RankingClassification.pages,
-          RankingPeriod.weekly,
+          RankingPeriod.allTime,
         ): const RankingPosition(
           place: 2,
           value: 300,
@@ -257,7 +264,7 @@ void main() {
         ),
         (
           RankingClassification.points,
-          RankingPeriod.weekly,
+          RankingPeriod.allTime,
         ): const RankingPosition(
           place: 2,
           value: 120,
@@ -297,7 +304,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('my-rank-value')),
-        matching: find.byIcon(LucideIcons.list),
+        matching: find.byIcon(LucideIcons.fileText),
       ),
       findsOneWidget,
     );
@@ -326,7 +333,7 @@ void main() {
     const myLongName = 'أنا عبد الرحمن محمد الأنصاري';
     final repository = _FakeRankingRepository(
       rows: {
-        (RankingClassification.points, RankingPeriod.weekly): [
+        (RankingClassification.points, RankingPeriod.allTime): [
           _row(id: 'l1', name: latinPodium, place: 1, value: 500),
           _row(id: 'l2', name: arabicPodium, place: 2, value: 420),
           _row(id: 'l3', name: 'Short', place: 3, value: 200),
@@ -336,7 +343,7 @@ void main() {
       positions: {
         (
           RankingClassification.points,
-          RankingPeriod.weekly,
+          RankingPeriod.allTime,
         ): const RankingPosition(
           place: 4,
           value: 120,
@@ -376,6 +383,212 @@ void main() {
       tester.widget<Text>(find.text(myLongName)).style!.fontSize,
       lessThanOrEqualTo(12.5),
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tied podium groups three avatars and opens the tied sheet', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'a', name: 'أحمد', place: 1, value: 100),
+          _row(id: 'b', name: 'باسم', place: 1, value: 100),
+          _row(id: 'c', name: 'كريم', place: 1, value: 100),
+          _row(id: 'd', name: 'رابع', place: 4, value: 50),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 1,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final l10n = l10nOf(tester);
+    // Tied podium members show avatars only, never their names.
+    expect(find.text('أحمد'), findsNothing);
+    expect(find.text('باسم'), findsNothing);
+    expect(find.text('كريم'), findsNothing);
+    expect(find.text('رابع'), findsOneWidget);
+    expect(find.byKey(const ValueKey('podium_avatar_a')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('podium_avatar_a')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.rankTiedTitle(1)), findsOneWidget);
+    expect(find.text(l10n.rankTiedHint), findsOneWidget);
+    expect(find.text('أحمد'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_c')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the gold you pill sits under the classification chips', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'me', name: 'أنا', place: 1, value: 120, isMe: true),
+          _row(id: 'other', name: 'غيري', place: 2, value: 80),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 120,
+          participants: 2,
+          activeDays: 5,
+          pages: 120,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final l10n = l10nOf(tester);
+    final pill = find.byKey(const ValueKey<String>('ranking_you_pill'));
+    expect(pill, findsOneWidget);
+    final pillY = tester.getCenter(pill).dy;
+    final chipY = tester.getCenter(find.text(l10n.rankPoints)).dy;
+    final podiumY = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_me')))
+        .dy;
+    expect(pillY, greaterThan(chipY));
+    expect(pillY, lessThan(podiumY));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tied podium avatars keep the visual order first-second-third', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'a', name: 'أول', place: 1, value: 100),
+          _row(id: 'b', name: 'ثاني', place: 1, value: 100),
+          _row(id: 'c', name: 'ثالث', place: 1, value: 100),
+          _row(id: 'd', name: 'رابع', place: 2, value: 80),
+          _row(id: 'e', name: 'خامس', place: 3, value: 70),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 5,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final first = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_a')))
+        .dy;
+    final second = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_d')))
+        .dy;
+    final third = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_e')))
+        .dy;
+    expect(first, lessThanOrEqualTo(second + 0.5));
+    expect(second, lessThan(third));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ties on the second step hide names and open the tied sheet', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'a', name: 'أول', place: 1, value: 100),
+          _row(id: 'b', name: 'ثاني', place: 2, value: 80),
+          _row(id: 'c', name: 'ثالث', place: 2, value: 80),
+          _row(id: 'd', name: 'رابع', place: 2, value: 80),
+          _row(id: 'e', name: 'خامس', place: 3, value: 70),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 5,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final l10n = l10nOf(tester);
+    expect(find.text('ثاني'), findsNothing);
+    expect(find.text('ثالث'), findsNothing);
+    expect(find.text('رابع'), findsNothing);
+    expect(find.text('خامس'), findsOneWidget);
+    final second = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_b')))
+        .dy;
+    final third = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_e')))
+        .dy;
+    expect(second, lessThan(third));
+    await tester.tap(find.byKey(const ValueKey<String>('podium_avatar_b')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.rankTiedTitle(2)), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_c')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_d')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tied podium hides names even at a large text scale', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'a', name: 'عبد الرحمن محمد الأنصاري', place: 1, value: 100),
+          _row(id: 'b', name: 'Alexandria Bartholomew', place: 1, value: 100),
+          _row(id: 'c', name: 'ثالث', place: 3, value: 80),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 3,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(
+      tester,
+      repository: repository,
+      textScaler: const TextScaler.linear(1.8),
+    );
+    expect(find.text('عبد الرحمن محمد الأنصاري'), findsNothing);
+    expect(find.text('Alexandria Bartholomew'), findsNothing);
+    expect(find.text('ثالث'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

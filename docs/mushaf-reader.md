@@ -79,9 +79,10 @@ acts, so the member lands with the ayah selected.
   `assets/images/basmala.png`, brought from the same repository as the page fonts,
   grey-and-alpha so the page's ink tints it (near-black by day, ivory at night,
   one file). It is never re-typed as app text.
-- **Twelve reader-only themes** (2026-12-26): فاتح، كريمي، رملي، وردي هادئ،
-  أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي، داكن، أزرق ليلي، أرجواني ليلي،
-  أسود نقي. Each recolours the page paper gradient, ink, header/footer
+- **Sixteen reader-only themes** (2026-12-26 + four more 2026-12-27):
+  فاتح، كريمي، رملي، وردي هادئ، أخضر ناعم، زيتوني هادئ، بحري فاتح، بني ورقي،
+  داكن، أزرق ليلي، أرجواني ليلي، أسود نقي، أزرق سماوي، نعناعي، فحمي دافئ،
+  عنابي. Each recolours the page paper gradient, ink, header/footer
   underlines and the chrome surface tint; the choice persists in
   `mushaf_reader_theme_v1` and never changes the app-wide theme. Until the
   member picks one, the reader follows the app's light/dark mode. Switching
@@ -135,7 +136,7 @@ option A (v3 handoff, 2026-12-26):
   ayahs), التلاوة (starts/stops the existing recitation player on this page),
   نسخ الصفحة (copies the page's plain Quran text with a confirmation), and
   إعدادات القراءة (existing reading settings). There is no «حجم خط الآيات» item.
-- **Theme picker panel**: twelve preview circles with «ع» in each theme's
+- **Theme picker panel**: sixteen preview circles with «ع» in each theme's
   ink, label «للمصحف فقط», selected circle carries a gold ring; taps persist
   immediately and keep the panel open to compare themes.
 - **Page-turn performance**: warm-up timers and any in-flight glyph rasterisation
@@ -248,7 +249,8 @@ connection at all — like the printed page itself.
   QuranEnc publishes no version number for المختصر, so its **edition is the date
   its snapshot was taken** rather than an invented number. Both name their
   publisher, their edition and `QuranEnc.com` — in the sheet's quiet footer and
-  in About → «المصادر والتراخيص» — which is what the source's terms require. The
+  in the former About sources section (now moved to the website) — which is what
+  the source's terms require. The
   text is stored exactly as published; the builder refuses an empty entry, one
   carrying markup, one the printed pack does not carry, and a corpus that is not
   the whole 6,236 ayahs.
@@ -280,7 +282,7 @@ connection at all — like the printed page itself.
   own page font, and a page font that happens not to be loaded must never leave
   the ayah unreadable. (The page itself still draws its own glyph stream.)
 - **The publisher, the edition and the corpus's terms are not in the sheet.**
-  They live in About → «المصادر والتراخيص» and nowhere else (owner, 2026-12-16c):
+  They live in the website copy (formerly About → «المصادر والتراخيص»):
   a member reading an explanation does not need a rights line between them and
   the text. The **copied and shared** text keeps them, because a passage that
   leaves the app must carry its source.
@@ -294,17 +296,18 @@ ayah the member asked for, and the highlight is read from that same document's
 word timings — so the mark and the voice cannot drift apart, and ayah after ayah
 flows with no gap.
 
-- **Forty-one reciters**, bundled as a list
+- **Forty-four reciters**, bundled as a list
   (`data/recitation_reciters.dart`), never fetched — and **verified per reciter**
   against the source itself, chapter by chapter, because the owner asked for «as
   many as the source properly supports» (2026-12-16c). The picker groups them by
   what the highlight will do and carries a search field.
-- **Word timings, with an honest fallback.** `kWordReciters` (nineteen) carry a
-  window for **every word** of every surah, so the mark moves with the spoken
-  word: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي · الحصري
-  (مرتل، المعلّم) · المنشاوي (مرتل، تعليم الأطفال) · الشريم · الدوسري · الطنيجي ·
-  خالد الجليل · هادي توري · إسلام صبحي (١٠٩ سور) · منصور السالمي ·
-  محمد اللحيدان · محمد أيوب. The last four come from MP3Quran v4
+- **Word timings, with an honest fallback.** `kWordReciters` (twenty-two)
+  carry a window for **every word** of every surah, so the mark moves with the
+  spoken word: العفاسي · السديس · عبد الباسط (مرتل، مجوّد) · الشاطري · الرفاعي ·
+  الحصري (مرتل، المعلّم) · المنشاوي (مرتل، تعليم الأطفال) · الشريم · الدوسري ·
+  الطنيجي · خالد الجليل · هادي توري · إسلام صبحي (١٠٩ سور) · منصور السالمي ·
+  محمد اللحيدان · محمد أيوب · محمد المحيسني · رعد محمد الكردي · بدر التركي.
+  The last seven come from MP3Quran v4
   (`ReciterSource.mp3quran`), which carries word timings per surah; عبد الرحمن
   مسعد is not offered because no free source carries verified timings for him.
   `kAyahReciters` (twenty-two) carry the ayah's window
@@ -397,7 +400,7 @@ flows with no gap.
   The position ticker runs only while audio is playing.
 - One typed failure (`RecitationUnavailable`) becomes one clean sentence
   («تعذّر تشغيل التلاوة الآن.») with «إعادة المحاولة» — never a host, a code or a
-  tier. Attribution lives in About → «المصادر والتراخيص».
+  tier. Attribution lives on the website copy; the About section was removed.
 
 ## Search
 
@@ -573,7 +576,7 @@ lib/features/mushaf/
   data/qcf_text_index.dart         the whole Quran's plain text, for search
   data/tafsir_source.dart          the tafsir registry (books, publishers, editions)
   data/tafsir_store.dart           the bundled books, read a surah at a time
-  data/recitation_reciters.dart    the verified reciters (41), and which read word by word
+  data/recitation_reciters.dart    the verified reciters (44), and which read word by word
   data/recitation_timings.dart     one surah's audio, its ayahs and their words
   data/recitation_store.dart       the timings document, fetched once and kept
   data/mushaf_metadata.dart        the 114 surahs + 30 ajza' (numbers only)
@@ -661,15 +664,16 @@ the one reader everywhere, and it takes effect the next time the reader opens.
     three-dot panel and exercise all seven items (appearance, go-to page field/
     surah+juz/slider, bookmarks, tafsir, recitation toggle, copy page, reading
     settings). Copy page confirms with a toast.
-12. **Reader themes**: pick each of the twelve themes — paper, ink, header/
+12. **Reader themes**: pick each of the sixteen themes — paper, ink, header/
     footer underlines and chrome surface change only inside the reader, the
     selected circle has a gold ring, and the choice survives closing/reopening.
     The app theme stays unchanged.
 13. **Tafsir sheet v4**: select an ayah and tap «تفسير» — content-sized sheet
     over dimmed mushaf, one ayah in Amiri with gold number medallion, source
-    capsule الميسّر/المختصر beside copy/share, highlighted tafsir, numbered dots
-    and arrows in RTL order. Switch books and navigate dots; copy/share act on
-    the shown ayah.
+    capsule الميسّر/المختصر beside copy/share, highlighted tafsir, and
+    previous/next arrows in RTL order. The arrows cross pages and surahs through
+    the whole Quran; the ayah card and number animate on each move. Switch books
+    and navigate; copy/share act on the shown ayah.
 14. **Page turn feel**: turn pages quickly — the page follows the finger 1:1
     with no warm-up burst, chrome steps aside during the drag and returns on
     settle; position saves on settle and on app pause; opening the reader is a
@@ -766,3 +770,73 @@ member/day across all groups, and the legacy `record_page_display` RPC is a
 harmless no-op for older installed clients. The points/counters live in the
 Ranking V2/V3 economy (`docs/points-economy.md`); past completions blocked by
 the old 30-second rule were backfilled by migration `20261226010000`.
+
+
+## 2026-12-27 — tafsir across the Quran, chrome press feedback, appearance grid
+
+* **Tafsir sheet navigation is no longer limited to one page.** The sheet loads
+  the full printed ayah order from `QcfTextIndex`, caches each viewed ayah and
+  its tafsir/note per book, and the RTL previous/next arrows move across page
+  and surah boundaries (disabled only at the first/last ayah of the Quran).
+  Each move animates the ayah number medallion, the ayah card and the tafsir
+  body with a fade/slide/scale switch (disabled under reduce-motion). The
+  page-only numbered dot strip was replaced by the current ayah pill.
+* **Reader chrome press feedback.** Top-bar buttons (close, bookmark, share,
+  menu) and the bottom progress pill's settings button now use a rounded/
+  circular press wash plus a small scale spring (`_ChromePress`), never the
+  square Material ripple that spilled past the glass capsules.
+* **Reader appearance panel.** The theme picker fills the panel width with an
+  even grid (four columns, three at large text scales), removes excess outer
+  padding and uses tighter spacing so no unused side/bottom margin distorts the
+  panel.
+* **Five-second dwell and physical readers.** There is no 10-second limit:
+  `record_reading_page` is only called after five continuous seconds on a page
+  in the in-app reader. Finishing «أنهيت وردي» still credits the full assignment
+  immediately, including for members reading from a physical mushaf who never
+  open the reader. Extra pages read in-app outside the assignment still count
+  as extra live pages; ahead readers keep their ahead assignment range.
+
+## 2026-12-27 — tafsir page ayah strip and clean share text
+
+- The tafsir sheet's bottom navigation shows **all ayah numbers of the current
+  page** in one horizontal row as tappable circles (current ayah highlighted),
+  with the previous/next arrows on the right/left sides. The row scrolls
+  horizontally when a page has many ayahs; crossing a page updates the row to
+  that page's ayahs.
+- Copy/share text is now the clean plain-text format with no source/edition
+  footer:
+  `سورة البقرة، الآية 211` / blank line / `﴿نص الآية﴾` / blank line /
+  `التفسير الميسّر:` (or `التفسير المختصر:` for the selected book) /
+  `نص التفسير` / blank line / `من تطبيق خطوة`. No emoji, no icons, same text
+  for copy and share.
+
+
+## 2026-12-27 — long-ayah scaling in the tafsir sheet
+
+The tafsir ayah card now scales its font smoothly by the ayah's length: short
+ayahs keep the approved 27.5, then a smoothstep ease between 40 and 340
+characters lowers the size to a compact 16 floor (Al-Baqarah 212 ~200 chars
+lands around 21, Ayat al-Kursi ~430 and 2:282 ~1216 sit at 16). Lines therefore
+hold more words and the card stays compact. The system text scale still applies
+on top, text wraps freely with no clipping, and light/dark keep the same card
+colours and medallion.
+
+
+## 2026-12-27 — ayah share appearance, tiny corner QR, theme glass bar
+
+- **Ayah share uses the exact selected reader appearance**, the same source as
+  the page share: background gradient `theme.bg`, ayah ink `theme.ink`,
+  reference accent `theme.accent`; audited across all 16 bundled appearances
+  (9 owner-listed light/dark families) in `share_surfaces_qr_test.dart` and
+  `ayah_share_card_test.dart`.
+- **QR is now very small (80 px)** in the right corner beside the reference
+  line, using `ShareQrPalette.of(theme.isDark)`; it can never overlap the
+  reference (reference width bounded) or the ayah. The slogan/subtitle under
+  the QR is removed and the old large centred QR/rule block is gone, keeping
+  the card centred on the ayah.
+- **Floating ayah action bar** keeps its exact layout/behaviour, but the
+  surface now derives from `SelectionPalette.fromTheme(ReaderTheme)`: a subtle
+  accent-tinted paper-lift vertical gradient, accent hairline border and soft
+  accent-tinted shadow per appearance (handles/washes follow the same accent);
+  no BackdropFilter, no fixed cream/deep-green mismatch across rose, green,
+  sea, violet, black and the other appearances.

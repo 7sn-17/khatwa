@@ -94,6 +94,7 @@ class QcfTextIndex {
   final QcfData data;
 
   List<QcfAyah>? _ayahs;
+  Map<int, List<String>>? _pageLocations;
 
   /// The whole Quran in printed order, building the index on first use.
   Future<List<QcfAyah>> ensure() async {
@@ -101,11 +102,17 @@ class QcfTextIndex {
     if (cached != null) return cached;
     final buffers = <String, StringBuffer>{};
     final pages = <String, int>{};
+    final pageLocations = <int, List<String>>{};
     for (var page = 1; page <= kQcfPageCount; page++) {
       final parsed = await data.page(page);
+      final seenOnPage = <String>{};
+      final locationsOnPage = <String>[];
       for (final line in parsed.lines) {
         for (final word in line.words) {
           if (word.isVerseEnd) continue;
+          if (seenOnPage.add(word.location)) {
+            locationsOnPage.add(word.location);
+          }
           final existing = buffers[word.location];
           if (existing == null) {
             buffers[word.location] = StringBuffer(word.text);
@@ -115,6 +122,7 @@ class QcfTextIndex {
           }
         }
       }
+      pageLocations[page] = locationsOnPage;
     }
     final ayahs = <QcfAyah>[
       for (final entry in buffers.entries)
@@ -125,7 +133,23 @@ class QcfTextIndex {
         ),
     ];
     _ayahs = ayahs;
+    _pageLocations = pageLocations;
     return ayahs;
+  }
+
+  /// Every ayah location whose words are printed on [page], in page order.
+  ///
+  /// Builds the index on first use (the same pass as [ensure]); pages with a
+  /// split ayah keep the ayah on every page that prints part of it.
+  Future<List<String>> locationsOnPage(int page) async {
+    await ensure();
+    return _pageLocations?[page] ?? const <String>[];
+  }
+
+  /// All page-to-locations lists, built once with the index.
+  Future<Map<int, List<String>>> pageLocations() async {
+    await ensure();
+    return _pageLocations ?? const <int, List<String>>{};
   }
 
   /// The ayahs whose text contains [query], up to [limit] of them.

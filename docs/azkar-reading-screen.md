@@ -175,3 +175,20 @@ events (within 48h; idempotent; `too_fast`/`too_old` dropped). Widget tests
 still pass an `AdhkarProgressService` with no sink, so local progress behaves
 exactly as before. The server derives half/full category state and awards
 morning/evening/sleep-or-prayer points on the next day recompute.
+
+
+## 2026-12-27 — Athkari font default + many free dhikr fonts
+
+The reading card's default is the exact Athkari 4.0.10 reading font
+(`Muhannad`, internal family Droid Naskh Shift Alt, Apache 2.0 per its name
+table) with Athkari's card metrics: weight 400, line-height 1.6, justified
+main text, derived prefix/note sizes. All existing fonts stay in the picker
+(AOSP Droid Naskh Shift Alt, Noto Naskh Arabic, Scheherazade New, Lateef,
+Amiri, Aref Ruqaa, Reem Kufi, El Messiri, Tajawal, Almarai, Cairo, Mirza, IBM
+Plex Sans Arabic) and 8 more OFL faces were added: Noto Kufi Arabic, Noto
+Sans Arabic, Rakkas, Lalezar, Harmattan, Changa, Readex Pro and Kufam (22
+faces total, shown to members only as neutral numbered labels «خطوة 1»…«خطوة 22»).
+Text, prefix, reference and note follow the picked font; counters and UI labels
+stay in the UI font. Licences sit beside each TTF and
+are kept in the ARB strings for the website; the in-app About sources
+section was removed.

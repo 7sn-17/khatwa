@@ -122,6 +122,7 @@ class PrayerWidgetPreviewData {
   final String? hijriOverride;
 
   String get countdownText => formatCountdown(countdown);
+  String get circleCountdownText => formatCircleCountdown(countdown);
   String get countdownLabel =>
       iqamaPhase ? 'متبقٍّ على الإقامة' : 'متبقٍّ على الأذان';
   String get chipLabel => iqamaPhase ? 'الإقامة بعد' : 'بعد';
@@ -537,7 +538,7 @@ class _Design extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _text(
-          data.countdownText,
+          data.circleCountdownText,
           _s(side * 0.105),
           count,
           weight: FontWeight.w800,

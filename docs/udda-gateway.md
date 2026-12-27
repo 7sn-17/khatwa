@@ -94,8 +94,8 @@ active Pro subscription or credits and then needs no attribution.
 
 The app therefore credits all three, which satisfies the free icon and
 over-credits the Pro ones harmlessly — the wording lives in
-`aboutSourceUddaIconsTitle` / `aboutSourceUddaIconsDetail` and is shown in About
-→ «المصادر والتراخيص»:
+`aboutSourceUddaIconsTitle` / `aboutSourceUddaIconsDetail` (the in-app About
+sources section was removed for the website copy):
 
 > أيقونات ثلاثية الأبعاد من Vecteezy.com: المصحف لـ Shiva SJ، والمسجد لـ SABINA
 > YEASMIN، والمسبحة لـ Adrian Adam.
@@ -126,3 +126,10 @@ New bundled assets ship in a **full APK release, never an OTA patch**. The
 branch is for testing only (owner, 2026-12-18); on release: bump
 `version: X.Y.Z+N` in `pubspec.yaml`, write the Arabic «ما الجديد» notes in
 `release_notes/ar.txt`, and keep the owner's icon decision recorded above.
+
+## 2026-12-27 — adhkar arch merges at the bottom
+
+The adhkar card's arch gradient now ends in `tokens.card` (same as the
+mushaf and prayer-times cards) instead of `tokens.card2`, so its arch opens
+and merges into the card at the bottom exactly like the other two. Only the
+adhkar card changed; the mushaf and prayer cards are untouched.

@@ -213,6 +213,17 @@ void main() {
         searchReciters('السالمي').map((reciter) => reciter.id),
         contains(1002),
       );
+      for (final (name, id) in <(String, int)>[
+        ('المحيسني', 1005),
+        ('الكردي', 1006),
+        ('التركي', 1007),
+      ]) {
+        expect(
+          searchReciters(name).map((reciter) => reciter.id),
+          contains(id),
+          reason: name,
+        );
+      }
     });
 
     test('a stored choice that no longer exists falls back to the default', () {
@@ -227,6 +238,38 @@ void main() {
       expect(baset.label, contains('مجوّد'));
       final afasy = kReciters.firstWhere((reciter) => reciter.id == 7);
       expect(afasy.label, afasy.name);
+    });
+  });
+
+  group('new MP3Quran reciters', () {
+    test('the three new full MP3Quran reciters resolve timings and audio', () {
+      for (final (id, sourceId, base) in <(int, int, String)>[
+        (1005, 103, 'https://server11.mp3quran.net/mhsny/'),
+        (1006, 184, 'https://server6.mp3quran.net/kurdi/'),
+        (
+          1007,
+          207,
+          'https://server10.mp3quran.net/bader/Rewayat-Hafs-A-n-Assem/',
+        ),
+      ]) {
+        final reciter = reciterById(id);
+        expect(reciter.source, ReciterSource.mp3quran);
+        expect(reciter.wordTimings, isTrue);
+        expect(reciter.chapters, hasLength(114));
+        expect(reciter.audioUrlFor(2), '${base}002.mp3');
+        expect(
+          RecitationSource.timingsUri(reciter: id, chapter: 2).toString(),
+          'https://api.mp3quran.net/v4/recitations/'
+          '$sourceId/surahs/2/word-timings',
+        );
+      }
+    });
+
+    test('removed partial/imageless new entries are not in the catalogue', () {
+      expect(reciterById(1008).id, isNot(1008));
+      expect(reciterById(1009).id, isNot(1009));
+      expect(searchReciters('عمير شميم'), isEmpty);
+      expect(searchReciters('الثبيتي'), isEmpty);
     });
   });
 

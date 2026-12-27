@@ -1,0 +1,236 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/data/models/verification_badge.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/verification_badge_provider.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The owner-approved SVG artwork for a verification tier.
+///
+/// Gray and blue are the supplied files verbatim; gold is the same outer
+/// check-cut-out silhouette flattened to one opaque gold (`#D9A514`) like the
+/// other two flat marks. The check stays transparent in light and dark.
+String verificationBadgeAsset(VerificationBadgeTier tier) => switch (tier) {
+  VerificationBadgeTier.gold =>
+    'assets/verification_badges/Twitter_Verified_Badge_Gold.svg',
+  VerificationBadgeTier.gray =>
+    'assets/verification_badges/Twitter_Verified_Badge_Gray.svg',
+  VerificationBadgeTier.blue =>
+    'assets/verification_badges/Twitter_Verified_Badge.svg',
+};
+
+/// The verification badge beside a member's name everywhere.
+///
+/// The tier comes from the server (`verified_badges()`); this widget is
+/// fail-soft: no provider scope or a failed read simply hides the badge.
+class VerificationBadge extends StatelessWidget {
+  /// Creates a badge for [userId].
+  const VerificationBadge({
+    required this.userId,
+    this.size = 22,
+    this.tier,
+    super.key,
+  });
+
+  /// The member whose name this badge follows; null renders nothing.
+  final String? userId;
+
+  /// Visual square size of the badge glyph.
+  final double size;
+
+  /// An explicit server tier, when the row already carries it (admin lists).
+  /// Otherwise the shared server map is read by [userId].
+  final VerificationBadgeTier? tier;
+
+  @override
+  Widget build(BuildContext context) {
+    final explicit = tier;
+    if (explicit != null) {
+      return VerificationBadgeButton(tier: explicit, size: size);
+    }
+    final id = userId;
+    if (id == null || id.isEmpty) return const SizedBox.shrink();
+    try {
+      ProviderScope.containerOf(context, listen: false);
+    } on Object {
+      return const SizedBox.shrink();
+    }
+    return _LiveVerificationBadge(userId: id, size: size);
+  }
+}
+
+class _LiveVerificationBadge extends ConsumerWidget {
+  const _LiveVerificationBadge({required this.userId, required this.size});
+
+  final String userId;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tier = ref.watch(verificationBadgesProvider).value?[userId];
+    if (tier == null) return const SizedBox.shrink();
+    return VerificationBadgeButton(tier: tier, size: size);
+  }
+}
+
+/// A tappable badge glyph for a known [tier].
+class VerificationBadgeButton extends StatelessWidget {
+  /// Creates a button for [tier].
+  const VerificationBadgeButton({
+    required this.tier,
+    this.size = 22,
+    super.key,
+  });
+
+  /// The verification tier.
+  final VerificationBadgeTier tier;
+
+  /// Visual square size of the glyph.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      button: true,
+      label: _label(l10n, tier),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showVerificationBadgeNote(context, tier),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 2.w, vertical: 1.h),
+          child: VerificationBadgeGlyph(tier: tier, size: size),
+        ),
+      ),
+    );
+  }
+}
+
+/// The visual SVG glyph alone, with no tap handler.
+class VerificationBadgeGlyph extends StatelessWidget {
+  /// Creates the glyph for [tier].
+  const VerificationBadgeGlyph({required this.tier, this.size = 22, super.key});
+
+  /// The verification tier.
+  final VerificationBadgeTier tier;
+
+  /// Visual square size of the glyph.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: SvgPicture.asset(
+        verificationBadgeAsset(tier),
+        width: size,
+        height: size,
+      ),
+    );
+  }
+}
+
+String _label(AppLocalizations l10n, VerificationBadgeTier tier) =>
+    switch (tier) {
+      VerificationBadgeTier.gold => l10n.verifiedOwnerBadgeLabel,
+      VerificationBadgeTier.gray => l10n.verifiedGrayBadgeLabel,
+      VerificationBadgeTier.blue => l10n.verifiedBlueBadgeLabel,
+    };
+
+String _title(AppLocalizations l10n, VerificationBadgeTier tier) =>
+    switch (tier) {
+      VerificationBadgeTier.gold => l10n.verifiedOwnerTitle,
+      VerificationBadgeTier.gray => l10n.verifiedGrayTitle,
+      VerificationBadgeTier.blue => l10n.verifiedBlueTitle,
+    };
+
+String _detail(AppLocalizations l10n, VerificationBadgeTier tier) =>
+    switch (tier) {
+      VerificationBadgeTier.gold => l10n.verifiedGoldDetail,
+      VerificationBadgeTier.gray => l10n.verifiedGrayDetail,
+      VerificationBadgeTier.blue => l10n.verifiedBlueDetail,
+    };
+
+/// Opens the short explanation sheet for a verification badge from the
+/// bottom: no bottom button, just a close (X) in the top corner and the badge
+/// meaning. Same content as before; only the surface is a sheet.
+Future<void> showVerificationBadgeNote(
+  BuildContext context,
+  VerificationBadgeTier tier,
+) => showKhatwaSheet<void>(
+  context,
+  builder: (_) => _VerificationBadgeNote(tier: tier),
+);
+
+class _VerificationBadgeNote extends StatelessWidget {
+  const _VerificationBadgeNote({required this.tier});
+
+  final VerificationBadgeTier tier;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40),
+              child: Text(
+                _title(l10n, tier),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
+                  color: t.ink,
+                  height: 1.35,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: Material(
+                  color: t.soft,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Semantics(
+                      button: true,
+                      label: l10n.close,
+                      child: Icon(LucideIcons.x, size: 16, color: t.muted),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Center(child: VerificationBadgeGlyph(tier: tier, size: 88)),
+        const SizedBox(height: 14),
+        Text(
+          _detail(l10n, tier),
+          textAlign: TextAlign.center,
+          style: KhatwaText.body(t.muted),
+        ),
+      ],
+    );
+  }
+}

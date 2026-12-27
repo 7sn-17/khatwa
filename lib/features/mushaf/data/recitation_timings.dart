@@ -356,6 +356,6 @@ abstract final class RecitationSource {
     'https://api.qurancdn.com/api/qdc/audio/reciters/$reciter/audio_files',
   );
 
-  /// Where the timings documents were published, for the app's sources area.
+  /// Where the timings/audio documents were published, for the sources area.
   static const String attribution = 'Quran.com (Quran Foundation) · MP3Quran';
 }

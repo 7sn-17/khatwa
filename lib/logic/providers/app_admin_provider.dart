@@ -223,6 +223,19 @@ class AppAdminUsers extends _$AppAdminUsers {
     );
   }
 
+  /// Replaces one user's manual verification badge in place.
+  void markVerificationBadge(String userId, String badge) {
+    final current = state.value;
+    if (current == null) return;
+    final next = <AdminUserRow>[
+      for (final user in current.items)
+        if (user.id == userId) user.withVerificationBadge(badge) else user,
+    ];
+    state = AsyncValue<AdminListState<AdminUserRow>>.data(
+      current.copyWith(items: next),
+    );
+  }
+
   /// Drops a user whose account was just deleted — no reload, no phantom row.
   ///
   /// The row is gone from the server, so re-reading the page would silently

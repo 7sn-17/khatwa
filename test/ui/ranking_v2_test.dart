@@ -103,7 +103,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(
       tester.element(find.byType(PointsSourcesCard)),
     );
@@ -155,7 +155,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(
       tester.element(find.byType(PointsSourcesCard)),
     );
@@ -193,7 +193,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(
       tester.element(find.byType(PointsSourcesCard)),
     );

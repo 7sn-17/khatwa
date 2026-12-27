@@ -14,6 +14,13 @@ void main() {
     expect(app, contains("'khatwa_activity_v2'"));
     expect(sender, contains('channel_id: "khatwa_activity_v2"'));
     expect(sender, isNot(contains('channel_id: "khatwa_activity"')));
+    final manifestPatcher = File('tool/patch_android_release.py')
+        .readAsStringSync();
+    expect(
+      manifestPatcher,
+      contains('com.google.firebase.messaging.default_notification_channel_id'),
+    );
+    expect(manifestPatcher, contains('khatwa_activity_v2'));
   });
 
   test('wird, prayer and adhkar notifications each use a fresh channel', () {

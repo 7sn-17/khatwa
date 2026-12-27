@@ -212,8 +212,8 @@ class RecitationController extends _$RecitationController {
   Future<void> skipSurah(int delta) async {
     final chapter = state.chapter;
     if (chapter == null) return;
-    final target = chapter + delta;
-    if (target < 1 || target > kMushafSurahs.length) return;
+    final target = _reciter.chapterRelative(chapter, delta);
+    if (target == null) return;
     await _openChapter(target, atEnd: false, autoPlay: _playWanted);
   }
 
@@ -245,7 +245,7 @@ class RecitationController extends _$RecitationController {
     if (delta == 0) return;
     final timings = _timings;
     final location = state.location;
-    if (timings == null || location == null) return;
+    if (timings == null || timings.verses.isEmpty || location == null) return;
     final index = timings.indexOf(location);
     if (index < 0) return;
     final targetIndex = index + delta;
@@ -453,11 +453,11 @@ class RecitationController extends _$RecitationController {
     try {
       final chapter = state.chapter;
       if (chapter == null) return;
-      if (chapter >= kMushafSurahs.length) {
+      final next = _reciter.chapterRelative(chapter, 1);
+      if (next == null) {
         await stop();
         return;
       }
-      final next = chapter + 1;
       state = state.copyWith(
         chapter: next,
         location: '$next:1',

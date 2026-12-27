@@ -24,11 +24,14 @@ import android.graphics.Typeface
 import android.icu.util.IslamicCalendar
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.LruCache
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.Toast
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
@@ -105,6 +108,14 @@ class KhatwaWidgetTimeDate : KhatwaWidgetProvider()
 class KhatwaWidgetTickReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         try {
+            if (intent?.action == KhatwaWidgetUpdater.TAP_ACTION) {
+                val widgetId = intent.getIntExtra(
+                    AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    AppWidgetManager.INVALID_APPWIDGET_ID,
+                )
+                KhatwaWidgetUpdater.handleTap(context, widgetId)
+                return
+            }
             KhatwaWidgetUpdater.updateAll(context)
             KhatwaWidgetUpdater.scheduleNext(context)
         } catch (_: Exception) {}
@@ -123,7 +134,13 @@ class KhatwaWidgetBootReceiver : BroadcastReceiver() {
 object KhatwaWidgetUpdater {
     private const val SNAPSHOT_KEY = "khatwa.prayer.widget.snapshot.v1"
     private const val PRAYER_PREFS = "khatwa_prayer_device"
+    private const val TAP_PREFS = "khatwa_widget_taps"
     private const val TICK_ACTION = "khatwa.widget.TICK"
+    const val TAP_ACTION = "khatwa.widget.TAP"
+    private const val TAP_REQUEST = 0x5703
+    private const val DOUBLE_TAP_MS = 380L
+    private const val REFRESH_TOAST = "جاري التحديث"
+    private val mainHandler = Handler(Looper.getMainLooper())
     private const val ALARM_REQUEST = 0x5701
     private const val SOON_REQUEST = 0x5702
     private const val CONTENT_SCALE_MIN = 0.7f
@@ -352,6 +369,59 @@ object KhatwaWidgetUpdater {
         }
     }
 
+    /**
+     * A widget tap refreshes the widget immediately. Two taps within the
+     * double-tap window also open the app; a single tap never leaves the home
+     * screen. The first tap is never delayed, so the countdown/clock updates
+     * feel instant.
+     */
+    fun handleTap(context: Context, widgetId: Int) {
+        try {
+            updateAll(context)
+            scheduleNext(context)
+        } catch (_: Exception) {}
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        try {
+            val prefs = context.getSharedPreferences(TAP_PREFS, Context.MODE_PRIVATE)
+            val key = "tap_$widgetId"
+            val now = SystemClock.elapsedRealtime()
+            val last = prefs.getLong(key, -1L)
+            if (last >= 0L && now - last <= DOUBLE_TAP_MS) {
+                // A double tap opens the app; cancel the single-tap toast so it
+                // never flashes while the app comes forward.
+                prefs.edit().remove(key).apply()
+                mainHandler.removeCallbacksAndMessages(key)
+                val openIntent = Intent(context, MainActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                    )
+                    putExtra("khatwa_open_prayer", true)
+                }
+                context.startActivity(openIntent)
+            } else {
+                prefs.edit().putLong(key, now).apply()
+                val appContext = context.applicationContext
+                val toast = Runnable {
+                    try {
+                        if (prefs.getLong(key, -1L) == now) {
+                            Toast.makeText(
+                                appContext,
+                                REFRESH_TOAST,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    } catch (_: Exception) {}
+                }
+                mainHandler.postAtTime(
+                    toast,
+                    key,
+                    SystemClock.uptimeMillis() + DOUBLE_TAP_MS,
+                )
+            }
+        } catch (_: Exception) {}
+    }
+
     fun scheduleSoon(context: Context) {
         scheduleAt(context, System.currentTimeMillis() + 4000L, SOON_REQUEST)
     }
@@ -382,7 +452,7 @@ object KhatwaWidgetUpdater {
                     }
                 }
             }
-            if (hasTimeDateWidgets(context)) {
+            if (hasTimeDateWidgets(context) || hasCircularWidgets(context)) {
                 val cal = Calendar.getInstance()
                 val sec = cal.get(Calendar.SECOND)
                 val millis = cal.get(Calendar.MILLISECOND)
@@ -440,6 +510,17 @@ object KhatwaWidgetUpdater {
             val manager = AppWidgetManager.getInstance(context)
             manager.getAppWidgetIds(
                 ComponentName(context, KhatwaWidgetTimeDate::class.java),
+            ).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun hasCircularWidgets(context: Context): Boolean {
+        return try {
+            val manager = AppWidgetManager.getInstance(context)
+            manager.getAppWidgetIds(
+                ComponentName(context, KhatwaWidgetCircular::class.java),
             ).isNotEmpty()
         } catch (_: Exception) {
             false
@@ -781,16 +862,16 @@ object KhatwaWidgetUpdater {
         } catch (_: Exception) {
             null
         }
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            putExtra("khatwa_open_prayer", true)
+        val tapIntent = Intent(context, KhatwaWidgetTickReceiver::class.java).apply {
+            action = TAP_ACTION
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         }
         views.setOnClickPendingIntent(
             R.id.widget_root,
-            PendingIntent.getActivity(
+            PendingIntent.getBroadcast(
                 context,
-                widgetId,
-                openIntent,
+                TAP_REQUEST + widgetId,
+                tapIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ),
         )
@@ -1672,10 +1753,28 @@ object KhatwaWidgetUpdater {
             context, wideCountdown, baseCount * effective, availW,
             effective, minDp = FIT_TEXT_DP,
         )
-        countdown(
-            views, R.id.widget_countdown, state,
-            theme.countdown, countSize, floor,
-        )
+        val remainingMs = state.targetMs - System.currentTimeMillis()
+        val staticId = id(context, "widget_countdown_static")
+        if (state.countdownVisible && remainingMs >= 3_600_000L) {
+            val totalMinutes = remainingMs / 60_000L
+            val h = totalMinutes / 60L
+            val m = totalMinutes % 60L
+            views.setViewVisibility(R.id.widget_countdown, View.GONE)
+            if (staticId != 0) {
+                views.setViewVisibility(staticId, View.VISIBLE)
+                text(
+                    views, staticId, String.format(Locale.US, "%d:%02d", h, m),
+                    theme.countdown, countSize, floor,
+                )
+            }
+        } else {
+            views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
+            if (staticId != 0) views.setViewVisibility(staticId, View.GONE)
+            countdown(
+                views, R.id.widget_countdown, state,
+                theme.countdown, countSize, floor,
+            )
+        }
         val labelSize = fitTextSize(
             context, label, baseLabel * effective, availW,
             effective, minDp = FIT_TEXT_DP,

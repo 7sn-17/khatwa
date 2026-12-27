@@ -131,7 +131,10 @@ installs are not stuck on an old low/silent channel: `wird_reminders_v2`,
 re-arms saved prayer settings on launch so already-scheduled alarms move over
 without opening the prayer screen. The single «تذكير الأذكار» switch arms or
 cancels all three daily adhkar reminders together (device-local, offline, dated
-one-shots in Damascus time) and is separate from the wird master switch.
+one-shots in Damascus time) and is separate from the wird master switch. The
+`1.3.4+35` host adds the deferred manifest default-channel meta-data naming
+`khatwa_activity_v2`, so any push without an explicit channel also uses the
+MAX-importance heads-up channel.
 
 ## 2026-12-26 — streak-aware evening warning
 

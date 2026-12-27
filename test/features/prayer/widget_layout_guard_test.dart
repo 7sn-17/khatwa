@@ -222,4 +222,16 @@ void main() {
       expect(kotlin, contains('background == "golden"'));
     },
   );
+
+  test(
+    'single tap shows the basic refresh toast and double tap cancels it',
+    () {
+      final kotlin = File('tool/android_assets/kotlin/KhatwaWidgets.kt')
+          .readAsStringSync();
+      expect(kotlin, contains('REFRESH_TOAST = "جاري التحديث"'));
+      expect(kotlin, contains('Toast.makeText('));
+      expect(kotlin, contains('mainHandler.removeCallbacksAndMessages(key)'));
+      expect(kotlin, contains('mainHandler.postAtTime('));
+    },
+  );
 }

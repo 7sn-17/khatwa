@@ -81,11 +81,11 @@ class RecitationStore {
     required int chapter,
     required String key,
   }) async {
+    final info = reciterById(reciter);
     final fromDisk = await _readCache(key);
     final raw =
         fromDisk ?? await _fetch(reciter: reciter, chapter: chapter, key: key);
     final decoded = jsonDecode(raw) as Map<String, Object?>;
-    final info = reciterById(reciter);
     final timings = info.source == ReciterSource.mp3quran
         ? RecitationTimings.fromMp3QuranJson(
             decoded,

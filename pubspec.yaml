@@ -1,7 +1,7 @@
 name: khatwa
 description: "Khatwa — a daily group Quran wird app with personal and group streaks."
 publish_to: "none"
-version: 1.3.3+34
+version: 1.3.5+36
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
@@ -107,6 +107,9 @@ flutter:
     # The basmala mark, from the same repository as the page fonts: the print's
     # own drawing of it, grey-and-alpha so the page's ink tints it.
     - assets/images/basmala.png
+    # Verification badges: owner-supplied SVGs, copied verbatim (gold has
+    # only the inner check shadow path removed so the check is a cut-out).
+    - assets/verification_badges/
     # The empty-state art: monoline SVG, tinted to the theme's own emerald by
     # KhatwaEmptyState, so one file reads in light and dark alike.
     - assets/illustrations/
@@ -166,6 +169,96 @@ flutter:
           weight: 400
         - asset: assets/fonts/amiri/Amiri-Bold.ttf
           weight: 700
+    # Adhkar/duas reading fonts: a curated set of free/open Arabic faces
+    # (Apache 2.0 for Droid Naskh Shift Alt; SIL OFL 1.1 for the Google Fonts
+    # families). Each licence sits beside its files under assets/fonts/adhkar
+    # or assets/fonts/droid_naskh. The reader must never fetch fonts at runtime.
+    # Athkari's exact dhikr-card reading font (internal family Droid Naskh
+    # Shift Alt, a larger/different build than the AOSP file below). Apache 2.0
+    # per its own name table; licence record beside it.
+    - family: Muhannad
+      fonts:
+        - asset: assets/fonts/adhkar/muhannad/Muhannad.ttf
+          weight: 400
+    - family: DroidNaskhShiftAlt
+      fonts:
+        - asset: assets/fonts/droid_naskh/DroidNaskhShiftAlt.ttf
+          weight: 400
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/adhkar/noto_naskh/NotoNaskhArabic.ttf
+    - family: ScheherazadeNew
+      fonts:
+        - asset: assets/fonts/adhkar/scheherazade/ScheherazadeNew-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/scheherazade/ScheherazadeNew-Bold.ttf
+          weight: 700
+    - family: Lateef
+      fonts:
+        - asset: assets/fonts/adhkar/lateef/Lateef-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/lateef/Lateef-Bold.ttf
+          weight: 700
+    - family: ArefRuqaa
+      fonts:
+        - asset: assets/fonts/adhkar/aref_ruqaa/ArefRuqaa-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/aref_ruqaa/ArefRuqaa-Bold.ttf
+          weight: 700
+    - family: ReemKufi
+      fonts:
+        - asset: assets/fonts/adhkar/reem_kufi/ReemKufi.ttf
+    - family: ElMessiri
+      fonts:
+        - asset: assets/fonts/adhkar/el_messiri/ElMessiri.ttf
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/adhkar/tajawal/Tajawal-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/tajawal/Tajawal-Bold.ttf
+          weight: 700
+    - family: Almarai
+      fonts:
+        - asset: assets/fonts/adhkar/almarai/Almarai-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/almarai/Almarai-Bold.ttf
+          weight: 700
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/adhkar/cairo/Cairo.ttf
+    - family: Mirza
+      fonts:
+        - asset: assets/fonts/adhkar/mirza/Mirza-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/mirza/Mirza-Bold.ttf
+          weight: 700
+    - family: NotoKufiArabic
+      fonts:
+        - asset: assets/fonts/adhkar/noto_kufi/NotoKufiArabic.ttf
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/adhkar/noto_sans/NotoSansArabic.ttf
+    - family: Rakkas
+      fonts:
+        - asset: assets/fonts/adhkar/rakkas/Rakkas-Regular.ttf
+    - family: Lalezar
+      fonts:
+        - asset: assets/fonts/adhkar/lalezar/Lalezar-Regular.ttf
+    - family: Harmattan
+      fonts:
+        - asset: assets/fonts/adhkar/harmattan/Harmattan-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/harmattan/Harmattan-Bold.ttf
+          weight: 700
+    - family: Changa
+      fonts:
+        - asset: assets/fonts/adhkar/changa/Changa.ttf
+    - family: ReadexPro
+      fonts:
+        - asset: assets/fonts/adhkar/readex/ReadexPro.ttf
+    - family: Kufam
+      fonts:
+        - asset: assets/fonts/adhkar/kufam/Kufam.ttf
     # Lucide, used for every content icon (the bottom bar keeps Material's
     # outlined/filled pairs). Vendored + mapped by codepoint: see
     # tool/generate_lucide_icons.mjs and lib/ui/widgets/design/lu_icons.dart.

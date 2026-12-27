@@ -100,6 +100,17 @@ class AppAdminRepository {
     ];
   }
 
+  /// Assigns or clears a manual gray/blue verification badge for one member.
+  ///
+  /// Gold is owner-only and is never set here; the server enforces the
+  /// app-admin guard, the allowed values and the audit row.
+  Future<void> setVerificationBadge(String userId, String badge) async {
+    await _rpc('admin_set_verification_badge', <String, Object?>{
+      'p_user': userId,
+      'p_badge': badge,
+    });
+  }
+
   /// Bans the person and every address they were seen at, as one action.
   Future<void> banPhoneAndIp(String userId, {String? reason}) async {
     await _rpc('admin_ban_phone_ip', <String, Object?>{

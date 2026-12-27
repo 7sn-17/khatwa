@@ -39,18 +39,19 @@ abstract final class AdhkarCardShare {
     String fontFamily = AdhkarStyles.arabicFontFamily,
     Future<Directory> Function()? directoryProvider,
   }) async {
+    final athkari = AdhkarStyles.isAthkariDefault(fontFamily);
     final textStyle = TextStyle(
       fontFamily: fontFamily,
       fontFamilyFallback: AdhkarStyles.arabicFallback,
       fontSize: 46,
-      height: 1.7,
-      fontWeight: FontWeight.w500,
+      height: athkari ? 1.6 : 1.7,
+      fontWeight: athkari ? FontWeight.w400 : FontWeight.w500,
       color: palette.textPrimary,
     );
     final text = TextPainter(
       text: TextSpan(text: item.text, style: textStyle),
       textDirection: TextDirection.rtl,
-      textAlign: TextAlign.center,
+      textAlign: AdhkarStyles.alignmentFor(fontFamily),
     )..layout(maxWidth: width - padding * 2);
 
     final prefix = item.prefix?.trim();
@@ -62,8 +63,11 @@ abstract final class AdhkarCardShare {
               style: TextStyle(
                 fontFamily: fontFamily,
                 fontFamilyFallback: AdhkarStyles.arabicFallback,
-                fontSize: 29,
-                height: 1.5,
+                fontSize: athkari
+                    ? AdhkarStyles.prefixSizeFor(20, fontFamily) * 46 / 20
+                    : 29.0,
+                height: athkari ? null : 1.5,
+                fontWeight: athkari ? FontWeight.w400 : FontWeight.w500,
                 color: palette.textMuted.withValues(alpha: 0.72),
               ),
             ),
@@ -78,7 +82,7 @@ abstract final class AdhkarCardShare {
             text: TextSpan(
               text: reference,
               style: TextStyle(
-                fontFamily: AdhkarStyles.uiFontFamily,
+                fontFamily: fontFamily,
                 fontFamilyFallback: AdhkarStyles.arabicFallback,
                 fontSize: 27,
                 fontWeight: FontWeight.w600,
@@ -96,9 +100,11 @@ abstract final class AdhkarCardShare {
             text: TextSpan(
               text: note,
               style: TextStyle(
-                fontFamily: AdhkarStyles.uiFontFamily,
+                fontFamily: fontFamily,
                 fontFamilyFallback: AdhkarStyles.arabicFallback,
-                fontSize: 25,
+                fontSize: athkari
+                    ? AdhkarStyles.noteSizeFor(20, fontFamily) * 46 / 20
+                    : 25.0,
                 height: 1.55,
                 color: palette.textMuted.withValues(alpha: 0.86),
               ),

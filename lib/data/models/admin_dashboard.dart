@@ -225,6 +225,8 @@ class AdminUserRow {
     required this.createdAt,
     this.email,
     this.avatarUrl,
+    this.isVerifiedOwner = false,
+    this.verificationBadge = 'none',
   });
 
   /// Decodes one `admin_users_list` row.
@@ -238,6 +240,8 @@ class AdminUserRow {
     createdAt: DateTime.parse(json['created_at']! as String),
     email: json['email'] as String?,
     avatarUrl: json['avatar_url'] as String?,
+    isVerifiedOwner: json['is_verified_owner'] == true,
+    verificationBadge: (json['verification_badge'] as String?) ?? 'none',
   );
 
   /// The user's id.
@@ -267,6 +271,12 @@ class AdminUserRow {
   /// Their avatar, when they have one.
   final String? avatarUrl;
 
+  /// Whether the server marks this account as the app owner (gold badge).
+  final bool isVerifiedOwner;
+
+  /// The raw manual verification flag: `none`, `gray`, or `blue`.
+  final String verificationBadge;
+
   /// A copy with the ban state flipped, for an in-place update after a ban.
   AdminUserRow withBanned(bool banned) => AdminUserRow(
     id: id,
@@ -278,6 +288,23 @@ class AdminUserRow {
     createdAt: createdAt,
     email: email,
     avatarUrl: avatarUrl,
+    isVerifiedOwner: isVerifiedOwner,
+    verificationBadge: verificationBadge,
+  );
+
+  /// A copy with the manual verification badge replaced in place.
+  AdminUserRow withVerificationBadge(String badge) => AdminUserRow(
+    id: id,
+    displayName: displayName,
+    isAppAdmin: isAppAdmin,
+    isBanned: isBanned,
+    groupsCount: groupsCount,
+    pagesRead: pagesRead,
+    createdAt: createdAt,
+    email: email,
+    avatarUrl: avatarUrl,
+    isVerifiedOwner: isVerifiedOwner,
+    verificationBadge: badge,
   );
 }
 
