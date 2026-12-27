@@ -306,8 +306,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   Alt, Apache 2.0 per its name table) with Athkari's card metrics (weight 400,
   line-height 1.6, justified, prefix/note size ratios). Text, prefix, reference
   and note follow the picked font; counters/UI stay IBM Plex. The picker keeps all
-  existing faces and adds 8 more OFL faces (22 total; see
-  `lib/features/azkar_lab/reading/adhkar_fonts.dart` and `docs/adhkar-screen.md`).
+  existing faces and adds 8 more OFL faces (22 total), shown to members only as
+  neutral numbered labels «خطوة 1»…«خطوة 22» (never font names in the picker;
+  licences still name them in About). See
+  `lib/features/azkar_lab/reading/adhkar_fonts.dart` and `docs/adhkar-screen.md`.
   Never fetch app fonts at runtime.
 - **Icons:** Lucide (`lucide_icons_flutter` + vendored `assets/fonts/lucide/
   lucide.ttf` via `Lu` in `lu_icons.dart`) everywhere except bottom bar

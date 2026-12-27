@@ -32,7 +32,7 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v27** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v28** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
   > `message.token` — and delivers a row that cannot be pushed into the inbox
   > instead of losing it: no registered device, a dead FID FCM answers
@@ -40,7 +40,8 @@ Crashlytics only; never Firestore, never Firebase Auth.
   > the personal milestones and the app-admin warning, corrects the retry guard
   > to read `row.attempts`, and delivers a `push_enabled = false` row without
   > calling FCM; v26 added `streak_broken`/`group_broken`; v27 switches pushes
-  > to the fresh `khatwa_activity_v2` MAX channel for heads-up delivery). The version
+  > to the fresh `khatwa_activity_v2` MAX channel for heads-up delivery; v28
+  > adds the `verification_badge` grant/change/removal text). The version
   > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
@@ -1725,6 +1726,7 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261226130000_reader_live_dwell.sql` | `record_reading_page` accepts live pages outside today's assignment as extra pages (pages board/ranking, cap 60/day); `recompute_user_day` unions completed-bid pages and live extra pages; the reader waits five seconds before recording. Test: `live_reading_progress.sql` |
 | `20261227010000_feedback_round.sql` | Lazy `my_today_assignment` creates the caller's backlog+due row when the 06:00 batch has not yet run; `remove_latest_credited_pages`/`admin_adjust_user_totals` carry residual historical pages as a durable negative adjustment instead of raising `insufficient_pages` (auto-points follows page points); `admin_users_list` orders by account creation; `get_ranking_board` uses earliest all-time snapshot and earliest in-season snapshot fallback for weekly/monthly movement. Test: `admin_adjust_user_totals.sql` + full harness |
 | `20261227020000_verification_badges.sql` | Adds protected `profiles.verification_badge` (`none`/`gray`/`blue`, trigger-protected), `verified_badges()` effective tier map (owner gold takes precedence), app-admin-only `admin_set_verification_badge` audited as `verification_badge_set`, and `admin_users_list` returning `is_verified_owner` + raw `verification_badge`. Gold stays owner-only and `verified_owner()` remains for older builds. Test: `verification_badges.sql` |
+| `20261227030000_round3_dense_ranking_and_badge_notice.sql` | Dense ranking (`dense_rank()`) in `get_ranking_board`, `my_ranking_position`, `snapshot_ranking_places` so three tied at 1st are followed by 2nd (1,1,1,2); adds `verification_badge` to `notifications_log` types and makes `admin_set_verification_badge` enqueue an inbox+push notification on grant/change/removal (owner gold excluded). Tests: `verification_badges.sql`, `round3_dense_ranking.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1754,7 +1756,7 @@ Notes:
   `20261226080000_live_reading_progress`. Verified live: `page_reads.is_live`
   exists, `record_reading_page(uuid, integer)` is executable by
   `authenticated` and not `anon`, and `recompute_user_day` no longer carries
-  the +10 completion bonus. `send-notifications` v27 is already deployed with
+  the +10 completion bonus. `send-notifications` v28 is already deployed with
   `verify_jwt: false`.
 - **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-26
   (evening)**: `20261226100000_admin_adjust_user_totals` and
@@ -1779,3 +1781,10 @@ Notes:
   exists, `verified_badges()` and `admin_set_verification_badge(uuid,text)` are
   present with `authenticated` execute and no `anon` write; the owner profile
   resolves as `gold`.
+
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-27**:
+  `20261227030000_round3_dense_ranking_and_badge_notice`; verified live:
+  `get_ranking_board`, `my_ranking_position` and `snapshot_ranking_places`
+  contain `dense_rank()`, `notifications_log` accepts `verification_badge`,
+  and `admin_set_verification_badge` enqueues the notice. `send-notifications`
+  redeployed as **v28** with `verify_jwt: false`.

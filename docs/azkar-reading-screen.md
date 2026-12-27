@@ -187,6 +187,7 @@ main text, derived prefix/note sizes. All existing fonts stay in the picker
 Amiri, Aref Ruqaa, Reem Kufi, El Messiri, Tajawal, Almarai, Cairo, Mirza, IBM
 Plex Sans Arabic) and 8 more OFL faces were added: Noto Kufi Arabic, Noto
 Sans Arabic, Rakkas, Lalezar, Harmattan, Changa, Readex Pro and Kufam (22
-faces total). Text, prefix, reference and note follow the picked font; counters
-and UI labels stay in the UI font. Licences sit beside each TTF and
+faces total, shown to members only as neutral numbered labels «خطوة 1»…«خطوة 22»).
+Text, prefix, reference and note follow the picked font; counters and UI labels
+stay in the UI font. Licences sit beside each TTF and
 are summarized in About → «المصادر والتراخيص».

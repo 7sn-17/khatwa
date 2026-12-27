@@ -322,11 +322,10 @@ tokens and the removed ornament.
   shared PNG follows the same default metrics. Existing faces keep their old
   metrics unchanged (weight 500, height 1.7, centred, fixed 13.5/12 metadata).
 * **Existing fonts are kept and more free faces added.** The picker now lists
-  22 faces: مهند (default), درويد نسخ (AOSP Droid Naskh Shift Alt), نوتو نسخ,
-  شهرزاد, لطيف, أميري, عارف رقعة, ريم كوفي, المسيري, تجوال, المراعي, القاهرة,
-  ميرزا, نوتو كوفي, نوتو سانس, رقّاص, لاله زار, هرمتان, تشانغا, ريدكس, كوفم,
-  وخطوة. The 8 added faces (Noto Kufi Arabic, Noto Sans Arabic, Rakkas,
-  Lalezar, Harmattan, Changa, Readex Pro, Kufam) are SIL OFL 1.1 from Google
-  Fonts with `OFL.txt` beside each TTF under `assets/fonts/adhkar/`.
+  22 faces, shown to members only as neutral numbered names **خطوة 1 … خطوة 22**
+  (never the actual font names; the default Muhannad is خطوة 1). The 8 added
+  faces (Noto Kufi Arabic, Noto Sans Arabic, Rakkas, Lalezar, Harmattan,
+  Changa, Readex Pro, Kufam) are SIL OFL 1.1 from Google Fonts with `OFL.txt`
+  beside each TTF under `assets/fonts/adhkar/`.
 * Qumra/Qomra remains excluded (strictly commercial); the free faces above
   replace it. Licences are summarized in About → «المصادر والتراخيص».
