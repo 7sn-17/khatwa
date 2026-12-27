@@ -192,10 +192,11 @@ a value sits on its own line under its label so a large system font wraps
 instead of clipping. The copy restates `docs/points-economy.md`; a number a
 screen *shows* is still the server's own.
 
-A podium name is drawn **alone** and ellipsised, with a small gold «أنت» pill
-underneath —
-the old `( أنت )` suffix took the width the name needed and cut long names in
-half.
+A podium name is drawn **alone** and ellipsised — the old `( أنت )` suffix took
+the width the name needed and cut long names in half. The caller's gold «أنت»
+pill no longer sits under the name/avatar on the podium (it lifted that step
+and broke the alignment); it now sits under the classification chips row that
+carries the icon and category type, above the period switch.
 
 `get_global_leaderboard(sort_by, period, limit, offset)` answers all three, and
 `my_global_rank` answers the caller's own line so the «ترتيبك» card never claims
@@ -240,7 +241,8 @@ with the reporter, and that report reaches the app admin only
    «N ختمة». Switch to «السلسلة» and «الدعوات»: each re-orders and shows its own
    metric.
 4. A long name on the podium shows its own ellipsis, with the gold «أنت» pill
-   underneath your own name — never a name cut short by a bracket.
+   under the classification chips row — never under your podium name — and
+   tied steps at 1st/2nd/3rd show balanced overlapping avatars without names.
 5. Tap a row on the app-wide board: the profile opens with no «شجّعه», and
    offers «أبلغ عنه» instead — the form opens, and sending it confirms.
 6. Switch the scope to your group and tap a member who has not finished: the
@@ -275,6 +277,14 @@ consistently in `get_ranking_board`, `my_ranking_position` and
 - Tied podium steps show overlapping avatars only (no names, which cluttered
 the podium); single-member podium steps keep their name and badge. Tapping a
 tied avatar still opens the profile (2) or tied-member sheet (3+).
+- Visual balance on the podium: second/third avatars sit closer to their name
+  (gap lowered) so a tied first step's avatars no longer appear lower than the
+  neighbours; tied second/third steps reserve the hidden-name space so they
+  stay on the same visual line as untied second/third instead of dropping below
+  the next step. Ties are handled the same way at every podium step (1st, 2nd
+  and 3rd); rows below the podium stay as they are.
+- The caller's gold «أنت» pill sits under the classification chips (the row
+  with the category icon and type), never under a podium name.
 
 
 ## 2026-12-27 round 3 — default period all-time

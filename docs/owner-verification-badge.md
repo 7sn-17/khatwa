@@ -44,10 +44,10 @@ Migration: `20261227020000_verification_badges.sql`; test:
   the shared server map (`verificationBadgesProvider`) and renders the exact
   SVG glyph for the member; it is fail-soft (no provider scope or failed read
   hides it). `VerificationBadgeGlyph` draws the visual mark alone.
-- Tapping a badge opens a compact explanation dialog with a close (X) icon in
-  the top corner (no bottom close button), the badge artwork and a short
-  Twitter-style meaning. Wording: gold «مالك التطبيق ومطوّره»; gray «فريق
-  الإدارة»; blue «شارة توثيق». The copy never mentions automatic/manual
+- Tapping a badge opens a compact explanation bottom sheet with a close (X)
+  icon in the top corner (no bottom close button), the badge artwork and a
+  short Twitter-style meaning. Wording: gold «مالك التطبيق ومطوّره»; gray
+  «فريق الإدارة»; blue «شارة توثيق». The copy never mentions automatic/manual
   assignment.
 - The mark sits beside the member's name in the profile header and Today top
   bar, member profiles, ranking podium/list/my-rank and tied-podium sheet,
@@ -70,3 +70,6 @@ The old `VerifiedOwnerBadge` / `SilverSeal` hand-drawn glyph is removed.
   `verification_badge` notification to the member (migration
   `20261227030000_round3_dense_ranking_and_badge_notice.sql`, sender render
   case added).
+- The verification-badge explanation now opens as a bottom sheet rising from
+  below (`showKhatwaSheet`), with the same content, close X, artwork and
+  wording; only the surface changed (owner feedback on the 1.3.5 beta).

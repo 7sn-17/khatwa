@@ -116,6 +116,9 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
         RankingPeriod.allTime => l10n.rankAllTime,
       };
 
+  bool _isOnPodium(RankingBoardSnapshot snapshot) =>
+      snapshot.rows.any((row) => row.isMe && row.place >= 1 && row.place <= 3);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -155,6 +158,12 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                   _ticker?.cancel();
                 }),
               ),
+              if (snapshot != null && _isOnPodium(snapshot)) ...[
+                const SizedBox(height: 8),
+                const Center(
+                  child: _YouPill(key: ValueKey<String>('ranking_you_pill')),
+                ),
+              ],
               if (_classification != RankingClassification.streak) ...[
                 const SizedBox(height: 10),
                 _SlidingPeriodSwitch(
@@ -353,6 +362,31 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
       }
     },
   );
+}
+
+class _YouPill extends StatelessWidget {
+  const _YouPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC08A2E),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        l10n.rankingYouBadge,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          fontFamily: AppTheme.fontFamily,
+        ),
+      ),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -933,25 +967,13 @@ class _Pod extends StatelessWidget {
         if (first)
           const Icon(LucideIcons.crown, size: 30, color: Color(0xFFFFD878)),
         _avatars(metal),
-        if (!_tied) ...<Widget>[const SizedBox(height: 10), _names(context)],
-        if (entries.any((e) => e.isMe))
-          Container(
-            margin: const EdgeInsets.only(top: 3),
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-            decoration: BoxDecoration(
-              color: const Color(0xFFC08A2E),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              l10n.rankingYouBadge,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-          ),
+        if (!_tied) ...<Widget>[
+          if (first) const SizedBox(height: 10),
+          _names(context),
+        ],
+        // A tied second/third step has no name; keep its avatars on the same
+        // visual line as the untied step instead of dropping below it.
+        if (_tied && !first) const SizedBox(height: 24),
         const SizedBox(height: 8),
         GestureDetector(
           behavior: HitTestBehavior.opaque,

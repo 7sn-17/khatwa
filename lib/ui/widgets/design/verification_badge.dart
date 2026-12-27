@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/verification_badge_provider.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The owner-approved SVG artwork for a verification tier.
@@ -155,14 +157,14 @@ String _detail(AppLocalizations l10n, VerificationBadgeTier tier) =>
       VerificationBadgeTier.blue => l10n.verifiedBlueDetail,
     };
 
-/// Opens the short explanation card for a verification badge: no bottom
-/// button, just a close (X) in the top corner and the badge meaning.
+/// Opens the short explanation sheet for a verification badge from the
+/// bottom: no bottom button, just a close (X) in the top corner and the badge
+/// meaning. Same content as before; only the surface is a sheet.
 Future<void> showVerificationBadgeNote(
   BuildContext context,
   VerificationBadgeTier tier,
-) => showKhatwaDialog<void>(
+) => showKhatwaSheet<void>(
   context,
-  barrierLabel: AppLocalizations.of(context).close,
   builder: (_) => _VerificationBadgeNote(tier: tier),
 );
 
@@ -175,23 +177,60 @@ class _VerificationBadgeNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
-    return KhatwaDialogCard(
-      title: _title(l10n, tier),
-      closeLabel: l10n.close,
-      onClose: () => Navigator.of(context).maybePop(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Center(child: VerificationBadgeGlyph(tier: tier, size: 88)),
-          const SizedBox(height: 14),
-          Text(
-            _detail(l10n, tier),
-            textAlign: TextAlign.center,
-            style: KhatwaText.body(t.muted),
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40),
+              child: Text(
+                _title(l10n, tier),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
+                  color: t.ink,
+                  height: 1.35,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: Material(
+                  color: t.soft,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Semantics(
+                      button: true,
+                      label: l10n.close,
+                      child: Icon(LucideIcons.x, size: 16, color: t.muted),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Center(child: VerificationBadgeGlyph(tier: tier, size: 88)),
+        const SizedBox(height: 14),
+        Text(
+          _detail(l10n, tier),
+          textAlign: TextAlign.center,
+          style: KhatwaText.body(t.muted),
+        ),
+      ],
     );
   }
 }

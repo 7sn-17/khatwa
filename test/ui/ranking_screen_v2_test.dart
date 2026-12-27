@@ -69,6 +69,7 @@ RankingBoardRow _row({
   required String name,
   required int place,
   required int value,
+  bool isMe = false,
 }) => RankingBoardRow(
   userId: id,
   displayName: name,
@@ -77,6 +78,7 @@ RankingBoardRow _row({
   movement: 0,
   activeDays: 5,
   pages: value,
+  isMe: isMe,
 );
 
 void main() {
@@ -426,6 +428,132 @@ void main() {
     expect(find.byKey(const ValueKey('tied_a')), findsOneWidget);
     expect(find.byKey(const ValueKey('tied_b')), findsOneWidget);
     expect(find.byKey(const ValueKey('tied_c')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the gold you pill sits under the classification chips', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'me', name: 'أنا', place: 1, value: 120, isMe: true),
+          _row(id: 'other', name: 'غيري', place: 2, value: 80),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 120,
+          participants: 2,
+          activeDays: 5,
+          pages: 120,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final l10n = l10nOf(tester);
+    final pill = find.byKey(const ValueKey<String>('ranking_you_pill'));
+    expect(pill, findsOneWidget);
+    final pillY = tester.getCenter(pill).dy;
+    final chipY = tester.getCenter(find.text(l10n.rankPoints)).dy;
+    final podiumY = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_me')))
+        .dy;
+    expect(pillY, greaterThan(chipY));
+    expect(pillY, lessThan(podiumY));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tied podium avatars keep the visual order first-second-third', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'a', name: 'أول', place: 1, value: 100),
+          _row(id: 'b', name: 'ثاني', place: 1, value: 100),
+          _row(id: 'c', name: 'ثالث', place: 1, value: 100),
+          _row(id: 'd', name: 'رابع', place: 2, value: 80),
+          _row(id: 'e', name: 'خامس', place: 3, value: 70),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 5,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final first = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_a')))
+        .dy;
+    final second = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_d')))
+        .dy;
+    final third = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_e')))
+        .dy;
+    expect(first, lessThanOrEqualTo(second + 0.5));
+    expect(second, lessThan(third));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ties on the second step hide names and open the tied sheet', (
+    tester,
+  ) async {
+    final repository = _FakeRankingRepository(
+      rows: {
+        (RankingClassification.points, RankingPeriod.allTime): [
+          _row(id: 'a', name: 'أول', place: 1, value: 100),
+          _row(id: 'b', name: 'ثاني', place: 2, value: 80),
+          _row(id: 'c', name: 'ثالث', place: 2, value: 80),
+          _row(id: 'd', name: 'رابع', place: 2, value: 80),
+          _row(id: 'e', name: 'خامس', place: 3, value: 70),
+        ],
+      },
+      positions: {
+        (
+          RankingClassification.points,
+          RankingPeriod.allTime,
+        ): const RankingPosition(
+          place: 1,
+          value: 100,
+          participants: 5,
+          activeDays: 5,
+          pages: 100,
+        ),
+      },
+    );
+    await pumpRanking(tester, repository: repository);
+    final l10n = l10nOf(tester);
+    expect(find.text('ثاني'), findsNothing);
+    expect(find.text('ثالث'), findsNothing);
+    expect(find.text('رابع'), findsNothing);
+    expect(find.text('خامس'), findsOneWidget);
+    final second = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_b')))
+        .dy;
+    final third = tester
+        .getCenter(find.byKey(const ValueKey<String>('podium_avatar_e')))
+        .dy;
+    expect(second, lessThan(third));
+    await tester.tap(find.byKey(const ValueKey<String>('podium_avatar_b')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.rankTiedTitle(2)), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_b')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_c')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tied_d')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
