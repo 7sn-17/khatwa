@@ -41,6 +41,11 @@ Migrations: `20261228010000_one_group_schema.sql`,
   `record_reading_page` advances the personal pointer and the pending start as
   pages are read; «أنهيت وردي» still credits the whole assignment without
   requiring in-app reading.
+- **Bidder exception display:** when the joiner's pointer is ahead of the new
+  group's current page, `transfer_advances` records the already-read pages and
+  `group_bids` returns them as completed bidding (`is_transfer = true`) for the
+  bidders card/badges; the member's own bid controls ignore transfer rows and
+  no points or page credits are created (`20261228030000_transfer_advance_bids.sql`).
 - **Streaks:** `recompute_user_streak` computes the personal streak across the
   member's whole assignment history, so leaving/joining does not reset it.
 - **Khatmah restart:** resets the group/pointers and starts a fresh cycle; if
@@ -77,3 +82,9 @@ Migrations: `20261228010000_one_group_schema.sql`,
 The trial is a **test build only** (`test_build=true`): no GitHub Release, no
 OTA patch, no mirrors, no new assets/native/pubspec changes. The real launch
 is an OTA patch on the current official release.
+
+Production migration report (2026-12-28, `nauuumdjpdqnqgcdtwkb`):
+`users_migrated=13`, `groups_involved=8`, `memberships_removed=20`,
+`groups_deleted=1`, `admin_transfers=0`, `manual_review=[]`; page reads,
+assignments and ledger rows preserved; 13 `group_migrated` notices delivered;
+`send-notifications` v29 deployed (`verify_jwt: false`).
