@@ -256,6 +256,12 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     // group's pointer, but there is no assignment row to complete yet.
     final view = ref.read(todayWirdProvider(groupId)).value;
     if (view == null || (view.assignment == null && view.pending == null)) {
+      if (mounted) {
+        KhatwaToast.show(
+          context,
+          title: AppLocalizations.of(context).wirdNotAvailable,
+        );
+      }
       return;
     }
     final l10n = AppLocalizations.of(context);
@@ -677,7 +683,13 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     // A bid hangs off today's assignment: with no assignment there is nothing
     // to bid on, and the server would refuse anyway.
     final assignment = ref.read(todayWirdProvider(groupId)).value?.assignment;
-    if (assignment == null) return;
+    if (assignment == null) {
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).wirdNotAvailable,
+      );
+      return;
+    }
     final myBid = uiMyBid(
       ref.read(groupBidsProvider(groupId)).value ?? const [],
     );

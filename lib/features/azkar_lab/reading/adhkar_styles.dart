@@ -4,17 +4,19 @@ import 'package:material_ui/material_ui.dart';
 abstract final class AdhkarStyles {
   const AdhkarStyles._();
 
-  /// The app's bundled Quranic naskh, used for the dhikr text and prefix.
-  /// Amiri is already bundled (OFL) and fits the light, selective tashkeel
-  /// better than a UI face; no new font is added here.
-  static const String arabicFontFamily = 'Amiri';
+  /// The default dhikr text and prefix face: Droid Naskh Shift Alt, bundled
+  /// from the Android Open Source Project under Apache 2.0. The picker offers
+  /// a curated set of additional free/open Arabic faces; the reference, note
+  /// and counters always stay in the UI family below.
+  static const String arabicFontFamily = 'DroidNaskhShiftAlt';
 
   /// The app's one UI family, used for the small reference/note lines.
   static const String uiFontFamily = 'IBM Plex Sans Arabic';
 
   static const List<String> arabicFallback = [
+    'NotoNaskhArabic',
+    'Amiri',
     'IBM Plex Sans Arabic',
-    'Noto Naskh Arabic',
     'Droid Arabic Naskh',
     'Roboto',
   ];

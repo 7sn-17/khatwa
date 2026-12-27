@@ -301,3 +301,23 @@ tokens and the removed ornament.
   يتحرك بسلاسة. إتمام المجموعة يعرض `KhatwaCelebration` («أنهيته لليوم»)
   مرة واحدة لكل إتمام، قابلاً للإغلاق باللمس، ويحترم تقليل الحركة
   (`MediaQuery.disableAnimations`) وإعداد «تقليل التأثيرات».
+
+
+## 2026-12-27 — curated dhikr font picker (13 faces)
+
+* The adhkar/duas reading text and prefix now default to **Droid Naskh Shift
+  Alt** (`DroidNaskhShiftAlt`, bundled from AOSP under Apache 2.0, licence in
+  `assets/fonts/droid_naskh/LICENSE.txt`).
+* The font picker offers **13** choices (more than seven): درويد نسخ، نوتو نسخ
+  (Noto Naskh Arabic)، شهرزاد (Scheherazade New)، لطيف (Lateef)، أميري
+  (Amiri)، عارف رقعة (Aref Ruqaa)، ريم كوفي (Reem Kufi)، المسيري (El Messiri)،
+  تجوال (Tajawal)، المراعي (Almarai)، القاهرة (Cairo)، ميرزا (Mirza)، وخطوة
+  (IBM Plex Sans Arabic). All new faces are free/open: SIL OFL 1.1 (Google
+  Fonts) with each `OFL.txt` beside its TTF under `assets/fonts/adhkar/`.
+* Qumra/Qomra was confirmed strictly commercial (paid licence at iwantype) and
+  is not bundled; the open naskh faces above are the free alternatives.
+* Text and prefix use the chosen family; references, notes, counters, headers
+  and all UI chrome stay in IBM Plex Sans Arabic. The choice applies to the
+  reader and the shared PNG, persists through `AdhkarProgressService`, and
+  the dialog scrolls cleanly for all 13 faces at large text scales. Licences
+  are listed in About → «المصادر والتراخيص».

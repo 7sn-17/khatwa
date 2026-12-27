@@ -3551,5 +3551,8 @@
   "prayerBatteryPromptPointWidget": "تحديث العدّاد والمواقيت في الأداة دون تأخير.",
   "prayerBatteryPromptPointAlerts": "وصول تنبيهات الصلاة في وقتها.",
   "prayerBatteryPromptAllow": "تفعيل الاستثناء",
-  "prayerBatteryPromptLater": "لاحقاً"
+  "prayerBatteryPromptLater": "لاحقاً",
+  "wirdNotAvailable": "لم يبدأ ورد اليوم بعد.",
+  "aboutSourceAdhkarFontsTitle": "خطوط الأذكار والأدعية",
+  "aboutSourceAdhkarFontsDetail": "Droid Naskh Shift Alt (Apache 2.0) ومجموعة خطوط عربية مجانية بترخيص SIL OFL 1.1: Noto Naskh Arabic، Scheherazade New، Lateef، Amiri، Aref Ruqaa، Reem Kufi، El Messiri، Tajawal، Almarai، Cairo، Mirza."
 }

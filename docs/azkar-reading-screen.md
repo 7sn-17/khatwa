@@ -175,3 +175,14 @@ events (within 48h; idempotent; `too_fast`/`too_old` dropped). Widget tests
 still pass an `AdhkarProgressService` with no sink, so local progress behaves
 exactly as before. The server derives half/full category state and awards
 morning/evening/sleep-or-prayer points on the next day recompute.
+
+
+## 2026-12-27 — many free dhikr fonts
+
+The reading card's font picker now lists 13 bundled faces: Droid Naskh Shift
+Alt (default, Apache 2.0), Noto Naskh Arabic, Scheherazade New, Lateef, Amiri,
+Aref Ruqaa, Reem Kufi, El Messiri, Tajawal, Almarai, Cairo, Mirza and IBM Plex
+Sans Arabic («خطوة»). Text and the small prefix follow the picked font; the
+reference, note, counters and all interface labels remain in the UI font.
+Qumra was commercial and is replaced by these free alternatives; licences sit
+beside each TTF and are summarized in About → «المصادر والتراخيص».

@@ -365,6 +365,13 @@ class AboutScreen extends ConsumerWidget {
                       detail: l10n.aboutSourceHeroDetail,
                       isDark: isDark,
                     ),
+                    Divider(height: 1, color: line),
+                    _SourceRow(
+                      icon: Lu.type,
+                      title: l10n.aboutSourceAdhkarFontsTitle,
+                      detail: l10n.aboutSourceAdhkarFontsDetail,
+                      isDark: isDark,
+                    ),
                   ],
                 ),
               ),

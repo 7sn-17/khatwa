@@ -329,9 +329,15 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final groupId = widget.group.id;
     if (_finished) return;
     final view = ref.read(todayWirdProvider(groupId)).value;
-    // Nothing to finish before the day's distribution: the card shows the
-    // group's pointer, but there is no assignment row yet.
+    // The server ensures today's assignment on read; if the group is closed
+    // or the member is no longer eligible, say so instead of doing nothing.
     if (view == null || (view.assignment == null && view.pending == null)) {
+      if (mounted) {
+        KhatwaToast.show(
+          context,
+          title: AppLocalizations.of(context).wirdNotAvailable,
+        );
+      }
       return;
     }
     final l10n = AppLocalizations.of(context);

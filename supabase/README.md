@@ -1723,6 +1723,7 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261226110000_verified_owner_badge.sql` | Adds protected `profiles.is_verified_owner`, marks the owner email (`hasantaha5689@gmail.com`) and keeps `handle_new_user()` assigning it; `verified_owner()` returns only the verified member id/name/avatar to authenticated clients. Test: `verified_owner_badge.sql` |
 | `20261226120000_ranking_period_movement.sql` | `get_ranking_board` weekly/monthly movement compares the live place with the current season's start-day snapshot (never the previous week/month); all-time compares with yesterday. Test: `backlog_pages_and_ranking_movement.sql`, `ranking_v2.sql` |
 | `20261226130000_reader_live_dwell.sql` | `record_reading_page` accepts live pages outside today's assignment as extra pages (pages board/ranking, cap 60/day); `recompute_user_day` unions completed-bid pages and live extra pages; the reader waits five seconds before recording. Test: `live_reading_progress.sql` |
+| `20261227010000_feedback_round.sql` | Lazy `my_today_assignment` creates the caller's backlog+due row when the 06:00 batch has not yet run; `remove_latest_credited_pages`/`admin_adjust_user_totals` carry residual historical pages as a durable negative adjustment instead of raising `insufficient_pages` (auto-points follows page points); `admin_users_list` orders by account creation; `get_ranking_board` uses earliest all-time snapshot and earliest in-season snapshot fallback for weekly/monthly movement. Test: `admin_adjust_user_totals.sql` + full harness |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1766,3 +1767,8 @@ Notes:
   the in-season start-day snapshot, `record_reading_page` accepts live pages
   outside the assignment, and `recompute_user_day` includes the live extra
   union.
+
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-27**:
+  `20261227010000_feedback_round`. Verified live: `my_today_assignment` is
+  volatile/executable, `admin_adjust_user_totals` and `get_ranking_board` are
+  updated, and `admin_users_list` orders by profile creation.

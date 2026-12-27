@@ -284,8 +284,9 @@ class _TafsirSheetState extends ConsumerState<TafsirSheet> {
       _index = next;
       _location = ayah.location;
     });
+    final token = ++_token;
     if (!_cache.containsKey(ayah.location)) {
-      unawaited(_loadLocation(_token, ayah));
+      unawaited(_loadLocation(token, ayah));
     }
   }
 
@@ -847,7 +848,7 @@ class _AyahCard extends StatelessWidget {
                 ),
                 child: Text(
                   '${entry.ayah}',
-                  key: ValueKey<int>(entry.ayah),
+                  key: ValueKey<String>(entry.location),
                   style: _plex(
                     15,
                     FontWeight.w700,

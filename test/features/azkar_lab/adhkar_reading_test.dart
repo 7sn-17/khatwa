@@ -11,6 +11,7 @@ import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
+import 'package:khatwa/features/azkar_lab/reading/adhkar_fonts.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_item.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_share_image.dart';
@@ -190,9 +191,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('font_family')));
     await tester.pumpAndSettle();
     expect(find.text('نوع الخط'), findsOneWidget);
-    await tester.tap(
-      find.byKey(const ValueKey('font_option_IBM Plex Sans Arabic')),
+    final uiOption = find.byKey(
+      const ValueKey('font_option_IBM Plex Sans Arabic'),
     );
+    await tester.ensureVisible(uiOption);
+    await tester.pumpAndSettle();
+    await tester.tap(uiOption);
     await tester.pumpAndSettle();
     expect(family('a'), 'IBM Plex Sans Arabic');
     expect(service.fontFamily(), 'IBM Plex Sans Arabic');
@@ -205,6 +209,15 @@ void main() {
     );
     expect(family('a'), 'IBM Plex Sans Arabic');
     service.dispose();
+  });
+
+  test('more than seven bundled dhikr fonts are offered', () {
+    expect(kAdhkarFontOptions.length, greaterThan(7));
+    expect(kAdhkarFontOptions.first.family, AdhkarStyles.arabicFontFamily);
+    expect(
+      kAdhkarFontOptions.map((option) => option.family).toSet().length,
+      kAdhkarFontOptions.length,
+    );
   });
 
   testWidgets('prefix, reference and note render around the dhikr', (

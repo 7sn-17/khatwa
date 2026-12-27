@@ -295,8 +295,11 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   in `app_theme.dart` as light/dark pairs. `KhatwaColors.hero` frozen (launch
   ground + `brand_ground_test.dart`).
 - **Fonts:** IBM Plex Sans Arabic bundled 400/500/600/700; Amiri 400/700 OFL
-  bundled for Quranic print (surah names, cartouche, tafsir quote, adhkar
-  default). Never fetch app fonts at runtime.
+  bundled for Quranic print (surah names, cartouche, tafsir quote). The adhkar
+  default is Droid Naskh Shift Alt (Apache 2.0, AOSP) with 11 more free OFL
+  Arabic faces in the adhkar font picker (13 total; see
+  `lib/features/azkar_lab/reading/adhkar_fonts.dart` and `docs/adhkar-screen.md`).
+  Never fetch app fonts at runtime.
 - **Icons:** Lucide (`lucide_icons_flutter` + vendored `assets/fonts/lucide/
   lucide.ttf` via `Lu` in `lu_icons.dart`) everywhere except bottom bar
   Hugeicons stroke-rounded (`HugeIcons.strokeRoundedHome01`, `kUddaTabIcon`,

@@ -17,7 +17,18 @@ class AdhkarFontOption {
 
 /// The bundled adhkar text fonts, in picker order. The first is the default.
 const List<AdhkarFontOption> kAdhkarFontOptions = <AdhkarFontOption>[
-  AdhkarFontOption(family: AdhkarStyles.arabicFontFamily, label: 'أميري'),
+  AdhkarFontOption(family: AdhkarStyles.arabicFontFamily, label: 'درويد نسخ'),
+  AdhkarFontOption(family: 'NotoNaskhArabic', label: 'نوتو نسخ'),
+  AdhkarFontOption(family: 'ScheherazadeNew', label: 'شهرزاد'),
+  AdhkarFontOption(family: 'Lateef', label: 'لطيف'),
+  AdhkarFontOption(family: 'Amiri', label: 'أميري'),
+  AdhkarFontOption(family: 'ArefRuqaa', label: 'عارف رقعة'),
+  AdhkarFontOption(family: 'ReemKufi', label: 'ريم كوفي'),
+  AdhkarFontOption(family: 'ElMessiri', label: 'المسيري'),
+  AdhkarFontOption(family: 'Tajawal', label: 'تجوال'),
+  AdhkarFontOption(family: 'Almarai', label: 'المراعي'),
+  AdhkarFontOption(family: 'Cairo', label: 'القاهرة'),
+  AdhkarFontOption(family: 'Mirza', label: 'ميرزا'),
   AdhkarFontOption(family: AdhkarStyles.uiFontFamily, label: 'خطوة'),
 ];
 

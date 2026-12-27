@@ -166,6 +166,62 @@ flutter:
           weight: 400
         - asset: assets/fonts/amiri/Amiri-Bold.ttf
           weight: 700
+    # Adhkar/duas reading fonts: a curated set of free/open Arabic faces
+    # (Apache 2.0 for Droid Naskh Shift Alt; SIL OFL 1.1 for the Google Fonts
+    # families). Each licence sits beside its files under assets/fonts/adhkar
+    # or assets/fonts/droid_naskh. The reader must never fetch fonts at runtime.
+    - family: DroidNaskhShiftAlt
+      fonts:
+        - asset: assets/fonts/droid_naskh/DroidNaskhShiftAlt.ttf
+          weight: 400
+    - family: NotoNaskhArabic
+      fonts:
+        - asset: assets/fonts/adhkar/noto_naskh/NotoNaskhArabic.ttf
+    - family: ScheherazadeNew
+      fonts:
+        - asset: assets/fonts/adhkar/scheherazade/ScheherazadeNew-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/scheherazade/ScheherazadeNew-Bold.ttf
+          weight: 700
+    - family: Lateef
+      fonts:
+        - asset: assets/fonts/adhkar/lateef/Lateef-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/lateef/Lateef-Bold.ttf
+          weight: 700
+    - family: ArefRuqaa
+      fonts:
+        - asset: assets/fonts/adhkar/aref_ruqaa/ArefRuqaa-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/aref_ruqaa/ArefRuqaa-Bold.ttf
+          weight: 700
+    - family: ReemKufi
+      fonts:
+        - asset: assets/fonts/adhkar/reem_kufi/ReemKufi.ttf
+    - family: ElMessiri
+      fonts:
+        - asset: assets/fonts/adhkar/el_messiri/ElMessiri.ttf
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/adhkar/tajawal/Tajawal-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/tajawal/Tajawal-Bold.ttf
+          weight: 700
+    - family: Almarai
+      fonts:
+        - asset: assets/fonts/adhkar/almarai/Almarai-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/almarai/Almarai-Bold.ttf
+          weight: 700
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/adhkar/cairo/Cairo.ttf
+    - family: Mirza
+      fonts:
+        - asset: assets/fonts/adhkar/mirza/Mirza-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/adhkar/mirza/Mirza-Bold.ttf
+          weight: 700
     # Lucide, used for every content icon (the bottom bar keeps Material's
     # outlined/filled pairs). Vendored + mapped by codepoint: see
     # tool/generate_lucide_icons.mjs and lib/ui/widgets/design/lu_icons.dart.

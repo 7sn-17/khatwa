@@ -3674,5 +3674,8 @@
   "prayerBatteryPromptPointWidget": "Keeps the widget countdown and times refreshed on time.",
   "prayerBatteryPromptPointAlerts": "Lets prayer alerts arrive at the right time.",
   "prayerBatteryPromptAllow": "Enable exemption",
-  "prayerBatteryPromptLater": "Later"
+  "prayerBatteryPromptLater": "Later",
+  "wirdNotAvailable": "Today’s wird has not started yet.",
+  "aboutSourceAdhkarFontsTitle": "Adhkar and dua fonts",
+  "aboutSourceAdhkarFontsDetail": "Droid Naskh Shift Alt (Apache 2.0) plus free Arabic fonts under SIL OFL 1.1: Noto Naskh Arabic, Scheherazade New, Lateef, Amiri, Aref Ruqaa, Reem Kufi, El Messiri, Tajawal, Almarai, Cairo and Mirza."
 }
