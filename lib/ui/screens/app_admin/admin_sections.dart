@@ -1971,13 +1971,18 @@ class _VerificationBadgeControls extends StatelessWidget {
                 children: <Widget>[
                   Icon(icon, size: 14, color: selected ? color : t.muted),
                   const SizedBox(width: 5),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 11.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? t.ink : t.muted,
+                  Flexible(
+                    child: Text(
+                      label,
+                      softWrap: true,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 11.5,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected ? t.ink : t.muted,
+                      ),
                     ),
                   ),
                 ],
