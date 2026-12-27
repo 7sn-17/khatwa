@@ -308,6 +308,17 @@ begin
   values ('1.4 a member who read every day keeps a 3-day personal streak',
           ptr = 3, 'personal=' || ptr);
 
+  -- ===== 1.6 lifecycle cleanup ==========================================
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', ub)::text, true);
+  perform public.delete_group(gD);
+  insert into t_check (name, ok, detail)
+  values ('1.6 deleting a group removes the group and everything it owns',
+          not exists (select 1 from public.groups where id = gD)
+          and not exists (select 1 from public.group_members where group_id = gD)
+          and not exists (select 1 from public.daily_assignments where group_id = gD),
+          'cascade');
+
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   select * into created from public.create_group('مج-فردي', 1); gE := created.id;
@@ -320,15 +331,6 @@ begin
   insert into t_check (name, ok, detail)
   values ('1.4 a lone member''s miss breaks the streak', res.broken, 'broken');
   perform public.delete_group(gE);
-
-  -- ===== 1.6 lifecycle cleanup ==========================================
-  perform public.delete_group(gD);
-  insert into t_check (name, ok, detail)
-  values ('1.6 deleting a group removes the group and everything it owns',
-          not exists (select 1 from public.groups where id = gD)
-          and not exists (select 1 from public.group_members where group_id = gD)
-          and not exists (select 1 from public.daily_assignments where group_id = gD),
-          'cascade');
 
   select * into created from public.create_group('مج-الأخير', 1); gF := created.id;
   perform public.leave_group(gF);

@@ -54,18 +54,15 @@ begin
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
   select (public.create_group('مج-الترتيب-٣-أ', 5)).id into g1;
-  select (public.create_group('مج-الترتيب-٣-ب', 5)).id into g2;
   execute 'reset role';
   select invite_code into code1 from public.groups where id = g1;
-  select invite_code into code2 from public.groups where id = g2;
   update public.groups set join_policy = 'code', type = 'private'
-    where id in (g1, g2);
+    where id = g1;
 
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   execute 'set local role authenticated';
   perform public.join_group_by_code(code1);
-  perform public.join_group_by_code(code2);
   execute 'reset role';
 
   perform set_config('request.jwt.claims',
@@ -80,8 +77,6 @@ begin
     where group_id = g1 and user_id = ua and assignment_date = today;
   select id into a_ub1 from public.daily_assignments
     where group_id = g1 and user_id = ub and assignment_date = today;
-  select id into a_ub2 from public.daily_assignments
-    where group_id = g2 and user_id = ub and assignment_date = today;
   select id into a_uc from public.daily_assignments
     where group_id = g1 and user_id = uc and assignment_date = today;
 
@@ -191,18 +186,18 @@ begin
     fr.place = 1 and fr.value = 1, format('place=%s value=%s',
       fr.place, fr.value));
 
-  -- ===== 4. One page is counted once across groups =======================
+  -- ===== 4. One page is counted once ======================================
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ub)::text, true);
   execute 'set local role authenticated';
   perform public.complete_wird(a_ub1, 'r3-ub-wird-0001');
-  perform public.complete_wird(a_ub2, 'r3-ub-wird-0002');
+  perform public.complete_wird(a_ub1, 'r3-ub-wird-0002');
   execute 'reset role';
   select coalesce(pages, 0), coalesce(points, 0), coalesce(wird_pages, 0)
     into x, y, z
   from public.global_points_days where user_id = ub and day = today;
   insert into t_check (name, ok, detail)
-  values ('4.1 the same page completed in two groups counts once',
+  values ('4.1 the same page completed twice counts once',
     x = 5 and y = 11 and z = 5,
     format('pages=%s points=%s wird_pages=%s', x, y, z));
 
@@ -276,7 +271,7 @@ begin
   -- Cleanup.
   delete from public.ranking_backfill_log where launch_day = today;
   delete from public.notifications_log
-    where user_id in (ua, ub, uc) or group_id in (g1, g2);
+    where user_id in (ua, ub, uc) or group_id = g1;
   delete from public.groups where admin_id in (ua, ub, uc);
   delete from auth.users where id in (ua, ub, uc);
 end;

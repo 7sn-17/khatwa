@@ -90,8 +90,7 @@ begin
     (g1, ua2, 'admin'),
     (g1, um, 'member'),
     (g1, us, 'member'),
-    (g1, uw, 'member'),
-    (g2, um, 'member');
+    (g1, uw, 'member');
 
   -- A wird each for the member who will be suspended and for the actor.
   insert into public.daily_assignments

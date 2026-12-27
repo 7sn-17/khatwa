@@ -69,8 +69,7 @@ begin
   insert into public.group_members (group_id, user_id, role) values
     (g1, ug, 'admin'),
     (g1, um, 'member'),
-    (g1, uw, 'member'),
-    (g2, um, 'member');
+    (g1, uw, 'member');
 
   -- A member flags another member of their own group.
   perform set_config('request.jwt.claims',

@@ -55,6 +55,17 @@ List<_AboutFeature> _features(AppLocalizations l10n) => <_AboutFeature>[
     title: l10n.aboutFeaturePointsTitle,
     detail: l10n.aboutFeaturePointsDetail,
   ),
+  _AboutFeature(
+    icon: LucideIcons.sparkles,
+    title: l10n.aboutFeatureAdhkarTitle,
+    detail: l10n.aboutFeatureAdhkarDetail,
+  ),
+  _AboutFeature(
+    icon: LucideIcons.clock,
+    title: l10n.aboutFeaturePrayerTitle,
+    detail: l10n.aboutFeaturePrayerDetail,
+    gold: true,
+  ),
 ];
 
 /// About screen — faithful rebuild of the HTML prototype's
@@ -231,33 +242,43 @@ class AboutScreen extends StatelessWidget {
               // to their content. A GridView with a fixed aspect
               // ratio overflows when the detail wraps to 3 lines, so
               // the tiles are laid out as two intrinsically-sized rows.
-              Column(
-                children: <Widget>[
-                  for (int r = 0; r < 2; r++)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: r == 0 ? 10 : 0),
-                      child: IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            Expanded(
-                              child: _FeatureTile(
-                                feature: _features(l10n)[r * 2],
-                                isDark: isDark,
-                              ),
+              Builder(
+                builder: (context) {
+                  final features = _features(l10n);
+                  final rows = (features.length / 2).ceil();
+                  return Column(
+                    children: <Widget>[
+                      for (int r = 0; r < rows; r++)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            bottom: r == rows - 1 ? 0 : 10,
+                          ),
+                          child: IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                Expanded(
+                                  child: _FeatureTile(
+                                    feature: features[r * 2],
+                                    isDark: isDark,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: r * 2 + 1 < features.length
+                                      ? _FeatureTile(
+                                          feature: features[r * 2 + 1],
+                                          isDark: isDark,
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _FeatureTile(
-                                feature: _features(l10n)[r * 2 + 1],
-                                isDark: isDark,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  );
+                },
               ),
               _SectionLabel(label: l10n.aboutContactTitle),
               Container(

@@ -51,6 +51,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
+import 'package:khatwa/ui/widgets/group_membership_dialogs.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -67,6 +68,7 @@ String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
   GroupError.groupFull => l10n.errorGroupFull,
   GroupError.tooManyGroups => l10n.errorTooManyGroups,
   GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
+  GroupError.aheadOfGroup => l10n.errorAheadOfGroup,
   _ => l10n.errorGeneric,
 };
 
@@ -193,6 +195,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       freezeUsed: base.freezeUsed,
       dueStartPage: base.dueStartPage,
       dueEndPage: base.dueEndPage,
+      hasLeadingReadPage: base.hasLeadingReadPage,
     );
   }
 
@@ -429,96 +432,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       // them (that was the old economy's page reward, not this one's).
       detail: l10n.fxFinishBidSub(group.name, pending, pending),
       gold: true,
-    );
-  }
-
-  /// Switches the shown group: the choice is persisted, and every provider
-  /// keyed by the group id follows it automatically.
-  void _switchGroup(UiGroup group) {
-    setState(() {
-      _finished = false;
-      _finishingBid = false;
-      _nudgedOut.clear();
-      _showFx = false;
-    });
-    unawaited(ref.read(selectedGroupIdProvider.notifier).select(group.id));
-  }
-
-  void _openGroupChooser() {
-    unawaited(
-      showKhatwaModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-        builder: (context) {
-          final l10n = AppLocalizations.of(context);
-          final scheme = Theme.of(context).colorScheme;
-          final isDark = scheme.brightness == Brightness.dark;
-          final cardColor = isDark ? KhatwaColors.darkCard : Colors.white;
-          final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-          final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-          final muted = isDark
-              ? KhatwaColors.darkMuted
-              : KhatwaColors.lightMuted;
-          return _SheetShell(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  l10n.chooseGroup,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.chooseGroupSub,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.85,
-                    color: muted,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // HTML #switchList: the rows inside a groups-card.
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-                  decoration: BoxDecoration(
-                    color: cardColor,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: line),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (int i = 0; i < _groups.length; i++) ...<Widget>[
-                        if (i > 0)
-                          Divider(height: 1, thickness: 1, color: line),
-                        _GroupRow(
-                          group: _groups[i],
-                          selected: _groups[i].id == _today?.group.id,
-                          selectedLabel: l10n.selected,
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            _switchGroup(_groups[i]);
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 
@@ -1072,7 +985,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   finished: display.finished,
                   undoing: _undoing,
                   finishKey: _finishKey,
-                  onGroupTap: _openGroupChooser,
                   onFreezeTap: _openFreezeSheet,
                   onFinish: _finishWird,
                   onUndo: _undoFinish,
@@ -2755,7 +2667,6 @@ class _WirdCard extends StatelessWidget {
     required this.finished,
     required this.undoing,
     required this.finishKey,
-    required this.onGroupTap,
     required this.onFreezeTap,
     required this.onFinish,
     required this.onUndo,
@@ -2773,7 +2684,6 @@ class _WirdCard extends StatelessWidget {
 
   /// Bumped on every undo so the finish button springs back in.
   final int finishKey;
-  final VoidCallback onGroupTap;
   final VoidCallback onFreezeTap;
   final VoidCallback onFinish;
   final VoidCallback onUndo;
@@ -2793,7 +2703,6 @@ class _WirdCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final group = today.group;
     final totalPages = today.pageCount + today.bidPages;
     final pendingBid = today.bidPages - today.bidAwarded;
     final bidSuffix = today.bidPages > 0
@@ -2825,85 +2734,23 @@ class _WirdCard extends StatelessWidget {
             ),
             borderRadius: BorderRadius.all(Radius.circular(24)),
           ),
-          padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
+          padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              // Decorative arc, BEHIND the card content — the HTML
-              // `.today-card::after` ring, drawn as an arc ONLY
-              // (see HeroArc): a 190px circle at top:-48px,
-              // inset-inline-end:-48px (the LEFT edge in RTL),
-              // border 26px rgba(255,255,255,.06). Larger and lower
-              // than the HTML 150px so it reads clearly: the arc
-              // enters through the top edge and exits through the
-              // left edge, reaching 142px into the card. Nothing is
-              // drawn outside the card, in light or dark mode — no
-              // full circle, no clipping.
+              // Decorative arc, sized for the shorter card after the group
+              // selector pill was removed.
               const HeroArc(
-                diameter: 190,
-                top: -48,
-                left: -48,
-                strokeWidth: 26,
-                padTop: 13,
+                diameter: 160,
+                top: -40,
+                left: -40,
+                strokeWidth: 22,
+                padTop: 12,
                 padLeft: 15,
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  // Group pill: sized to its content, ending at the
-                  // chevron arrow — it must NOT stretch across to the
-                  // freeze button side. Flexible (loose) lets the pill
-                  // shrink to its content; the 56px spacer still
-                  // reserves room for the absolute freeze button.
-                  Row(
-                    children: <Widget>[
-                      Flexible(
-                        child: InkWell(
-                          onTap: onGroupTap,
-                          borderRadius: BorderRadius.circular(99),
-                          child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                const Icon(
-                                  LucideIcons.users,
-                                  size: 22,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    '${group.name} · '
-                                    '${l10n.membersCount(group.memberCount)}',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12.5,
-                                      fontFamily: AppTheme.fontFamily,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Icon(
-                                  LucideIcons.chevronDown,
-                                  size: 17,
-                                  color: Colors.white,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 56),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
                   if (portion != null)
                     Text(
                       switch (portion) {
@@ -2915,7 +2762,7 @@ class _WirdCard extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.8),
                       ),
                     ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     '${today.fromPage} ← ${today.endPage}',
                     style: const TextStyle(
@@ -2927,10 +2774,21 @@ class _WirdCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    sub,
-                    style: _white15.copyWith(
-                      color: Colors.white.withValues(alpha: 0.8),
+                  RichText(
+                    text: TextSpan(
+                      style: _white15.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                      children: <TextSpan>[
+                        TextSpan(
+                          text: today.surahName,
+                          style: const TextStyle(
+                            color: Color(0xFFE7C26E),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        TextSpan(text: ' · $sub'),
+                      ],
                     ),
                   ),
                   // HTML: the gold button sits 9px below the
@@ -4050,6 +3908,15 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
       Navigator.of(context).pop();
     } on GroupException catch (error) {
       if (!mounted) return;
+      if (error.error == GroupError.aheadOfGroup) {
+        setState(() => _busy = false);
+        await showAheadBlockedDialog(
+          context,
+          userPage: error.userPage ?? 0,
+          groupPage: error.groupPage ?? 0,
+        );
+        return;
+      }
       setState(() {
         _busy = false;
         _error = _joinError(l10n, error.error);
@@ -4224,7 +4091,7 @@ class _TodaySkeleton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        KhatwaSkeleton(width: width, height: 330, radius: 24),
+        KhatwaSkeleton(width: width, height: 286, radius: 24),
         const SizedBox(height: 8),
         Row(
           children: <Widget>[

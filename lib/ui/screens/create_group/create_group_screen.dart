@@ -14,6 +14,7 @@ import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/group_membership_dialogs.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -286,6 +287,15 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
       setState(() => _showNameError = true);
       _nameFocus.requestFocus();
       return;
+    }
+    final mine = ref.read(myGroupsProvider).value ?? const [];
+    if (mine.isNotEmpty) {
+      final ok = await showLeaveCurrentGroupConfirm(
+        context,
+        title: l10n.createNewGroupTitle,
+        currentGroupName: mine.first.name,
+      );
+      if (!ok || !mounted) return;
     }
     final (type, joinPolicy) = groupTypeAndPolicy(_groupPrivacy);
     setState(() {

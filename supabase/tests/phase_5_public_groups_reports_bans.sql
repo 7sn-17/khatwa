@@ -119,7 +119,7 @@ begin
 
   -- ===== 2. A private group is invisible and not joinable without a code ==
   perform set_config('request.jwt.claims',
-                     json_build_object('sub', ua)::text, true);
+                     json_build_object('sub', ue)::text, true);
   execute 'set local role authenticated';
   created := public.create_group('مج-خاص', 2, 'private');
   gB := created.id;
@@ -145,6 +145,7 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ue)::text, true);
   execute 'set local role authenticated';
+  -- (ue owns gB; the wrong-code attempts still count before membership is read.)
   for i in 1..10 loop
     jr := public.join_group_by_code('000000');
   end loop;

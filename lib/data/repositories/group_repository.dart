@@ -134,7 +134,24 @@ class GroupRepository {
         name: map['name'] as String?,
       );
     }
-    throw GroupException(_mapJoinError('${map['error'] ?? ''}'));
+    final errorCode = '${map['error'] ?? ''}';
+    if (errorCode.contains('ahead_of_group')) {
+      throw GroupException(
+        GroupError.aheadOfGroup,
+        userPage: (map['user_page'] as num?)?.toInt(),
+        groupPage: (map['group_page'] as num?)?.toInt(),
+      );
+    }
+    throw GroupException(_mapJoinError(errorCode));
+  }
+
+  /// Resolves an invite code to the group's name without joining, so the
+  /// leave-current-group confirmation can name the target group first.
+  Future<String?> previewGroupNameByCode(String code) async {
+    final data = await _rpc('group_preview_by_code', {'p_code': code});
+    if (data is! Map) return null;
+    if (data['ok'] != true) return null;
+    return data['name'] as String?;
   }
 
   /// The caller's own live join requests (`my_join_requests`).
@@ -534,7 +551,7 @@ class GroupRepository {
     try {
       return await SupabaseService.client.rpc(function, params: params);
     } on PostgrestException catch (error) {
-      throw GroupException(_mapError(error.message));
+      throw _exceptionFromMessage(error.message);
     } on TimeoutException {
       throw const GroupException(GroupError.offline);
     } on SocketException {
@@ -551,7 +568,20 @@ class GroupRepository {
     return Group.fromJson(row! as Map<String, dynamic>);
   }
 
+  static GroupException _exceptionFromMessage(String message) {
+    if (message.contains('ahead_of_group')) {
+      final match = RegExp(r'ahead_of_group:(\d+):(\d+)').firstMatch(message);
+      return GroupException(
+        GroupError.aheadOfGroup,
+        userPage: match == null ? null : int.tryParse(match.group(1)!),
+        groupPage: match == null ? null : int.tryParse(match.group(2)!),
+      );
+    }
+    return GroupException(_mapError(message));
+  }
+
   static GroupError _mapError(String message) {
+    if (message.contains('ahead_of_group')) return GroupError.aheadOfGroup;
     if (message.contains('too_many_admin_groups')) {
       return GroupError.tooManyAdminGroups;
     }
@@ -643,6 +673,7 @@ class GroupRepository {
   /// The join-code RPC answers with an error *code* string, not a Postgres
   /// message, so it gets its own mapping.
   static GroupError _mapJoinError(String code) {
+    if (code.contains('ahead_of_group')) return GroupError.aheadOfGroup;
     if (code.contains('too_many_attempts')) return GroupError.tooManyAttempts;
     if (code.contains('account_suspended')) {
       return GroupError.accountSuspended;

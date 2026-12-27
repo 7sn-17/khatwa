@@ -55,8 +55,9 @@ visit.
 
 «تراجع» is inside the box in every state (never a separate button). Both اليوم
 and a group's الورد tab render `WirdActionBlock`, so the two screens cannot
-drift apart; each keeps its own card chrome (the Today card's group pill, the
-group card's title line).
+drift apart; each keeps its own card chrome (the Today card has no group
+selector pill and shows the surah name in gold beside the count; the group card
+keeps its title line).
 
 **The points shown are the server's own number.** `TodayWirdView.pointsEarned`
 is the day's `total_points` from the ledger — the wird's pages and its early
@@ -87,8 +88,9 @@ admin roster and the inbox — so one edit reaches every screen at once.
 
 `GroupTile` (`lib/ui/widgets/khatwa_widgets.dart`) draws a group's identity: its
 uploaded picture through the shared ImageKit cover transform and the app's disk
-cache, its gradient + icon otherwise. The Today groups card, the group chooser
-and the discovery list all use it, so one picture appears in all of them. The
+cache, its gradient + icon otherwise. The Today groups card, the Groups tab's
+«مجموعتي» card and the discovery list all use it, so one picture appears in all
+of them. The
 two unused widgets that drew the same thing with a raw `NetworkImage`
 (`CoverTile`, `GroupAvatar`) are gone — a raw `NetworkImage` paints nothing
 until the bytes arrive, which is what left holes (and the reported black

@@ -133,6 +133,9 @@ begin
           muted_rows = 1, 'rows=' || muted_rows);
 
   -- ============ group 2: every bulk path honours the switch =============
+  -- One group per member: the first fixture's memberships are cleared before
+  -- the second fixture joins the same users to g2.
+  delete from public.group_members where group_id = g1;
   perform set_config('request.jwt.claims',
     json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   select g.id into g2 from public.create_group('مجموعة الإشعارات العامة', 2) g;

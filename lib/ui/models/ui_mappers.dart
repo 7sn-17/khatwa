@@ -249,9 +249,12 @@ TodayWirdView uiTodayWird({
   // ends, so a 5-page group looked like a 1-page group).
   final fallbackStart = group.currentGroupPage + 1;
   final fallbackEnd = group.currentGroupPage + group.pagesPerDay;
-  final fromPage =
+  final rawFrom =
       wird?.startPage ?? (fallbackStart > 604 ? 604 : fallbackStart);
   final toPage = wird?.endPage ?? (fallbackEnd > 604 ? 604 : fallbackEnd);
+  final backlogLeading =
+      wird != null && rawFrom > 1 && rawFrom <= group.currentGroupPage;
+  final fromPage = backlogLeading ? rawFrom - 1 : rawFrom;
   final finished = wird?.isCompleted ?? false;
 
   var personalStreak = 0;
@@ -352,6 +355,7 @@ TodayWirdView uiTodayWird({
     pointsEarned: rows.isEmpty ? 0 : rows.last.points,
     dueStartPage: wird?.assignment?.dueStartPage,
     dueEndPage: wird?.assignment?.dueEndPage,
+    hasLeadingReadPage: backlogLeading,
   );
 }
 
@@ -642,11 +646,8 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _emeraldTile,
     kind: l10n.notifKindNudge,
   ),
-  'member_joined' || 'member_left' => (
-    icon: LucideIcons.users,
-    tile: _emeraldTile,
-    kind: l10n.notifKindMembers,
-  ),
+  'member_joined' || 'member_left' || 'admin_transferred' || 'group_migrated' =>
+    (icon: LucideIcons.users, tile: _emeraldTile, kind: l10n.notifKindMembers),
   'referral_joined' => (
     icon: LucideIcons.gift,
     tile: _goldTile,

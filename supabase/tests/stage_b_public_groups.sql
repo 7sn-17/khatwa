@@ -43,7 +43,7 @@ declare
   cols text;
   raised text;
 begin
-  fillers := array(select gen_random_uuid() from generate_series(1, 9));
+  fillers := array(select gen_random_uuid() from generate_series(1, 12));
 
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password,
@@ -74,26 +74,25 @@ begin
     (id, name, type, join_policy, invite_code, pages_per_day, admin_id, status)
   values
     (gpub,  'SB public',  'public',  'open',     'P001', 5, ub, 'active'),
-    (gpriv, 'SB private', 'private', 'approval', 'P002', 5, ub, 'active'),
-    (gend,  'SB ended',   'public',  'open',     'P003', 5, ub, 'finished'),
-    (gfull, 'SB full',    'public',  'open',     'P004', 5, ub, 'active'),
-    (gban,  'SB banned',  'public',  'open',     'P005', 5, ub, 'active');
+    (gpriv, 'SB private', 'private', 'approval', 'P002', 5, fillers[10], 'active'),
+    (gend,  'SB ended',   'public',  'open',     'P003', 5, fillers[11], 'finished'),
+    (gfull, 'SB full',    'public',  'open',     'P004', 5, fillers[9], 'active'),
+    (gban,  'SB banned',  'public',  'open',     'P005', 5, fillers[12], 'active');
 
   insert into public.group_members (group_id, user_id, role)
   values (gpub, ub, 'admin'), (gpub, uc, 'member'),
-         (gpriv, ub, 'admin'),
-         (gend, ub, 'admin'),
-         (gfull, ub, 'admin'),
-         (gban, ub, 'admin'),
-         -- ua joined the banned group once and was banned from it.
-         (gban, ua, 'member');
+         (gpriv, fillers[10], 'admin'),
+         (gend, fillers[11], 'admin'),
+         (gfull, fillers[9], 'admin'),
+         (gfull, ua, 'member'),
+         (gban, fillers[12], 'admin');
 
-  update public.group_members set is_banned = true
-    where group_id = gban and user_id = ua;
+  insert into public.group_members (group_id, user_id, role, is_banned)
+  values (gban, ua, 'member', true);
 
-  -- Nine more members make `gfull` a ten-member group.
+  -- Eight more members + owner + ua make `gfull` a ten-member group.
   insert into public.group_members (group_id, user_id, role)
-  select gfull, f, 'member' from unnest(fillers) as f;
+  select gfull, f, 'member' from unnest(fillers[1:8]) as f;
 
   -- ---------------------------------------------------------------------
   -- 1. Discovery is the caller's view, so play the viewer.

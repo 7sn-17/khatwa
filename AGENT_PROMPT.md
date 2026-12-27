@@ -223,6 +223,7 @@ Two channels, and the difference matters:
 | The wird card's states and the Settings screen | `docs/wird-card-and-settings.md` |
 | Khatmah archive and the certificate | `docs/phase-6-khatmah-archive.md` |
 | Daily backlog and the pointer | `docs/phase-6b-daily-backlog.md` |
+| One-group system, personal progress, join/leave/migration | `docs/one-group-system.md` |
 | Public groups, reports, bans | `docs/phase-5-public-groups-reports-bans.md` |
 | Join approval | `docs/phase-5b-join-approval.md` |
 | The app-admin surface and its hardening | `docs/stage-d-admin-surface.md`, `docs/stage-d-app-admin-hardening.md` |

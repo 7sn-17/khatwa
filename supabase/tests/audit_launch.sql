@@ -24,6 +24,9 @@ declare
   ub uuid := gen_random_uuid();  -- member of g and gp
   uc uuid := gen_random_uuid();  -- third member of g / second of gp / in g2
   ux uuid := gen_random_uuid();  -- in no group at all
+  ue uuid := gen_random_uuid();  -- owner of gp and g2 fixture
+  uf uuid := gen_random_uuid();
+  ug uuid := gen_random_uuid();
   u uuid;
   g uuid; gp uuid; g2 uuid;
   a uuid;        -- today's assignment (ub, g) — the one the bids attach to
@@ -42,7 +45,7 @@ declare
   yday date := (now() at time zone 'Asia/Damascus')::date - 1;
 begin
   -- ---- fixtures ----------------------------------------------------------
-  foreach u in array array[ua, ub, uc, ux] loop
+  foreach u in array array[ua, ub, uc, ux, ue, uf, ug] loop
     insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
       email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data,
       created_at, updated_at)
@@ -58,19 +61,26 @@ begin
                      json_build_object('sub', ua)::text, true);
 
   select (public.create_group('تدقيق-١', 5, 'private')).id into g;
-  select (public.create_group('تدقيق-عام', 5, 'public')).id into gp;
-  select (public.create_group('تدقيق-٢', 5, 'private')).id into g2;
+
+  gp := gen_random_uuid();
+  g2 := gen_random_uuid();
+  insert into public.groups (
+    id, name, type, join_policy, invite_code, pages_per_day,
+    max_members, admin_id, status
+  )
+  values
+    (gp, 'تدقيق-عام', 'public', 'open', 'AUD1', 5, 3, ue, 'active'),
+    (g2, 'تدقيق-٢', 'private', 'approval', 'AUD2', 5, 10, ue, 'active');
+  insert into public.group_members (group_id, user_id, role) values
+    (gp, ue, 'owner'), (gp, uf, 'member'), (gp, ug, 'member');
 
   update public.groups
     set join_policy = 'code', max_members = 2, bidding_on = true,
         encourage_on = true, freeze_on = true, ranking_on = true
     where id = g;
-  update public.groups set max_members = 3 where id = gp;
 
   -- g: just the owner, cap 2 — one slot left.
-  -- gp: a public group at its cap (owner + ub + uc = 3).
-  perform public.join_group_core(gp, ub);
-  perform public.join_group_core(gp, uc);
+  -- gp: a public group at its cap (owner + uf + ug = 3).
   -- g2: the "other" group, for the RLS checks (ub is not in it).
   perform public.join_group_core(g2, uc);
 
@@ -414,16 +424,22 @@ begin
   delete from public.khatmah_members
    where khatmah_id in (select id from public.khatmahs where group_id in (g, gp, g2));
   delete from public.khatmahs where group_id in (g, gp, g2);
-  delete from public.notification_prefs where user_id in (ua, ub, uc, ux);
-  delete from public.device_tokens where user_id in (ua, ub, uc, ux);
-  delete from public.global_points_days where user_id in (ua, ub, uc, ux);
-  delete from public.global_totals where user_id in (ua, ub, uc, ux);
-  delete from public.user_ip_addresses where user_id in (ua, ub, uc, ux);
-  delete from public.code_attempts where user_id in (ua, ub, uc, ux);
+  delete from public.notification_prefs
+   where user_id in (ua, ub, uc, ux, ue, uf, ug);
+  delete from public.device_tokens
+   where user_id in (ua, ub, uc, ux, ue, uf, ug);
+  delete from public.global_points_days
+   where user_id in (ua, ub, uc, ux, ue, uf, ug);
+  delete from public.global_totals
+   where user_id in (ua, ub, uc, ux, ue, uf, ug);
+  delete from public.user_ip_addresses
+   where user_id in (ua, ub, uc, ux, ue, uf, ug);
+  delete from public.code_attempts
+   where user_id in (ua, ub, uc, ux, ue, uf, ug);
   delete from public.group_members where group_id in (g, gp, g2);
   delete from public.groups where id in (g, gp, g2);
-  delete from public.profiles where id in (ua, ub, uc, ux);
-  delete from auth.users where id in (ua, ub, uc, ux);
+  delete from public.profiles where id in (ua, ub, uc, ux, ue, uf, ug);
+  delete from auth.users where id in (ua, ub, uc, ux, ue, uf, ug);
   perform public.refresh_admin_stats();
 end;
 $test$;

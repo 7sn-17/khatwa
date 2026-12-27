@@ -1,10 +1,15 @@
 # Step: Phase 6b — the daily backlog (nobody is left behind)
 
-> **2026-12-26 update (owner):** backlog pages **count on the pages board** when
-> the catch-up wird is completed (60-page daily cap), but earn **0 points** —
-> points use today's due portion only. The old "owed pages earn nothing" rule
-> below is historical for pages; see `20261226050000_backlog_pages_no_extra_points.sql`
-> and `docs/points-economy.md`.
+> **2026-12-28 update (one-group):** backlog pages now earn **points normally**
+> (2/page within the existing 20-page/40-point daily cap) and a new joiner of a
+> group ahead owes the full contiguous backlog from their personal pointer to
+> the group's current wird end (no cap). Live in-app reading moves the personal
+> pointer and pending start automatically; the trust rule still credits the
+> whole assignment on «أنهيت وردي». Reading cycles prevent re-crediting pages
+> already credited in the same cycle across a transfer/bid exception. The old
+> "owed pages earn nothing" and "join mid-khatmah starts at today's portion"
+> rules below are historical. See `docs/one-group-system.md` and
+> `docs/points-economy.md`.
 
 **Date:** 2026-12-09 · **Approved by:** the product owner · **PRD refs:** §6.4,
 §7.1–§7.2, §8.1, §10.2–§10.4, §11.1, §14.4, §16

@@ -1,5 +1,12 @@
 # tasks.md — Tasks for the Khatwa App (خطوة / Step)
 
+> **One-group system update — 2026-12-28:**
+> - [x] One active group per member enforced server-side (`group_members_one_active_per_user_idx`, atomic join/create/leave/approval, ahead refusal + bidder exception).
+> - [x] Personal progress (`user_progress`, cycle-keyed `page_reads`/`page_credits`) survives leave/join/migration/group deletion; completed khatmas and points preserved; restart creates a fresh reading cycle (604 + 5 = 609).
+> - [x] Full backlog join, live backlog start movement, trust completion, backlog pages earn normal points; admin transfer notifies oldest remaining member; sole member deletes group; idempotent migration report.
+> - [x] App: concise leave-confirm popup, distinct ahead-refusal popup, Groups screen redesign («مجموعتي» → joinable → create/code card), Today card without group pill + surah name, verification badge sheet order/X fix, About six cards.
+> - [x] SQL suites (`one_group_system.sql`, `one_group_migration.sql`, full harness) green; trial APK only (`test_build=true`), no publish; launch remains an OTA patch on the current official release.
+
 > **What this file is:** the current task list. The previous list described the back end first and simple temporary interfaces. That work is done: the back end is complete server-side, and the final design has been built natively in Flutter and merged into `main` (version 1.2.0+27). This file starts from that point and takes the app from **demo data to real data, then to release and launch**.
 >
 > **Repo:** https://github.com/7sn-17/khatwa.git · **Package:** `com.hasan.khatwa` (never change it) · **App:** Android first, Arabic first.

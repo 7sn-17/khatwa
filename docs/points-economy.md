@@ -11,7 +11,9 @@
 `20261226070000_remove_wird_completion_bonus.sql`,
 `20261226080000_live_reading_progress.sql`,
 `20261226120000_ranking_period_movement.sql`,
-`20261226130000_reader_live_dwell.sql`.
+`20261226130000_reader_live_dwell.sql`,
+`20261228010000_one_group_schema.sql`,
+`20261228020000_one_group_functions.sql`.
 **History is never re-scored** except for the V3 repair that credits past
 completions whose pages were blocked by the old 30-second rule (see below) and
 the removal of the +10 completion bonus, which recomputes launch-day rows. The
@@ -20,9 +22,9 @@ forward use this one.
 
 ```
 Daily points (per member, once per day across all groups):
-  Wird      2 points per due page, up to 20 pages (cap 40; no completion
-            bonus); live-read pages count immediately, backlog pages count
-            for pages only, 0 points
+  Wird      2 points per assignment page, up to 20 pages (cap 40; no
+            completion bonus); live-read pages count immediately, backlog
+            pages earn points normally (2026-12-28)
   Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon, half 5)
             evening 10 (Asr–midnight, half 5)
@@ -49,14 +51,18 @@ Daily points (per member, once per day across all groups):
   completion-credited ones.
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
   only same-day completion. A completed assignment credits its full range for
-  the pages board (cap 60/day), but backlog pages earn 0 points; page points use
-  only today's due portion (2/page up to 20). Streak points are unlimited but
-  sublinear (`ceil(sqrt(days))`), and the full-week bonus is 15.
+  the pages board (cap 60/day) and earns 2 points per assignment page including
+  backlog, capped at 20 pages/40 points per day (since 2026-12-28). Streak
+  points are unlimited but sublinear (`ceil(sqrt(days))`), and the full-week
+  bonus is 15.
 - **Completing the wird or a bid credits its pages immediately**, however the
   member read (own mushaf or in-app). A completed assignment credits every page
   in its task range, backlog included. There is no page-display timer; pages are
-  counted once per member/day across all groups (`page_reads` is the server-side
-  credited-page ledger, cap 60/day). `record_page_display` is a legacy no-op.
+  credited once per reading cycle (`page_reads` + `page_credits`, keyed by
+  `cycle_id`; cap 60/day). A transfer/bidder exception never re-credits pages
+  already credited in the same cycle; a new khatmah cycle is genuinely new
+  reading and earns again (604 + 5 = 609). `record_page_display` is a legacy
+  no-op.
 - **Adhkar are completed item by item** (`record_adhkar_item`), with half/full
   group state derived on the server from canonical category totals (morning 29,
   evening 30, sleep 15, after_prayer 13); inhumanly fast taps are refused

@@ -294,6 +294,7 @@ class TodayWirdView {
     this.freezeUsed = false,
     this.dueStartPage,
     this.dueEndPage,
+    this.hasLeadingReadPage = false,
   });
 
   final UiGroup group;
@@ -333,7 +334,13 @@ class TodayWirdView {
   final int? dueStartPage;
   final int? dueEndPage;
 
-  int get pageCount => toPage - fromPage + 1;
+  /// A backlog range is shown from the member's current personal page (the
+  /// page they have already reached), so the inclusive count excludes that
+  /// leading page — the remaining pages are what is still owed.
+  final bool hasLeadingReadPage;
+
+  int get pageCount =>
+      hasLeadingReadPage ? toPage - fromPage : toPage - fromPage + 1;
 
   /// The honest portion the card labels, from the server's own range only: an
   /// assignment that starts before today's due portion — or at or before the

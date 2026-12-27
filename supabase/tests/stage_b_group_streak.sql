@@ -58,11 +58,6 @@ begin
     (gnew, 'SB new', 'private', lpad((random() * 8999 + 1000)::int::text,
      4, '0'), 1, ua);
 
-  insert into public.group_members (group_id, user_id, role)
-  values (gnew, ua, 'admin');
-
-  insert into public.streaks (user_id, group_id) values (ua, gnew);
-
   select group_streak into n from public.groups where id = gnew;
   insert into t_check (name, ok, detail)
   values ('new group: a real 0, not a guess', n = 0, 'streak=' || n);
@@ -77,9 +72,8 @@ begin
      4, '0'), 1, ua);
 
   insert into public.group_members (group_id, user_id, role)
-  values (gs, ua, 'admin'), (gs, ub, 'member');
-
-  insert into public.streaks (user_id, group_id) values (ua, gs), (ub, gs);
+  values (gs, ub, 'admin');
+  insert into public.streaks (user_id, group_id) values (ub, gs);
 
   insert into public.group_day_results
     (group_id, day, member_count, missed_count, succeeded)
@@ -141,8 +135,6 @@ begin
   -- ---------------------------------------------------------------------
   insert into public.group_members (group_id, user_id, role)
   values (gs, uc, 'member');
-
-  insert into public.streaks (user_id, group_id) values (uc, gs);
 
   -- `group_day_view` is SECURITY DEFINER with a membership guard, so it is read
   -- as a member of the group, exactly as the app reads it. A privileged caller

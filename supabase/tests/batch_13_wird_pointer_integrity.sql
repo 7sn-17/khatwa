@@ -129,9 +129,9 @@ begin
   -- =======================================================================
   -- B. Creation edge cases
   -- =======================================================================
-  -- Start at 1 is the ordinary group.
+  -- Start at 1 is the ordinary group (owned by u3 so u1 stays in g1).
   perform set_config('request.jwt.claims',
-    json_build_object('sub', u1, 'role', 'authenticated')::text, true);
+    json_build_object('sub', u3, 'role', 'authenticated')::text, true);
   g2 := (public.create_group('ثاني', 3, 'private')).id;
   insert into public.zz_pointer_check (name, ok, detail)
   values ('a group that names no start page begins at page 1',
@@ -140,7 +140,7 @@ begin
     (select current_group_page::text from public.groups where id = g2));
 
   select * into other from public.daily_assignments
-   where group_id = g2 and user_id = u1 and assignment_date = today;
+   where group_id = g2 and user_id = u3 and assignment_date = today;
   insert into public.zz_pointer_check (name, ok, detail)
   values ('the creator''s first day is 1→3 in that group',
     other.start_page = 1 and other.end_page = 3,
@@ -148,7 +148,7 @@ begin
 
   -- A start page of 604 is the last page: one page today, never 605.
   perform set_config('request.jwt.claims',
-    json_build_object('sub', u2, 'role', 'authenticated')::text, true);
+    json_build_object('sub', u3, 'role', 'authenticated')::text, true);
   declare
     glast uuid;
     alast public.daily_assignments;
@@ -156,7 +156,7 @@ begin
     glast := (public.create_group('آخر', 10, 'private')).id;
     perform public.update_group(glast, p_start_page => 604);
     select * into alast from public.daily_assignments
-     where group_id = glast and user_id = u2 and assignment_date = today;
+     where group_id = glast and user_id = u3 and assignment_date = today;
     insert into public.zz_pointer_check (name, ok, detail)
     values ('a start at the last page gives 604→604, not 605',
       alast.start_page = 604 and alast.end_page = 604,
@@ -164,15 +164,16 @@ begin
     insert into public.zz_pointer_check (name, ok, detail)
     values ('a start at the last page parks the pointer at 603',
       (select personal_page_pointer from public.group_members
-        where group_id = glast and user_id = u2) = 603,
+        where group_id = glast and user_id = u3) = 603,
       (select personal_page_pointer::text from public.group_members
-        where group_id = glast and user_id = u2));
+        where group_id = glast and user_id = u3));
     delete from public.groups where id = glast;
   end;
 
   -- A pages/day larger than what is left is clamped at 604.
+  update public.user_progress set page_pointer = 0 where user_id = u3;
   perform set_config('request.jwt.claims',
-    json_build_object('sub', u2, 'role', 'authenticated')::text, true);
+    json_build_object('sub', u3, 'role', 'authenticated')::text, true);
   declare
     gwide uuid;
     awide public.daily_assignments;
@@ -180,7 +181,7 @@ begin
     gwide := (public.create_group('واسع', 20, 'private')).id;
     perform public.update_group(gwide, p_start_page => 600, p_pages => 20);
     select * into awide from public.daily_assignments
-     where group_id = gwide and user_id = u2 and assignment_date = today;
+     where group_id = gwide and user_id = u3 and assignment_date = today;
     insert into public.zz_pointer_check (name, ok, detail)
     values ('a portion running past the mushaf clamps at 604',
       awide.start_page = 600 and awide.end_page = 604,
@@ -260,51 +261,19 @@ begin
     a.status || ' ' || a.start_page || '→' || a.end_page);
 
   -- =======================================================================
-  -- E. Multi-group isolation
+  -- E. Personal progress mirrors the single membership
   -- =======================================================================
-  -- u1 is in g1 (start 20, 5/day) and g2 (start 1, 3/day).
   select * into a from public.daily_assignments
    where group_id = g1 and user_id = u1 and assignment_date = today;
-  select * into other from public.daily_assignments
-   where group_id = g2 and user_id = u1 and assignment_date = today;
-
   perform set_config('request.jwt.claims',
     json_build_object('sub', u1, 'role', 'authenticated')::text, true);
   perform public.complete_wird(a.id, 'ptr-isolation-a', now());
-
   select personal_page_pointer into ptr from public.group_members
    where group_id = g1 and user_id = u1;
-  select personal_page_pointer into ptr2 from public.group_members
-   where group_id = g2 and user_id = u1;
+  select page_pointer into ptr2 from public.user_progress where user_id = u1;
   insert into public.zz_pointer_check (name, ok, detail)
-  values ('finishing in one group moves only that group''s pointer',
-    ptr = 24 and ptr2 = 0, ptr::text || '/' || ptr2::text);
-
-  select * into other from public.daily_assignments
-   where group_id = g2 and user_id = u1 and assignment_date = today;
-  insert into public.zz_pointer_check (name, ok, detail)
-  values ('the other group''s wird is untouched',
-    other.start_page = 1 and other.end_page = 3,
-    other.start_page::text || '→' || other.end_page::text);
-
-  -- Editing g1 must not move g2's pointer or its range.
-  perform public.update_group(g1, p_start_page => 50, p_pages => 5);
-  select personal_page_pointer into ptr from public.group_members
-   where group_id = g2 and user_id = u1;
-  select * into other from public.daily_assignments
-   where group_id = g2 and user_id = u1 and assignment_date = today;
-  insert into public.zz_pointer_check (name, ok, detail)
-  values ('an edit in one group never moves another group',
-    ptr = 0 and other.start_page = 1 and other.end_page = 3,
-    ptr::text || ' ' || other.start_page || '→' || other.end_page);
-
-  -- A user's points stay per group too.
-  select count(*) into n from public.points_ledger
-   where group_id = g2 and day = today;
-  insert into public.zz_pointer_check (name, ok, detail)
-  values ('no ledger row is written into the other group',
-    n = 0, n::text);
-
+  values ('finishing moves the membership and personal pointer together',
+    ptr = 24 and ptr2 = 24, ptr::text || '/' || ptr2::text);
   perform public.update_group(g1, p_start_page => 20, p_pages => 5);
 
   -- =======================================================================
@@ -389,6 +358,7 @@ begin
     gdir uuid;
     adir public.daily_assignments;
   begin
+    update public.user_progress set page_pointer = 0 where user_id = u3;
     gdir := (public.create_group('مباشر', 5, 'private', 100)).id;
     select * into adir from public.daily_assignments
      where group_id = gdir and user_id = u3 and assignment_date = today;
@@ -429,6 +399,7 @@ begin
     grepair uuid;
     ap public.daily_assignments;
   begin
+    update public.user_progress set page_pointer = 0 where user_id = u3;
     perform set_config('request.jwt.claims',
       json_build_object('sub', u3, 'role', 'authenticated')::text, true);
     grepair := (public.create_group('إصلاح', 5, 'private')).id;

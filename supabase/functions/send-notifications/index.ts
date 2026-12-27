@@ -215,6 +215,16 @@ function render(row: PendingRow): { title: string; body: string } {
         title: fill("{name} انضم إلى {group}", d),
         body: fill("{name} صار معكم في المجموعة. رحّبوا به.", d),
       };
+    case "admin_transferred":
+      return {
+        title: fill("أصبحت مشرف «{group}»", d),
+        body: "انتقل الإشراف إليك بعد مغادرة المشرف السابق.",
+      };
+    case "group_migrated":
+      return {
+        title: fill("أصبحت في مجموعة واحدة: «{group}»", d),
+        body: "صفحاتك ونقاطك وسلسلتك كما هي.",
+      };
     case "member_left":
       return {
         title: fill("{name} غادر {group}", d),
