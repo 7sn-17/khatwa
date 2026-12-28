@@ -596,6 +596,8 @@ void main() {
       expect(find.byKey(ValueKey<String>('tied_a_$rank')), findsOneWidget);
       expect(find.byKey(ValueKey<String>('tied_b_$rank')), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
     }
   });
 

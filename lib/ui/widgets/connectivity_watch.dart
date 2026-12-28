@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/connectivity_provider.dart';
+import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -75,6 +76,9 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
     // no consumer at all, so the code waited on the device forever (owner's
     // report, 2026-12-15).
     if (online) {
+      // Pages/adkhkar read offline are credited once when the connection
+      // returns: drain the bounded reading queue (idempotent server side).
+      unawaited(ref.read(readingActivitySyncProvider).syncPending());
       ref.invalidate(pendingReferralProvider);
       unawaited(
         ref

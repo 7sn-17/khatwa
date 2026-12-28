@@ -113,3 +113,7 @@ Production migration report (2026-12-28, `nauuumdjpdqnqgcdtwkb`):
 `groups_deleted=1`, `admin_transfers=0`, `manual_review=[]`; page reads,
 assignments and ledger rows preserved; 13 `group_migrated` notices delivered;
 `send-notifications` v29 deployed (`verify_jwt: false`).
+`20261228040000_pointer_live_and_backlog_points` was also applied: it added and
+backfilled `current_page/current_page_at`, reconciled pointers to the furthest
+stored page (mismatch 0, progress rows 93), replaced `record_reading_page` with
+the `p_seen_at`/credit-first version and applied due-only backlog scoring.
