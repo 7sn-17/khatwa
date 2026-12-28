@@ -135,16 +135,15 @@ and ranking are refreshed by a pull. Nothing polls.
 ## What a page is worth (historical Stage D3 — superseded by Ranking V2/V3 above)
 
 > The formula below is kept as history. Days from 2026-12-25 use Ranking V2/V3
-> above; backlog pages now count like every other page of the completed
-> assignment.
+> above; backlog/late pages count for pages only and earn no points.
 
 `recompute_day_points` writes, for each member-day:
 
 - **10 points a page read** (an assignment's pages plus a bid's extra pages);
 - **+30** for finishing before 12:00 in Damascus;
 - **+50** for a bid completed that day;
-- Backlog pages now earn points normally (2026-12-28): the 0-point rule is
-  historical.
+- Backlog/late pages count on the pages board but earn 0 points (due-only
+  points, owner-confirmed 2026-12-28).
 
 Being first is recorded (`finish_rank`) and shown; it is not scored. A finished
 khatmah is an achievement counted in `khatmah_members`, never points.
