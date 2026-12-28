@@ -96,8 +96,8 @@ begin
     into x, y, z, w
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('1.3 pages count 10; backlog pages earn points normally (2x10 = 20)',
-          x = 10 and y = 10 and z = 20,
+  values ('1.3 pages count 10; points use only the 5 due pages (2x5 = 10)',
+          x = 10 and y = 10 and z = 10,
           format('pages=%s wird_pages=%s wird_points=%s streak=%s',
                  x, y, z, w));
 
@@ -123,7 +123,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('2.1 backfill restores the 5 missing backlog pages and recomputes',
-          x = 10 and y = 10 and z = 20
+          x = 10 and y = 10 and z = 10
             and (j ->> 'assignments_backfilled')::int >= 1,
           format('pages=%s wird_pages=%s wird_points=%s summary=%s',
                  x, y, z, j));

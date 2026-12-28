@@ -21,6 +21,8 @@ declare
   y int;
   z int;
   e int;
+  cp int;
+  ptr int;
   b boolean;
   fr record;
 begin
@@ -48,7 +50,7 @@ begin
     where group_id = g and user_id = ua and assignment_date = today
     returning id into a_id;
 
-  -- 1. A backlog page counts on pages and earns points normally.
+  -- 1. A backlog page counts on pages and earns no points.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
@@ -58,10 +60,11 @@ begin
   select coalesce(pages, 0), coalesce(wird_points, 0), coalesce(points, 0)
     into x, y, z
   from public.global_points_days where user_id = ua and day = today;
+  select current_page into cp from public.daily_assignments where id = a_id;
   insert into t_check (name, ok, detail)
-  values ('1.1 backlog pages count live and earn points normally',
-    b and x = 2 and y = 4 and z = 4,
-    format('pages=%s wird_points=%s points=%s', x, y, z));
+  values ('1.1 backlog pages count live, earn no points and move current page',
+    b and x = 2 and y = 0 and z = 0 and cp = 21,
+    format('pages=%s wird_points=%s points=%s current=%s', x, y, z, cp));
 
   -- 2. A due page earns its 2 points immediately, before completion.
   perform set_config('request.jwt.claims',
@@ -74,7 +77,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('2.1 a due page earns 2 points before completion',
-    b and x = 3 and y = 6 and z = 6,
+    b and x = 3 and y = 2 and z = 2,
     format('pages=%s wird_points=%s points=%s', x, y, z));
 
   -- 3. Re-reading the same page is idempotent.
@@ -88,7 +91,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('3.1 the same page counts once',
-    not b and x = 3 and y = 6, format('pages=%s wird_points=%s', x, y));
+    not b and x = 3 and y = 2, format('pages=%s wird_points=%s', x, y));
 
   -- 4. A page after the assignment counts as an extra live page.
   perform set_config('request.jwt.claims',
@@ -101,7 +104,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('4.1 an extra page after the assignment counts on pages only',
-    b and x = 4 and z = 6, format('pages=%s points=%s', x, z));
+    b and x = 4 and z = 2, format('pages=%s points=%s', x, z));
 
   -- 5. Going back to a lower page keeps page 80 counted and counts 10 too.
   perform set_config('request.jwt.claims',
@@ -115,10 +118,14 @@ begin
   select count(*)::int into e
   from public.page_reads
   where user_id = ua and day = today and page in (80, 10) and is_live;
+  select current_page into cp from public.daily_assignments where id = a_id;
+  select personal_page_pointer into ptr from public.group_members
+    where group_id = g and user_id = ua;
   insert into t_check (name, ok, detail)
-  values ('5.1 going back to page 10 never deletes page 80',
-    b and x = 5 and z = 6 and e = 2,
-    format('pages=%s points=%s extra_rows=%s', x, z, e));
+  values ('5.1 going back to page 10 never deletes page 80 and moves current page',
+    b and x = 5 and z = 2 and e = 2 and cp = 10 and ptr = 80,
+    format('pages=%s points=%s extra_rows=%s current=%s ptr=%s',
+      x, z, e, cp, ptr));
 
   -- 6. Extra live pages appear on the pages ranking immediately.
   perform set_config('request.jwt.claims',
@@ -143,8 +150,8 @@ begin
     into x, y, e, z
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('7.1 completion credits 51 assignment + 2 extra pages',
-    x = 53 and y = 40 and e = 2 and z = 43,
+  values ('7.1 completion credits 51 assignment + 2 extra pages, due-only points',
+    x = 53 and y = 10 and e = 2 and z = 13,
     format('pages=%s wird_points=%s extra_pages=%s points=%s',
       x, y, e, z));
 
@@ -162,7 +169,7 @@ begin
   where user_id = ua and day = today and is_live;
   insert into t_check (name, ok, detail)
   values ('8.1 undo keeps all five live pages including page 80',
-    x = 5 and y = 6 and e = 5,
+    x = 5 and y = 2 and e = 5,
     format('pages=%s wird_points=%s live_rows=%s', x, y, e));
 
   delete from public.notifications_log

@@ -252,10 +252,12 @@ TodayWirdView uiTodayWird({
   final rawFrom =
       wird?.startPage ?? (fallbackStart > 604 ? 604 : fallbackStart);
   final toPage = wird?.endPage ?? (fallbackEnd > 604 ? 604 : fallbackEnd);
-  final dueStart =
-      wird?.assignment?.dueStartPage ?? (group.currentGroupPage + 1);
-  final backlogLeading = wird != null && rawFrom > 1 && rawFrom < dueStart;
-  final fromPage = backlogLeading ? rawFrom - 1 : rawFrom;
+  // The server's live current page follows the reader both ways; before any
+  // live page the range starts at start_page (first unread), never start_page
+  // minus one (the 20 -> 19 regression).
+  final serverCurrent = wird?.assignment?.currentPage;
+  final fromPage = serverCurrent ?? rawFrom;
+  final backlogLeading = wird != null && serverCurrent != null;
   final finished = wird?.isCompleted ?? false;
 
   var personalStreak = 0;

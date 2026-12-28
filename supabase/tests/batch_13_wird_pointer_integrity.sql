@@ -100,8 +100,10 @@ begin
    where group_id = g1 and user_id = u2 and assignment_date = today;
 
   insert into public.zz_pointer_check (name, ok, detail)
-  values ('an edited start reaches the creator''s today',
-    a.start_page = 20 and a.end_page = 24,
+  values ('an edited start never moves the creator''s pointer backwards',
+    a.start_page = 22 and a.end_page = 26
+      and (select personal_page_pointer from public.group_members
+            where group_id = g1 and user_id = u1) = 21,
     a.start_page::text || '→' || a.end_page::text);
   insert into public.zz_pointer_check (name, ok, detail)
   values ('an edited start reaches a member''s today',
@@ -243,21 +245,22 @@ begin
    where group_id = g1 and user_id = u2 and assignment_date = today;
   insert into public.zz_pointer_check (name, ok, detail)
   values ('a finished day is never rewritten by an edit',
-    b.status = 'completed' and b.start_page = 20 and b.end_page = 24,
+    b.status = 'completed' and b.start_page = 30 and b.end_page = 34,
     b.status || ' ' || b.start_page || '→' || b.end_page);
   insert into public.zz_pointer_check (name, ok, detail)
   values ('a finisher keeps the pages they actually read',
     (select personal_page_pointer from public.group_members
-      where group_id = g1 and user_id = u2) = 24,
+      where group_id = g1 and user_id = u2) = 34,
     (select personal_page_pointer::text from public.group_members
       where group_id = g1 and user_id = u2));
 
-  -- The creator never finished, so their pending row still follows the edit.
+  -- The creator never finished, so their pending row still follows the edit;
+  -- their pointer never moves backwards from the group edit.
   select * into a from public.daily_assignments
    where group_id = g1 and user_id = u1 and assignment_date = today;
   insert into public.zz_pointer_check (name, ok, detail)
   values ('a member who had not finished still follows the edit',
-    a.start_page = 20 and a.end_page = 24 and a.status = 'pending',
+    a.start_page = 30 and a.end_page = 34 and a.status = 'pending',
     a.status || ' ' || a.start_page || '→' || a.end_page);
 
   -- =======================================================================
@@ -273,7 +276,7 @@ begin
   select page_pointer into ptr2 from public.user_progress where user_id = u1;
   insert into public.zz_pointer_check (name, ok, detail)
   values ('finishing moves the membership and personal pointer together',
-    ptr = 24 and ptr2 = 24, ptr::text || '/' || ptr2::text);
+    ptr = 34 and ptr2 = 34, ptr::text || '/' || ptr2::text);
   perform public.update_group(g1, p_start_page => 20, p_pages => 5);
 
   -- =======================================================================
@@ -289,7 +292,7 @@ begin
    where group_id = g1 and user_id = u2;
   insert into public.zz_pointer_check (name, ok, detail)
   values ('undo restores the pointer the wird was issued from',
-    ptr = 19, ptr::text);
+    ptr = 29, ptr::text);
 
   select * into b from public.daily_assignments
    where group_id = g1 and user_id = u2 and assignment_date = today;
@@ -307,7 +310,7 @@ begin
    where group_id = g1 and user_id = u2;
   insert into public.zz_pointer_check (name, ok, detail)
   values ('a completed bid carries the pointer past the wird',
-    ptr = 27, ptr::text);
+    ptr = 37, ptr::text);
 
   -- =======================================================================
   -- G. The khatmah wrap

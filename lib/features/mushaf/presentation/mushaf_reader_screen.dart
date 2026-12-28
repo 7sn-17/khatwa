@@ -195,12 +195,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   Timer? _hideTimer;
   Timer? _warmDelay;
 
-  /// Live reading progress dwells on a page for five seconds before that page
-  /// is sent to the server. A quick jump or page turn never counts.
+  /// The opening page is only recorded after a short dwell (opening the reader
+  /// is not reading); every page the member turns to is recorded immediately
+  /// on settle, so the card follows the current page both ways.
   static const Duration _livePageDwell = Duration(seconds: 5);
   Timer? _liveTimer;
   int? _livePage;
-  final Set<int> _liveRecorded = <int>{};
   bool _chromeVisible = true;
   bool _chromeHiddenForDrag = false;
   bool _dragChromeCandidate = false;
@@ -647,13 +647,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   }
 
   /// Records the page the member has settled on: the account's reading
-  /// position, and this session's own progress through the wird. Live progress
-  /// is scheduled separately after a five-second dwell on the page.
+  /// position, this session's own progress through the wird, and the server's
+  /// live current page immediately (backward turns included). The opening page
+  /// is timed separately in initState so merely opening the reader is not
+  /// treated as reading.
   void _commitPage(int page) {
-    if (page == _committedPage) {
-      _scheduleLivePage(page);
-      return;
-    }
+    if (page == _committedPage) return;
     _committedPage = page;
     unawaited(_remember(page));
     _noteReading(page);
@@ -661,7 +660,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // next page's glyphs are rasterised in, so the swipe that follows does
     // not pay for them.
     _scheduleNeighbourWarm(page);
-    _scheduleLivePage(page);
+    _cancelLivePage();
+    _recordLivePage(page);
   }
 
   /// Warms the pages around [page] while the member reads it.
@@ -1072,15 +1072,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   ///
   /// Both are *positions*, never page turns: a set of the pages really shown
   /// cannot count one twice, whichever way the member reads.
-  /// Schedules live progress for [page] after a continuous five-second stay.
-  ///
-  /// A go-to jump, a quick page turn, app pause or a new gesture cancels the
-  /// pending timer: only a page the member actually dwells on is recorded.
+  /// Schedules recording for the page currently on screen after a short stay
+  /// (used for the opening page and resume; page turns record immediately).
   void _scheduleLivePage(int page) {
     _liveTimer?.cancel();
     _liveTimer = null;
     _livePage = page;
-    if (widget.assignmentId == null || _liveRecorded.contains(page)) return;
+    if (widget.assignmentId == null) return;
     _liveTimer = Timer(_livePageDwell, () {
       if (!mounted || _livePage != page) return;
       _liveTimer = null;
@@ -1094,15 +1092,15 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _livePage = null;
   }
 
-  /// Sends the page actually dwelt on to the server as live reading progress.
+  /// Sends the current page to the server as live reading progress.
   ///
-  /// The server validates ownership and day, accepts pages inside the
-  /// assignment and extra pages read later, and is idempotent per page.
-  /// Fail-soft: the reader never waits on the network.
+  /// The server validates ownership and day, credits a page once per reading
+  /// cycle, moves the current page both ways by its timestamp and only ever
+  /// moves the personal pointer forward. Fail-soft: the reader never waits on
+  /// the network.
   void _recordLivePage(int page) {
     final assignmentId = widget.assignmentId;
     if (assignmentId == null) return;
-    if (!_liveRecorded.add(page)) return;
     final now = DateTime.now();
     unawaited(
       ref

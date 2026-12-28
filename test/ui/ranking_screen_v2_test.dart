@@ -553,6 +553,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('exactly two tied at rank 1, 2 and 3 open the tied sheet', (
+    tester,
+  ) async {
+    for (final rank in <int>[1, 2, 3]) {
+      final rows = <RankingBoardRow>[
+        if (rank != 1) _row(id: 'r1_$rank', name: 'أول', place: 1, value: 100),
+        _row(id: 'a_$rank', name: 'متساوي أ', place: rank, value: 80),
+        _row(id: 'b_$rank', name: 'متساوي ب', place: rank, value: 80),
+        if (rank != 1)
+          _row(
+            id: 'other_$rank',
+            name: 'آخر',
+            place: rank == 2 ? 3 : 2,
+            value: rank == 2 ? 70 : 90,
+          ),
+      ];
+      final repository = _FakeRankingRepository(
+        rows: {(RankingClassification.points, RankingPeriod.allTime): rows},
+        positions: {
+          (
+            RankingClassification.points,
+            RankingPeriod.allTime,
+          ): const RankingPosition(
+            place: 1,
+            value: 100,
+            participants: 4,
+            activeDays: 5,
+            pages: 100,
+          ),
+        },
+      );
+      await pumpRanking(tester, repository: repository);
+      final l10n = l10nOf(tester);
+      await tester.tap(find.byKey(ValueKey<String>('podium_avatar_a_$rank')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.rankTiedTitle(rank)),
+        findsOneWidget,
+        reason: 'rank $rank must open the tied sheet for two users',
+      );
+      expect(find.byKey(ValueKey<String>('tied_a_$rank')), findsOneWidget);
+      expect(find.byKey(ValueKey<String>('tied_b_$rank')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('tied podium hides names even at a large text scale', (
     tester,
   ) async {

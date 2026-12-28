@@ -297,15 +297,33 @@ void main() {
       const ValueKey<String>('createPrivateGroupAction'),
     );
     final codeAction = find.byKey(const ValueKey<String>('joinWithCodeAction'));
+    final search = find.text(l10n.searchPublicGroupsHint);
+    final plusIcon = find.byKey(const ValueKey<String>('createGroup'));
+    final codeIcon = find.byKey(const ValueKey<String>('joinByCode'));
     expect(myHeading, findsOneWidget);
     expect(joinHeading, findsOneWidget);
     expect(myCard, findsOneWidget);
+    expect(plusIcon, findsOneWidget);
+    expect(codeIcon, findsOneWidget);
+    expect(search, findsOneWidget);
     expect(find.text('رفقة الختمة'), findsOneWidget);
     expect(find.text('رفقة الصباح'), findsOneWidget);
     expect(createAction, findsOneWidget);
     expect(codeAction, findsOneWidget);
     expect(find.text(l10n.createPrivateGroup), findsOneWidget);
     expect(find.text(l10n.joinWithCode), findsOneWidget);
+    expect(find.text('3% ${l10n.khatmahOf}'), findsOneWidget);
+    // Header icons + search are above the my-group section; my group is
+    // below search and above the joinable list; the green actions card is
+    // last with its two buttons side by side.
+    expect(
+      tester.getTopLeft(search).dy,
+      lessThan(tester.getTopLeft(myHeading).dy),
+    );
+    expect(
+      tester.getTopLeft(plusIcon).dy,
+      lessThan(tester.getTopLeft(search).dy),
+    );
     expect(
       tester.getTopLeft(myHeading).dy,
       lessThan(tester.getTopLeft(joinHeading).dy),
@@ -321,6 +339,11 @@ void main() {
     expect(
       tester.getTopLeft(find.text('رفقة المساء')).dy,
       lessThan(tester.getTopLeft(createAction).dy),
+    );
+    expect(
+      (tester.getCenter(createAction).dy - tester.getCenter(codeAction).dy)
+          .abs(),
+      lessThan(1.0),
     );
     expect(tester.takeException(), isNull);
   });
@@ -376,25 +399,39 @@ void main() {
       groupId: 'g1',
       userId: 'u1',
       assignmentDate: DateTime(2026, 12, 28),
-      startPage: 21,
+      startPage: 20,
       endPage: 84,
       status: AssignmentStatus.pending,
       dueStartPage: 81,
       dueEndPage: 84,
     );
-    final view = uiTodayWird(
+    TodayWirdView viewFor(DailyAssignment a) => uiTodayWird(
       group: group,
-      wird: WirdView(assignment: assignment),
+      wird: WirdView(assignment: a),
       members: const [],
       week: const [],
       surahNames: List<String>.filled(605, 'البقرة'),
       currentUserId: 'u1',
     );
-    expect(view.fromPage, 20);
-    expect(view.toPage, 84);
-    expect(view.pageCount, 64);
-    expect(view.hasLeadingReadPage, isTrue);
-    expect(view.surahName, 'البقرة');
+
+    final initial = viewFor(assignment);
+    // No live reading yet: starts at start_page 20, never 19.
+    expect(initial.fromPage, 20);
+    expect(initial.toPage, 84);
+    expect(initial.pageCount, 65);
+    expect(initial.hasLeadingReadPage, isFalse);
+
+    final reached = viewFor(assignment.copyWith(currentPage: 34));
+    expect(reached.fromPage, 34);
+    expect(reached.toPage, 84);
+    expect(reached.pageCount, 50);
+    expect(reached.hasLeadingReadPage, isTrue);
+
+    final back = viewFor(assignment.copyWith(currentPage: 30));
+    expect(back.fromPage, 30);
+    expect(back.pageCount, 54);
+
+    expect(initial.surahName, 'البقرة');
   });
 
   testWidgets('verification badge sheet puts the badge above its title', (

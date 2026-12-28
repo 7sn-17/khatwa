@@ -22,8 +22,11 @@ Future<bool> showLeaveCurrentGroupConfirm(
     context,
     builder: (dialogContext) {
       final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+      final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
       final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+      final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
       final accent = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+      final onAccent = isDark ? const Color(0xFF07332B) : Colors.white;
       return KhatwaDialogCard(
         icon: LucideIcons.users,
         title: title,
@@ -59,14 +62,30 @@ Future<bool> showLeaveCurrentGroupConfirm(
                 Expanded(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
-                    child: OutlinedButton(
+                    child: TextButton(
                       key: const ValueKey<String>('leaveConfirmCancel'),
                       onPressed: () => Navigator.of(dialogContext).pop(false),
-                      child: Text(l10n.cancel),
+                      style: TextButton.styleFrom(
+                        backgroundColor: soft,
+                        foregroundColor: ink,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: AppTheme.fontFamily,
+                        ),
+                      ),
+                      child: Text(
+                        l10n.cancel,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 9),
                 Expanded(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
@@ -76,14 +95,21 @@ Future<bool> showLeaveCurrentGroupConfirm(
                       style: ElevatedButton.styleFrom(
                         elevation: 0,
                         backgroundColor: accent,
-                        foregroundColor: isDark
-                            ? const Color(0xFF07332B)
-                            : Colors.white,
+                        foregroundColor: onAccent,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: AppTheme.fontFamily,
                         ),
                       ),
-                      child: Text(l10n.confirm),
+                      child: Text(
+                        l10n.confirm,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 ),
@@ -183,10 +209,19 @@ Future<void> showAheadBlockedDialog(
                     backgroundColor: KhatwaColors.danger,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: AppTheme.fontFamily,
                     ),
                   ),
-                  child: Text(l10n.okLabel),
+                  child: Text(
+                    l10n.okLabel,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             ],

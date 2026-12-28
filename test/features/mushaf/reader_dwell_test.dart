@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _RecordingSync extends ReadingActivitySync {
   _RecordingSync(SharedPreferences prefs)
-    : super(prefs, ReadingActivityRepository(), () {});
+    : super(prefs, ReadingActivityRepository(), (String? _) {});
 
   final List<int> recorded = <int>[];
 
@@ -95,7 +95,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('jumping away before five seconds never records the page', (
+  testWidgets('every settled page turn records immediately, both ways', (
     tester,
   ) async {
     final sync = _RecordingSync(preferences);
@@ -104,12 +104,12 @@ void main() {
     expect(sync.recorded, isEmpty);
 
     await goToPage(tester, '80');
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(sync.recorded, [80]);
     await goToPage(tester, '20');
-    await tester.pump(const Duration(seconds: 4));
-    expect(sync.recorded, isEmpty);
-    await tester.pump(const Duration(seconds: 1));
-    expect(sync.recorded, [20]);
+    await tester.pump();
+    // Turning backwards also records so the card follows the current page.
+    expect(sync.recorded, [80, 20]);
     await tester.pump(const Duration(seconds: 6));
   });
 }

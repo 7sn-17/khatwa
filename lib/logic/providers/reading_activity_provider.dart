@@ -12,5 +12,5 @@ part 'reading_activity_provider.g.dart';
 ReadingActivitySync readingActivitySync(Ref ref) => ReadingActivitySync(
   ref.watch(sharedPreferencesProvider),
   ReadingActivityRepository(),
-  () => KhatwaInvalidation.afterPoints(ref.invalidate),
+  (groupId) => KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId),
 );

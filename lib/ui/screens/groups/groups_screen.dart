@@ -476,11 +476,50 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           122,
         ),
         children: <Widget>[
-          Text(
-            l10n.groups,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontSize: 24,
-              color: isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk,
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.groups,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 24,
+                    color: isDark
+                        ? KhatwaColors.darkInk
+                        : KhatwaColors.lightInk,
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _HeaderIconButton(
+                    key: const ValueKey<String>('joinByCode'),
+                    icon: LucideIcons.hash,
+                    tooltip: l10n.joinByCode,
+                    onPressed: _openJoinSheet,
+                  ),
+                  const SizedBox(width: 9),
+                  _HeaderIconButton(
+                    key: const ValueKey<String>('createGroup'),
+                    icon: LucideIcons.plus,
+                    tooltip: l10n.createGroup,
+                    onPressed: _openCreateGroup,
+                    filled: true,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            child: KhatwaSearchField(
+              controller: _searchController,
+              hintText: l10n.searchPublicGroupsHint,
+              onChanged: (value) {
+                setState(() => _query = value.trim());
+              },
+              horizontalPadding: 18,
+              showClearButton: true,
             ),
           ),
           if (mine case final myGroup?) ...<Widget>[
@@ -497,18 +536,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             ),
           ],
           _SectionHeader(label: l10n.groupsCanJoinSection),
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 14),
-            child: KhatwaSearchField(
-              controller: _searchController,
-              hintText: l10n.searchPublicGroupsHint,
-              onChanged: (value) {
-                setState(() => _query = value.trim());
-              },
-              horizontalPadding: 18,
-              showClearButton: true,
-            ),
-          ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 150),
             transitionBuilder: (child, animation) {
@@ -728,32 +755,26 @@ class _MyGroupCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(99),
-                            child: SizedBox(
-                              height: 6,
-                              child: LinearProgressIndicator(
-                                value: group.khatmahPercent,
-                                backgroundColor: soft,
-                                valueColor: AlwaysStoppedAnimation<Color>(pri),
-                              ),
-                            ),
-                          ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: SizedBox(
+                        height: 6,
+                        child: LinearProgressIndicator(
+                          value: group.khatmahPercent,
+                          backgroundColor: soft,
+                          valueColor: AlwaysStoppedAnimation<Color>(pri),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '$percent%',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: pri,
-                            fontFamily: AppTheme.fontFamily,
-                          ),
-                        ),
-                      ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '$percent% ${l10n.khatmahOf}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: pri,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
                     ),
                   ],
                 ),
@@ -768,8 +789,78 @@ class _MyGroupCard extends StatelessWidget {
   }
 }
 
-/// Always-at-the-end card for the two hard-to-find actions: create a private
-/// group and join by code.
+/// 42px circle header icon button (HTML .iconbtn).
+/// The create button is the filled emerald variant (#groupsAdd).
+class _HeaderIconButton extends StatefulWidget {
+  const _HeaderIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool filled;
+
+  @override
+  State<_HeaderIconButton> createState() => _HeaderIconButtonState();
+}
+
+class _HeaderIconButtonState extends State<_HeaderIconButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    return SizedBox(
+      width: 42,
+      height: 42,
+      child: Listener(
+        onPointerDown: (_) => _setPressed(true),
+        onPointerUp: (_) => _setPressed(false),
+        onPointerCancel: (_) => _setPressed(false),
+        child: Material(
+          color: widget.filled ? _pri(isDark) : Theme.of(context).cardColor,
+          shape: CircleBorder(
+            side: widget.filled ? BorderSide.none : BorderSide(color: line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onPressed,
+            customBorder: const CircleBorder(),
+            child: AnimatedScale(
+              key: ValueKey<String>('pressScale-${widget.tooltip}'),
+              scale: _pressed ? 0.93 : 1.0,
+              duration: const Duration(milliseconds: 130),
+              curve: Curves.easeOut,
+              child: Tooltip(
+                message: widget.tooltip,
+                child: Icon(
+                  widget.icon,
+                  size: 22,
+                  color: widget.filled ? _onPri(isDark) : ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Always-at-the-end polished green card with the two primary actions side by
+/// side: create a private group and join by code.
 class _GroupActionsCard extends StatelessWidget {
   const _GroupActionsCard({required this.onCreate, required this.onJoinByCode});
 
@@ -780,40 +871,76 @@ class _GroupActionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
-    final pri = _pri(isDark);
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[
+            Color(0xFF0F8A68),
+            Color(0xFF0B6B52),
+            Color(0xFF063F30),
+          ],
+          stops: <double>[0, 0.52, 1],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.18),
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: KhatwaColors.heroDeep.withValues(
+              alpha: isDark ? 0.30 : 0.20,
+            ),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
+      child: Stack(
         children: <Widget>[
-          _ActionRow(
-            key: const ValueKey<String>('createPrivateGroupAction'),
-            icon: LucideIcons.plus,
-            title: l10n.createPrivateGroup,
-            pri: pri,
-            soft: soft,
-            ink: ink,
-            muted: muted,
-            onTap: onCreate,
+          PositionedDirectional(
+            end: -28,
+            top: -36,
+            child: Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.07),
+                  width: 20,
+                ),
+              ),
+            ),
           ),
-          Divider(height: 1, color: line),
-          _ActionRow(
-            key: const ValueKey<String>('joinWithCodeAction'),
-            icon: LucideIcons.hash,
-            title: l10n.joinWithCode,
-            pri: pri,
-            soft: soft,
-            ink: ink,
-            muted: muted,
-            onTap: onJoinByCode,
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: _ActionButton(
+                      key: const ValueKey<String>('createPrivateGroupAction'),
+                      icon: LucideIcons.plus,
+                      title: l10n.createPrivateGroup,
+                      onTap: onCreate,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ActionButton(
+                      key: const ValueKey<String>('joinWithCodeAction'),
+                      icon: LucideIcons.hash,
+                      title: l10n.joinWithCode,
+                      onTap: onJoinByCode,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -821,59 +948,48 @@ class _GroupActionsCard extends StatelessWidget {
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
     super.key,
     required this.icon,
     required this.title,
-    required this.pri,
-    required this.soft,
-    required this.ink,
-    required this.muted,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final Color pri;
-  final Color soft;
-  final Color ink;
-  final Color muted;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.transparent,
+      color: Colors.white.withValues(alpha: 0.14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: soft,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 20, color: pri),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
+              Icon(icon, size: 22, color: Colors.white),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: Colors.white,
+                  fontFamily: AppTheme.fontFamily,
                 ),
               ),
-              Icon(LucideIcons.chevronLeft, size: 18, color: muted),
             ],
           ),
         ),

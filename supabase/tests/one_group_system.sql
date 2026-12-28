@@ -131,11 +131,12 @@ begin
   execute 'reset role';
   select personal_page_pointer into ptr from public.group_members
     where group_id = g2 and user_id = ua;
-  select start_page into s from public.daily_assignments where id = a_id;
+  select start_page, current_page into s, ptr2
+  from public.daily_assignments where id = a_id;
   insert into t_check (name, ok, detail)
-  values ('2.1 reading pages 6-7 moves pointer and pending start live',
-    ptr = 7 and s = 8,
-    format('ptr=%s start=%s', ptr, s));
+  values ('2.1 reading pages 6-7 moves pointer and current page live',
+    ptr = 7 and s = 7 and ptr2 = 7,
+    format('ptr=%s start=%s current=%s', ptr, s, ptr2));
 
   -- ===== 3. trust rule: finishing credits the whole backlog ==============
   perform set_config('request.jwt.claims',
@@ -148,8 +149,8 @@ begin
   select pages, wird_points into x, y from public.global_points_days
     where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('3.1 finishing without reading credits the full 20-page backlog',
-    ptr = 25 and x = 25 and y = 40,
+  values ('3.1 finishing credits all 20 backlog pages, only 5 due pages score',
+    ptr = 25 and x = 25 and y = 10,
     format('ptr=%s pages=%s wird_points=%s', ptr, x, y));
 
   -- ===== 4. ahead-of-group refusal is server-side =========================
