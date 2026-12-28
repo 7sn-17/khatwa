@@ -14,6 +14,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// The recitation's data: the document the source publishes, what it means, and
 /// what is kept on the phone.
+class _NoTimingsStore extends RecitationStore {
+  @override
+  Future<RecitationTimings> timings({
+    required int reciter,
+    required int chapter,
+  }) async => throw const RecitationUnavailable('offline');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -246,34 +254,33 @@ void main() {
   });
 
   group('the chosen reciter', () {
-    test(
-      'persists across a fresh controller and keeps the default otherwise',
-      () async {
-        SharedPreferences.setMockInitialValues(<String, Object>{});
-        final prefs = await SharedPreferences.getInstance();
-        final first = ProviderContainer(
-          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-        );
-        addTearDown(first.dispose);
-        expect(
-          first.read(recitationControllerProvider).reciter?.id,
-          kDefaultReciterId,
-        );
+    test('persists the chosen name and uses it on the next start', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final first = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(first.dispose);
+      expect(first.read(recitationControllerProvider).reciter, isNull);
 
-        final maher = reciterById(159);
-        await first
-            .read(recitationControllerProvider.notifier)
-            .setReciter(maher);
-        expect(first.read(recitationControllerProvider).reciter?.id, 159);
-        expect(prefs.getInt(RecitationController.reciterKey), 159);
+      final maher = reciterById(159);
+      await first.read(recitationControllerProvider.notifier).setReciter(maher);
+      expect(first.read(recitationControllerProvider).reciter?.id, 159);
+      expect(prefs.getInt(RecitationController.reciterKey), 159);
 
-        final second = ProviderContainer(
-          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-        );
-        addTearDown(second.dispose);
-        expect(second.read(recitationControllerProvider).reciter?.id, 159);
-      },
-    );
+      final second = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recitationStoreProvider.overrideWithValue(_NoTimingsStore()),
+        ],
+      );
+      addTearDown(second.dispose);
+      expect(second.read(recitationControllerProvider).reciter, isNull);
+      await second
+          .read(recitationControllerProvider.notifier)
+          .start(location: '1:1');
+      expect(second.read(recitationControllerProvider).reciter?.id, 159);
+    });
 
     test('an unknown stored id falls back to the default', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
@@ -281,9 +288,15 @@ void main() {
       });
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recitationStoreProvider.overrideWithValue(_NoTimingsStore()),
+        ],
       );
       addTearDown(container.dispose);
+      await container
+          .read(recitationControllerProvider.notifier)
+          .start(location: '1:1');
       expect(
         container.read(recitationControllerProvider).reciter?.id,
         kDefaultReciterId,

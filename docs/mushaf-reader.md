@@ -371,9 +371,11 @@ flows with no gap.
   way, carries a hairline of the ayah's progress, and changes the reciter through
   a **named button of its own** — a pill with the listen icon on the right
   (RTL), the centered reciter name, and the chevron on the left — because
-  tapping a sheikh's name was a button nobody could guess. The last chosen
+  tapping a sheikh's name was a button nobody could guess. Only the last chosen
   reciter is persisted on the device (`mushaf.recitation.reciter`) so listening
-  again after a restart opens the same reciter; the reference circle beside the
+  again after a restart opens the same reciter; no verse or location is saved,
+  and starting a new verse always seeks to that verse (stale old-position ticks
+  are ignored until the seek lands). The reference circle beside the
   ayah/surah name uses the Lucide headphones icon. It is drawn above the
   mazayada strip and keeps the reader's bottom bar clear, so a freshly placed
   card never lands on the chrome.

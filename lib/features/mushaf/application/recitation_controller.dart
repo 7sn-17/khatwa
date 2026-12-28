@@ -174,7 +174,7 @@ class RecitationController extends _$RecitationController {
       }
       cursor.dispose();
     });
-    return RecitationState(reciter: _reciter);
+    return const RecitationState();
   }
 
   Future<void> _rememberReciter(Reciter reciter) async {
@@ -195,7 +195,6 @@ class RecitationController extends _$RecitationController {
     if (nameOf != null) _nameOf = nameOf;
     final chosen = reciter ?? _reciter;
     _reciter = chosen;
-    if (reciter != null) await _rememberReciter(reciter);
     _playWanted = true;
     _ownerSeen = false;
     final chapter = int.parse(location.split(':').first);
@@ -280,7 +279,7 @@ class RecitationController extends _$RecitationController {
   Future<void> setReciter(Reciter reciter) async {
     final location = state.location;
     _reciter = reciter;
-    await _rememberReciter(reciter);
+    unawaited(_rememberReciter(reciter));
     if (location == null) {
       state = state.copyWith(reciter: reciter);
       return;
@@ -347,6 +346,10 @@ class RecitationController extends _$RecitationController {
       final verse = atEnd
           ? timings.verses.last
           : timings.verse(location) ?? timings.verses.first;
+      // Ignore stale position ticks from the previous verse until the player
+      // reaches this one; otherwise the highlight (and the page following it)
+      // can jump back to the verse that was playing before the tap.
+      _pendingSeek = verse.start;
       final needsLoad = _loadedChapter != chapter;
       if (needsLoad) {
         final stored = await ref
@@ -373,7 +376,6 @@ class RecitationController extends _$RecitationController {
         if (!ref.mounted || token != _navigation) return;
       }
       _timings = timings;
-      _pendingSeek = null;
       _playWanted = autoPlay;
       if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(
@@ -387,9 +389,11 @@ class RecitationController extends _$RecitationController {
       cursor.value = RecitationCursor(location: verse.location);
     } on RecitationUnavailable {
       if (!ref.mounted || token != _navigation) return;
+      _pendingSeek = null;
       state = state.copyWith(status: RecitationStatus.failed);
     } on Object {
       if (!ref.mounted || token != _navigation) return;
+      _pendingSeek = null;
       state = state.copyWith(status: RecitationStatus.failed);
     }
   }
