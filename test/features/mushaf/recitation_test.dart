@@ -125,6 +125,28 @@ void main() {
       );
     });
 
+    test('a breath between words keeps the last word highlighted', () {
+      const verse = VerseTiming(
+        location: '1:1',
+        start: Duration.zero,
+        end: Duration(seconds: 3),
+        words: <WordTiming>[
+          WordTiming(
+            word: 0,
+            start: Duration.zero,
+            end: Duration(milliseconds: 500),
+          ),
+          WordTiming(
+            word: 1,
+            start: Duration(milliseconds: 900),
+            end: Duration(milliseconds: 1400),
+          ),
+        ],
+      );
+      expect(verse.wordAt(const Duration(milliseconds: 700)), 0);
+      expect(verse.wordAt(const Duration(milliseconds: 2000)), 1);
+    });
+
     test('the source URL asks for one surah with its segments', () {
       expect(
         RecitationSource.timingsUri(reciter: 7, chapter: 2).toString(),

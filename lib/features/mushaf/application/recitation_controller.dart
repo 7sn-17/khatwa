@@ -323,7 +323,10 @@ class RecitationController extends _$RecitationController {
       ayahEnd: verse.end,
       position: verse.start,
     );
-    cursor.value = RecitationCursor(location: verse.location);
+    cursor.value = RecitationCursor(
+      location: verse.location,
+      word: _startWord(verse),
+    );
     await _playback.seek(verse.start);
     if (!ref.mounted || token != _navigation) return;
     await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
@@ -386,7 +389,10 @@ class RecitationController extends _$RecitationController {
         ayahStart: verse.start,
         ayahEnd: verse.end,
       );
-      cursor.value = RecitationCursor(location: verse.location);
+      cursor.value = RecitationCursor(
+        location: verse.location,
+        word: _startWord(verse),
+      );
     } on RecitationUnavailable {
       if (!ref.mounted || token != _navigation) return;
       _pendingSeek = null;
@@ -397,6 +403,10 @@ class RecitationController extends _$RecitationController {
       state = state.copyWith(status: RecitationStatus.failed);
     }
   }
+
+  int? _startWord(VerseTiming verse) => _reciter.wordTimings
+      ? (verse.words.isEmpty ? null : verse.words.first.word)
+      : null;
 
   void _onSnapshot(KhatwaPlaybackSnapshot snapshot) {
     if (snapshot.owner == 'recitation') _ownerSeen = true;
@@ -449,7 +459,9 @@ class RecitationController extends _$RecitationController {
     if (timings == null) return;
     final verse = timings.verseAt(position);
     if (verse == null) return;
-    final word = _reciter.wordTimings ? verse.wordAt(position) : null;
+    final word = _reciter.wordTimings
+        ? (verse.wordAt(position) ?? _startWord(verse))
+        : null;
     final value = RecitationCursor(location: verse.location, word: word);
     if (cursor.value != value) cursor.value = value;
     if (verse.location != current.location && current.chapter != null) {

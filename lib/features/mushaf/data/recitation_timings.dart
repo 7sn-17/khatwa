@@ -62,13 +62,19 @@ class VerseTiming {
   /// Whether [position] is inside this ayah's window.
   bool covers(Duration position) => position >= start && position < end;
 
-  /// The word being recited at [position], or null when the source has no word
-  /// windows — the caller then highlights the whole ayah, never a guess.
+  /// The word being recited at [position], or the last word that passed when
+  /// the voice is between two words (a breath or a pause), so a word-timed
+  /// reciter never flashes the whole ayah. Null only when the source has no
+  /// word windows (or before the first word starts), where the whole ayah is
+  /// the honest mark.
   int? wordAt(Duration position) {
+    int? last;
     for (final word in words) {
+      if (word.start > position) break;
+      last = word.word;
       if (word.covers(position)) return word.word;
     }
-    return null;
+    return last;
   }
 }
 

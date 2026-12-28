@@ -222,8 +222,10 @@ class _Card extends StatelessWidget {
         ? names[chapter - 1]
         : '';
     final ayah = state.location?.split(':').last;
-    final reference = ayah == null ? surahName : '$surahName $ayah';
-    final reciterLine = state.reciter?.style?.trim() ?? '';
+    final title = state.preparing ? l10n.listenPreparing : surahName;
+    final ayahLabel = state.preparing || ayah == null
+        ? null
+        : l10n.recitationAyahLabel(ayah);
     return ReaderGlass(
       theme: theme,
       radius: 24,
@@ -256,22 +258,25 @@ class _Card extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(
-                        state.preparing ? l10n.listenPreparing : reference,
+                        title,
+                        key: const ValueKey<String>('recitationSurahName'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: KhatwaText.rowTitle(
                           fg,
                         ).copyWith(fontSize: 14.5, fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        reciterLine.isEmpty
-                            ? (state.reciter?.label ?? '')
-                            : reciterLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.meta(muted).copyWith(fontSize: 11.5),
-                      ),
+                      if (ayahLabel != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          ayahLabel,
+                          key: const ValueKey<String>('recitationAyahNumber'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KhatwaText.meta(muted)
+                              .copyWith(fontSize: 11.5),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -287,9 +292,19 @@ class _Card extends StatelessWidget {
             ),
           ),
           // The reciter is a control of its own: one full-width named pill
-          // with the microphone, the reader's name and a chevron.
+          // with the listen icon on the right, the centered name and the
+          // chevron on the left, under its own label.
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              l10n.reciterFieldLabel,
+              key: const ValueKey<String>('reciterFieldLabel'),
+              style: KhatwaText.meta(muted)
+                  .copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 5, 14, 0),
             child: _ReciterButton(
               label: state.reciter?.label ?? l10n.reciters,
               theme: theme,
