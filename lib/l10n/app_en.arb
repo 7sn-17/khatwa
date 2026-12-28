@@ -482,7 +482,6 @@
   "listenPreparing": "Preparing the recitation…",
   "listenFailed": "The recitation could not be played right now.",
   "reciters": "Reciters",
-  "reciterFieldLabel": "Reciter",
   "recitationAyahLabel": "Ayah {ayah}",
   "@recitationAyahLabel": {"placeholders":{"ayah":{"type":"String"}}},
   "reciterHint": "Choose a reciter; the recitation starts at the selected ayah and carries on.",

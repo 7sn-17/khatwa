@@ -83,21 +83,38 @@ class RecitationStore {
   }) async {
     final info = reciterById(reciter);
     final fromDisk = await _readCache(key);
-    final raw =
-        fromDisk ?? await _fetch(reciter: reciter, chapter: chapter, key: key);
-    final decoded = jsonDecode(raw) as Map<String, Object?>;
-    final timings = info.source == ReciterSource.mp3quran
-        ? RecitationTimings.fromMp3QuranJson(
-            decoded,
-            audioUrl: info.audioUrlFor(chapter),
-          )
-        : RecitationTimings.fromJson(decoded);
+    var raw = fromDisk;
+    var timings = raw == null ? null : _parse(info, raw, chapter);
+    if (timings == null) {
+      raw = await _fetch(reciter: reciter, chapter: chapter, key: key);
+      timings = _parse(info, raw, chapter);
+    }
     if (timings == null) {
       throw const RecitationUnavailable('no-audio');
     }
     if (_memory.length >= memorySize) _memory.remove(_memory.keys.first);
     _memory[key] = timings;
     return timings;
+  }
+
+  RecitationTimings? _parse(Reciter info, String raw, int chapter) {
+    try {
+      final decoded = jsonDecode(raw) as Map<String, Object?>;
+      if (info.source == ReciterSource.mp3quran) {
+        return info.wordTimings
+            ? RecitationTimings.fromMp3QuranJson(
+                decoded,
+                audioUrl: info.audioUrlFor(chapter),
+              )
+            : RecitationTimings.fromMp3QuranAyahJson(
+                decoded,
+                audioUrl: info.audioUrlFor(chapter),
+              );
+      }
+      return RecitationTimings.fromJson(decoded);
+    } on Object {
+      return null;
+    }
   }
 
   /// One document's file name on disk (`7-1.json` for reciter 7, surah 1).

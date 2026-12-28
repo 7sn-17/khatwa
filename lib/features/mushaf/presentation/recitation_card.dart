@@ -293,18 +293,9 @@ class _Card extends StatelessWidget {
           ),
           // The reciter is a control of its own: one full-width named pill
           // with the listen icon on the right, the centered name and the
-          // chevron on the left, under its own label.
+          // chevron on the left.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(
-              l10n.reciterFieldLabel,
-              key: const ValueKey<String>('reciterFieldLabel'),
-              style: KhatwaText.meta(muted)
-                  .copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 5, 14, 0),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
             child: _ReciterButton(
               label: state.reciter?.label ?? l10n.reciters,
               theme: theme,

@@ -222,7 +222,14 @@ class RecitationAudioStore {
     final base = root ?? _resolvedRoot;
     final resolved = base ?? await _resolveRoot();
     if (resolved == null) return null;
-    final directory = Directory('${resolved.path}/$reciter');
+    final info = reciterById(reciter);
+    // Ayah-by-ayah reciters moved to MP3Quran's own audio; keep their files
+    // apart from any earlier QuranCDN download so stale audio can never be
+    // paired with the new timings.
+    final folder = info.source == ReciterSource.mp3quran && !info.wordTimings
+        ? '${reciter}_mp3'
+        : '$reciter';
+    final directory = Directory('${resolved.path}/$folder');
     try {
       if (!directory.existsSync()) directory.createSync(recursive: true);
     } on Object {

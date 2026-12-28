@@ -359,7 +359,6 @@
   "listenPreparing": "جارٍ تحضير التلاوة…",
   "listenFailed": "تعذّر تشغيل التلاوة الآن.",
   "reciters": "القرّاء",
-  "reciterFieldLabel": "القارئ",
   "recitationAyahLabel": "الآية {ayah}",
   "@recitationAyahLabel": {"placeholders":{"ayah":{"type":"String"}}},
   "reciterHint": "اختر قارئاً؛ تبدأ التلاوة من الآية المحددة ثم تتابع بعدها.",

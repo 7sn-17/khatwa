@@ -154,6 +154,46 @@ void main() {
       );
     });
 
+    test('MP3Quran ayah timings seek to the chosen ayah exactly', () {
+      final timings = RecitationTimings.fromMp3QuranAyahJson(<String, Object?>{
+        'data': <String, Object?>{
+          'surah': 2,
+          'ayahs': <Object?>[
+            <Object?>[0, 73, 4214],
+            <Object?>[1, 4490, 14340],
+            <Object?>[2, 14450, 21510],
+          ],
+        },
+      }, audioUrl: 'https://example.test/002.mp3')!;
+      expect(timings.audioUrl, 'https://example.test/002.mp3');
+      expect(timings.verses, hasLength(2));
+      expect(timings.verses.first.location, '2:1');
+      expect(timings.verses.first.start, const Duration(milliseconds: 4490));
+      expect(timings.verses.last.end, const Duration(milliseconds: 21510));
+      expect(timings.verse('2:2')?.start, const Duration(milliseconds: 14450));
+      expect(
+        timings.verseAt(const Duration(milliseconds: 15000))?.location,
+        '2:2',
+      );
+    });
+
+    test('an ayah-by-ayah reciter asks for MP3Quran ayah timings', () {
+      final maher = reciterById(159);
+      expect(maher.source, ReciterSource.mp3quran);
+      expect(maher.wordTimings, isFalse);
+      expect(maher.sourceReciterId, 125);
+      expect(
+        maher.audioUrlFor(2),
+        'https://server12.mp3quran.net/maher/'
+        'Almusshaf-Al-Mojawwad/002.mp3',
+      );
+      expect(
+        RecitationSource.timingsUri(reciter: 159, chapter: 2).toString(),
+        'https://api.mp3quran.net/v4/recitations/125/'
+        'surahs/2/ayah-timings',
+      );
+    });
+
     test('MP3Quran word timings become verses and words', () {
       final timings = RecitationTimings.fromMp3QuranJson(<String, Object?>{
         'data': <String, Object?>{
@@ -202,6 +242,26 @@ void main() {
           reciter.photoUrl?.trim() ?? '',
           isNotEmpty,
           reason: '${reciter.name} needs a portrait',
+        );
+      }
+    });
+
+    test('every ayah reciter has a verified timing source', () {
+      for (final reciter in kAyahReciters) {
+        if (reciter.id == 44) {
+          expect(reciter.source, ReciterSource.quranCdn, reason: reciter.label);
+          continue;
+        }
+        expect(reciter.source, ReciterSource.mp3quran, reason: reciter.label);
+        expect(reciter.sourceId, isNotNull, reason: reciter.label);
+        expect(reciter.audioUrlFor(2), isNotEmpty, reason: reciter.label);
+        expect(
+          RecitationSource.timingsUri(
+            reciter: reciter.id,
+            chapter: 2,
+          ).toString(),
+          contains('/surahs/2/ayah-timings'),
+          reason: reciter.label,
         );
       }
     });

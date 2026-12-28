@@ -190,12 +190,15 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   only, native Media3 `KhatwaPlaybackService` owns the only player and media
   notification (`addSession` required; fresh `khatwa_media_playback` channel;
   custom prev/next surah commands; no Dart AudioPlayer; no server audio; no
-  caching except member downloads). Whole-reciter download resumes `.part` with
-  Range and trusts the transfer, not catalog sizes; progress counts surahs.
+  caching except member downloads). Ayah-by-ayah reciters use MP3Quran's own
+  `ayah-timings` with the matching audio (Aziz Alili stays on verified QuranCDN
+  timings), so the chosen ayah always starts exactly there. Whole-reciter
+  download resumes `.part` with Range and trusts the transfer, not catalog
+  sizes; progress counts surahs.
 - **Recitation card:** floating, draggable, position kept; header shows the
   surah on the right and ayah number beneath it with a Lucide headphones circle
-  (no repeated reciter name); labeled «القارئ» pill (RTL: listen icon right,
-  centered name, chevron left); only the last chosen reciter id is persisted
+  (no repeated reciter name); named pill (RTL: listen icon right, centered
+  name, chevron left); only the last chosen reciter id is persisted
   in `mushaf.recitation.reciter` (never a verse/location; a new verse always
   seeks to itself and ignores stale old ticks); word-timed reciters keep the
   last word through pauses instead of flashing the whole ayah, while

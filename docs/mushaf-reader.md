@@ -310,14 +310,16 @@ flows with no gap.
   The last seven come from MP3Quran v4
   (`ReciterSource.mp3quran`), which carries word timings per surah; عبد الرحمن
   مسعد is not offered because no free source carries verified timings for him.
-  `kAyahReciters` (twenty-two) carry the ayah's window
-  only — القاسم · الغامدي · فارس عباد · سهل ياسين · بوخاطر · العجمي · البدير ·
-  عزيز عليلى · مصطفى إسماعيل · الطبلاوي · القطامي · المطرود · نعينع · العلاقمي ·
-  السويسي · البنا · عبد الله علي جابر · المعيقلي · بندر بليلة · الجهني · بصفر ·
-  محمد جبريل — so their recitation marks the **whole ayah**. A word is never
-  invented from an average pace. المنشاوي's *mujawwad* entry is deliberately
-  absent: its audio answers 404 at the source itself, and the app does not offer
-  a reciter a member cannot hear.
+  `kAyahReciters` (twenty-two) carry the ayah's window only — القاسم · الغامدي ·
+  فارس عباد · سهل ياسين · بوخاطر · العجمي · البدير · عزيز عليلى · مصطفى إسماعيل ·
+  الطبلاوي · القطامي · المطرود · نعينع · العلاقمي · السويسي · البنا · عبد الله
+  علي جابر · المعيقلي · بندر بليلة · الجهني · بصفر · محمد جبريل — so their
+  recitation marks the **whole ayah**. These stream from MP3Quran with its own
+  `ayah-timings` (same recording, so the selected ayah always starts exactly
+  there); Aziz Alili remains on QuranCDN, whose timings were verified
+  consistent with his audio. A word is never invented from an average pace.
+  المنشاوي's *mujawwad* entry is deliberately absent: its audio answers 404 at
+  the source itself, and the app does not offer a reciter a member cannot hear.
 - **A reciter can also be downloaded whole** (owner, 2026-12-16c): Settings →
   القراءة → «تحميل القراء» (`presentation/downloads_screen.dart`, state in
   `application/recitation_downloads.dart`, bytes in
@@ -370,8 +372,8 @@ flows with no gap.
   restart and a rotation. Its header names the surah on the right and the ayah
   number beneath it (with the Lucide headphones icon in the circle beside it),
   without repeating the reciter name; the reciter is selected through a
-  **labeled «القارئ» button of its own** — a pill with the listen icon on the
-  right (RTL), the centered reciter name, and the chevron on the left — because
+  **named button of its own** — a pill with the listen icon on the right
+  (RTL), the centered reciter name, and the chevron on the left — because
   tapping a sheikh's name was a button nobody could guess. It holds play/pause
   and one ayah either way and carries a hairline of the ayah's progress. Only
   the last chosen reciter is persisted on the device
