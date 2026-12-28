@@ -38,35 +38,17 @@ Write the **body only**. The dialog renders its own
 
 ### The shape of every release's notes
 
-Three parts, in this order, and the third is fixed (owner, 2026-12-14 — the
-1.0.2 shape, which they liked and asked to keep):
+The same simple shape is used for a release and for a patch (owner,
+2026-12-28 — replacing the old lead-line + bullet-headings + closing shape):
 
-1. **A lead line** — one sentence in the app's voice, written fresh for this
-   version, saying what it changes. It is the version's own title, so it must
-   suit *this* release:
-
-   > إصدار كبير في «خطوة»: صار للدعوة مكان، وللورد إيقاعه الصحيح، وعلى الأجهزة
-   > الأقدم بابٌ يُفتح.
-
-2. **Grouped headings** — a few short headings, each prefixed with a bullet
-   point `•`, no emoji; under each, one or two lines saying what the member can
-   now see or feel, with no repetition, no internal detail, and no external app
-   or source names (never name Athkari):
-
-   > • ترتيب جديد كلياً
-   > لوحة واحدة للصفحات والنقاط والختمات والسلسلة والدعوات، بمنصّة للثلاثة
-   > الأوائل وبطاقة «ترتيبك»، وتنقّل بين الأسبوع والشهر وكل الأوقات.
-
-3. **The closing du'a, verbatim, every single release:**
-
-   > نسأل الله أن يجعل «خطوة» عوناً لك على وردك، وأن يتقبّل منك.
-
-The lead line changes; the conclusion is a **signature** — copy it exactly, never
-reword it, never drop it, never swap it for a call to action.
-
-A **patch** card (`release_notes/patch_ar.txt`) is the deliberate exception: it
-stays short — grouped headings prefixed `•` only, no lead line and no closing —
-because it is a card shown after a restart, not a release page.
+- Write a **very short plain introduction** in Arabic, one to three short
+  lines, in the app's voice — like the introduction of v1.1. It says what the
+  member can now see or feel, with no repetition and no internal detail.
+- **No title, no headings, no bullet symbols and no emoji.** The introduction
+  itself is the lead; do not add a separate lead line, list of items or closing
+  formula.
+- No internal or technical detail, and no external app or source names (never
+  name Athkari).
 
 ## 3. Ship
 
@@ -299,16 +281,14 @@ Both channels carry the same notes (`release_notes/ar.txt` for a release,
 `release_notes/patch_ar.txt` for a patch), and the rules are enforced, not
 trusted:
 
-* a **short friendly lead line** written fresh for that version, then **a few
-  short headings each prefixed `•`** with one or two lines under each — only
-  what a member can see or feel, no repetition;
-* **Arabic only**, **no emoji**, concise;
+* a **very short plain introduction** of one to three short lines written fresh
+  for that version — no title, no headings, no bullet symbols and no emoji;
+  only what a member can see or feel, no repetition, no separate items or
+  closing formula;
+* **Arabic only**, concise;
 * **no internal wording and no code terms** — no migration, RPC, CI, OTA, Edge
   Function, database, admin or penalty detail, no developer names, and no
-  external app or source names (never name Athkari);
-* a **release** closes with the du'a verbatim («نسأل الله أن يجعل «خطوة» عوناً
-  لك على وردك، وأن يتقبّل منك.»); a **patch card** stays short, with no lead line
-  and no closing.
+  external app or source names (never name Athkari).
 
 `tool/check_release_notes.sh` is the single source of the rule: it fails on an
 empty note or on a forbidden word, and `ci.yml` runs it in `verify` before

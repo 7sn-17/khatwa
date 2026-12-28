@@ -2921,9 +2921,10 @@ Owner's second pass over the invitation work, in the same session.
   shows «انضم في …». Create Group screen has no default privacy and requires an
   explicit choice; icon grid spacing matches the colour row (`GridView` padding
   zero). Report phone notifications are explicitly push-enabled for app admins
-  only and a phone tap opens the reports desk; Groups green card adds the short
-  hint «للانضمام برمز أو إنشاء مجموعة خاصة» and a compact search-to-section
-  gap. `send-notifications` v30 deployed with `verify_jwt: false`;
+  only and a phone tap opens the reports desk; Groups green card adds a centered
+  group icon and the clear hint «إن كنت تبحث عن مجموعة ولم تجدها، اضغط على
+  الرمز وأدخل الكود، أو أنشئ مجموعة.» plus a compact search-to-section gap.
+  `send-notifications` v30 deployed with `verify_jwt: false`;
   `reports_admin_redesign.sql` + updated batch 8/11/14 and `render_test.mjs`
   green.
 - [ ] **Reading-log validation** (not started): ordered pages + dwell in

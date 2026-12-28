@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 #
-# The one place the "what's new" rules live (owner, 2026-12-15):
+# The one place the "what's new" rules live (owner, 2026-12-15; simplified
+# 2026-12-28):
 #
 #   * the notes are for the member, not for us — no migrations, RPCs, CI, OTA,
 #     Edge Functions, database, admin or penalty internals, no code terms;
+#   * they are a very short plain Arabic introduction, no title, no headings,
+#     no bullet symbols and no emoji;
 #   * they are never empty, and they are Arabic.
 #
 # Every place that publishes notes should run this first. `ci.yml` runs it in
@@ -38,8 +41,8 @@ for file in "${notes_files[@]}"; do
 done
 
 if [ "$failed" -ne 0 ]; then
-  echo "Release notes rule: short friendly lead line, up to six user-visible"
-  echo "bullets, Arabic only, no internal detail. See docs/RELEASING.md."
+  echo "Release notes rule: very short plain Arabic introduction, no title, no"
+  echo "headings, no bullet symbols, no emoji, no internal detail. See docs/RELEASING.md."
 fi
 
 exit "$failed"

@@ -332,10 +332,11 @@ Owner device-test round:
 * **Follow-up device-test fixes (same round).** Report notifications explicitly
   set `push_enabled = true` and only target app admins; the phone notification
   tap opens the reports desk. The profile Group row is app-admin only (server
-  returns `member_group` only to `is_app_admin`). The Groups screen adds the
-  short line «للانضمام برمز أو إنشاء مجموعة خاصة» inside the green actions
-  card, and the gap between the search bar and the first section is compact
-  (12px) with or without a group.
+  returns `member_group` only to `is_app_admin`). The Groups screen's green
+  actions card adds a centered group icon and the clear line «إن كنت تبحث عن
+  مجموعة ولم تجدها، اضغط على الرمز وأدخل الكود، أو أنشئ مجموعة.», and the gap
+  between the search bar and the first section is compact (12px) with or
+  without a group.
 * **Migrations:** `20261228050000_reports_admin_redesign.sql`,
   `20261228060000_admin_profile_group_and_join_order.sql`,
   `20261228070000_report_push_and_admin_group_row.sql`. **Edge:** deploy

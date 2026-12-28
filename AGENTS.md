@@ -62,17 +62,16 @@ product to match them.
   **manual verification list** (exact taps in order). Automated bar still
   applies: preflight, analyze, tests, SQL suites.
 - **Release/patch notes are mandatory.** APK release: bump `version: X.Y.Z+N`
-  in `pubspec.yaml`, write Arabic body in `release_notes/ar.txt` (lead line +
-  grouped headings + fixed closing du'a «نسأل الله أن يجعل «خطوة» عوناً لك على
-  وردك، وأن يتقبّل منك.»). OTA patch: short body in
-  `release_notes/patch_ar.txt` (no lead line/closing). **Write for the member:**
-  group under a few short headings each prefixed `•`, no emoji, one or two
-  user-benefit lines per heading, no repetition, no external app/source names
-  (e.g. never name Athkari), no internal/developer detail. Body only — never
-  repeat a «ما الجديد» heading; no internal words (migration/RPC/CI/OTA/Edge
-  Function/database/admin/penalty/code); `tool/check_release_notes.sh` enforces
-  the forbidden list. **Owner approves notes before any publication.** No
-  release/patch without explicit approval.
+  in `pubspec.yaml`, write the Arabic body in `release_notes/ar.txt`; OTA
+  patch: `release_notes/patch_ar.txt`. **Write for the member:** a very short
+  plain introduction of one to three short lines, with no title, no headings,
+  no bullet symbols and no emoji; the introduction is the whole note (no
+  separate lead line, items or closing formula). No repetition, no external
+  app/source names (e.g. never name Athkari), no internal/developer detail.
+  Body only — never repeat a «ما الجديد» heading; no internal words
+  (migration/RPC/CI/OTA/Edge Function/database/admin/penalty/code);
+  `tool/check_release_notes.sh` enforces the forbidden list. **Owner approves
+  notes before any publication.** No release/patch without explicit approval.
 
 ## Commands (where Flutter exists; same as CI)
 ```
@@ -393,9 +392,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   code) icons, the search bar directly under the title with a compact gap to
   the first section (same with or without a group), then «مجموعتي» (name/
   members/wird progress, absent with no heading when groupless), then
-  «مجموعات يمكنك الانضمام إليها», then a polished green bottom card with the
-  short line «للانضمام برمز أو إنشاء مجموعة خاصة» above two side-by-side
-  buttons for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group card progress
+  «مجموعات يمكنك الانضمام إليها», then a polished green bottom card with a
+  centered group icon and the clear line «إن كنت تبحث عن مجموعة ولم تجدها،
+  اضغط على الرمز وأدخل الكود، أو أنشئ مجموعة.» above two side-by-side buttons
+  for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group card progress
   percentage is always labelled «14% من الختمة» (and the statistics group row
   is labelled the same; existing group-screen/admin labels stay).
   Confirmation modal buttons match the Edit Name dialog buttons

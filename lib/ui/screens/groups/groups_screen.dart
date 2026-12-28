@@ -925,6 +925,26 @@ class _GroupActionsCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
+                Center(
+                  child: Container(
+                    key: const ValueKey<String>('groupActionsIcon'),
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.20),
+                      ),
+                    ),
+                    child: const Icon(
+                      LucideIcons.usersRound,
+                      size: 23,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Text(
                   l10n.groupActionsHint,
                   textAlign: TextAlign.center,
@@ -936,7 +956,7 @@ class _GroupActionsCard extends StatelessWidget {
                     fontFamily: AppTheme.fontFamily,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

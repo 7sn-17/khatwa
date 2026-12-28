@@ -3590,7 +3590,7 @@
   "groupsCanJoinSection": "مجموعات يمكنك الانضمام إليها",
   "createPrivateGroup": "إنشاء مجموعة خاصة",
   "joinWithCode": "الانضمام برمز",
-  "groupActionsHint": "للانضمام برمز أو إنشاء مجموعة خاصة",
+  "groupActionsHint": "إن كنت تبحث عن مجموعة ولم تجدها، اضغط على الرمز وأدخل الكود، أو أنشئ مجموعة.",
   "joinConfirmTitle": "الانضمام إلى «{group}»",
   "@joinConfirmTitle": {"placeholders":{"group":{"type":"String"}}},
   "createNewGroupTitle": "إنشاء مجموعة جديدة",

@@ -315,6 +315,10 @@ void main() {
     expect(find.text(l10n.createPrivateGroup), findsOneWidget);
     expect(find.text(l10n.joinWithCode), findsOneWidget);
     expect(find.text(l10n.groupActionsHint), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('groupActionsIcon')),
+      findsOneWidget,
+    );
     expect(find.text('3% ${l10n.khatmahOf}'), findsOneWidget);
     // Header icons + search are above the my-group section; my group is
     // below search and above the joinable list; the green actions card is
@@ -375,6 +379,10 @@ void main() {
     expect(find.byKey(const ValueKey<String>('myGroupCard')), findsNothing);
     expect(find.text(l10n.groupsCanJoinSection), findsOneWidget);
     expect(find.text(l10n.groupActionsHint), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('groupActionsIcon')),
+      findsOneWidget,
+    );
     final searchField = find.byType(KhatwaSearchField);
     final joinHeading = find.text(l10n.groupsCanJoinSection);
     expect(
