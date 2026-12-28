@@ -57,8 +57,9 @@ void main() {
     expect(grid.padding, EdgeInsets.zero);
 
     await tester.enterText(find.byType(TextField).first, 'مجموعة تجريبية');
+    final scroll = find.byType(SingleChildScrollView);
     final create = find.byKey(const ValueKey<String>('create-confirm'));
-    await tester.ensureVisible(create);
+    await tester.dragUntilVisible(create, scroll, const Offset(0, -220));
     await tester.pumpAndSettle();
     await tester.tap(create);
     await tester.pumpAndSettle();
@@ -67,7 +68,7 @@ void main() {
     expect(find.byType(CreateGroupScreen), findsOneWidget);
 
     final publicChoice = find.byKey(const ValueKey<String>('privacy-public'));
-    await tester.ensureVisible(publicChoice);
+    await tester.dragUntilVisible(publicChoice, scroll, const Offset(0, 220));
     await tester.pumpAndSettle();
     await tester.tap(publicChoice);
     await tester.pumpAndSettle();
