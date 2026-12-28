@@ -7,7 +7,7 @@ part 'open_admin_reports_provider.g.dart';
 /// A new-report notice reaches application administrators only; tapping it
 /// opens the reports section of the admin dashboard. The destination travels
 /// as a **value** the shell consumes, never as a route pushed by the sheet —
-/// the same rule as [OpenToday] and [OpenSuggestion]. That also makes a cold
+/// the same rule as the Today and suggestion requests. That also makes a cold
 /// start work, where the tap is handled before the shell exists.
 @Riverpod(keepAlive: true)
 class OpenAdminReports extends _$OpenAdminReports {

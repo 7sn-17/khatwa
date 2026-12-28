@@ -1202,7 +1202,7 @@ class _PenaltyDialogState extends State<_PenaltyDialog> {
       title: l10n.reportApplyPenalty,
       subtitle: _confirming
           ? l10n.penaltyConfirmBody(widget.memberName)
-          : l10n.penaltyTargetLabel + ': ' + widget.memberName,
+          : '${l10n.penaltyTargetLabel}: ${widget.memberName}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
