@@ -32,6 +32,10 @@ All three end in the same `_open`, so one fix covers every state.
   crashes.
 * **A group notice still selects that group's wird** (`group_id`), and a notice
   that names no group still opens Today.
+* **A new-report notice opens the app-admin reports desk**
+  (`report_received` → `openAdminReportsProvider` → app-admin dashboard on the
+  reports section). Reports belong to the application administration only; a
+  report notice no longer opens a group.
 
 ## Still to do
 
@@ -45,9 +49,9 @@ All three end in the same `_open`, so one fix covers every state.
   `android.notification.tag`, so a second notice of the same type can replace
   the first in the shade. Unverified on a device; needs a deliberate tag per
   type + target.
-* **Penalty / system notices** have no destination yet, because the penalties
-  UI does not exist (see `docs/reports-penalties.md`). Until then they open the
-  group's Today when the notice names one, and otherwise stay put.
+* **Penalty / system notices** have no dedicated destination; a group penalty
+  opens that group's Today when the notice names one, and an app-wide
+  penalty/warning/announcement stays put after marking read.
 * **Widget tests** for the tap itself (cold / background / foreground) and the
   mark-read side effect; the mapping is already covered by
   `test/ui/notification_target_test.dart`.

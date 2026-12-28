@@ -536,9 +536,23 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `md5(member||Damascus day)` pruned on create; admin actions appended to
   `app_admin_actions`; panel/tools built only for app admin.
 - **Admin totals adjustment** (`docs/reports-penalties.md`): `admin_adjust_user_totals` (app admin only, global, reason + audit) adjusts lifetime pages/points up or down; page reductions delete newest credited pages and recompute (optional automatic points or preserve/explicit points), additions/points-only changes are durable `member_adjustments` rows folded into totals/rankings/balance/sources; reset clears them.
-- **Reports** (`docs/reports-penalties.md`): `report_member` → `group_reports`
-  → `review_report` (`dismissed`/`reviewed`/`actioned`); no escalation/app-admin
-  report queue; only member-limit requests reach app admin. `profiles.
+- **Reports** (`docs/reports-penalties.md`): **application-administration
+  only** (owner, 2026-12-28). `report_member` and `report_user_global` notify
+  every `profiles.is_app_admin` via `notifications_log` type `report_received`;
+  group admins have no report queue/surface and receive no report notices.
+  App-admin RPCs `admin_report_list` / `admin_report_resolve` /
+  `admin_report_delete` (audited `report_deleted`, unlinks `penalties.report_id`,
+  removes that report's `report_received` rows) serve group + global reports.
+  Report form asks only reason + details (classification dropdown removed;
+  server keeps the compatible `'other'` bucket and still accepts old clients'
+  five categories); form copy names «إدارة التطبيق». Penalty designer offers
+  varied sanctions; `pages_reset` calls `admin_reset_user_pages`,
+  `points_deduction` with `params.amount` deducts durably via
+  `admin_adjust_user_totals` (legacy empty params resets), `streak_reset`
+  zeroes `streaks`/`user_progress`/`group_members`, and penalty notices carry
+  type/amount/preset/ends_at. `member_profile_summary` returns `member_group`
+  to self + app admin (profile shows the group); `admin_users_list` orders by
+  auth account creation (join date, never last sign-in). `profiles.
   is_app_admin` console-only (grant excludes, BEFORE UPDATE trigger refuses
   non-privileged); every app-admin RPC forbidden guard + append
   `app_admin_actions` (insert-only). Account deletion two steps: RPC removes
@@ -546,7 +560,12 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `delete-account` Edge Function removes auth user; RPC refuses self/other app
   admin. Group admin writes: `warn_member` one member, `send_group_announcement`
   all current members max 2/Damascus day/group; bodies required/sanitized
-  server-side; insert-only; no extra job/poll/Realtime.
+  server-side; insert-only; no extra job/poll/Realtime. Warnings queue
+  `app_warning`; broadcasts queue `app_announcement` (sent in-app) or
+  `app_broadcast_push` (pending push) — both rendered + inbox fallback by
+  `send-notifications` v30. Create Group privacy has **no default**: the three
+  choices (public / private by invite code / private by approval) start
+  unselected and one is mandatory before creating.
 - **Sanctions:** server preset only (`mute` 24h/7d, `group_ban` 7d/30d,
   `app_ban`/`suspend` 7d/30d) via `sanction_preset_interval`; client `p_ends_at`
   refused `preset_required`; no automatic escalation; `suspend` enforced by

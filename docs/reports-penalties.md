@@ -1,10 +1,12 @@
 # Reports & penalties — design of record (2026-12-15)
 
-Status: **the schema, the RPCs, the UI and the sanction ladder are built**; the
-reports/penalties screens are reachable from group management and from the
-app-admin dashboard, the ladder's presets and its suspension enforcement are
-server-side, and the countdown is measured against the server's own clock. The
-release is on hold; nothing here is shipped.
+Status: **the schema, the RPCs, the UI and the sanction ladder are built**.
+Reports and the penalties desk are **application-administration only**
+(owner round, 2026-12-28): the reports/penalties surface lives in the app-admin
+dashboard, group admins have no report queue or report notices, and every new
+group or global report notifies all app admins. The ladder's presets and its
+suspension enforcement are server-side, and the countdown is measured against
+the server's own clock.
 
 ## Who may reset points or pages (owner's decision)
 
@@ -66,19 +68,20 @@ one added next year.
   the effect. Neither reset rewrites the member's past days, so history stays
   honest.
 
-## Who may see a report (owner, 2026-12-15)
+## Who may see a report (owner, 2026-12-28)
 
 | Actor | Sees |
 | --- | --- |
-| **App admin** | Every report, in every group, **with** the reporter's identity. |
-| **Group admin** | Reports **of their own group only**, **with** the reporter's identity. |
-| Regular member | Nothing — a report never leaves its group (RPC + RLS). |
+| **App admin** | Every report (group and global), **with** the reporter's identity; settles and deletes from the one reports desk. |
+| **Group admin** | **Nothing** — no queue, no settle/delete, no report notifications. |
+| Regular member | Nothing — `admin_report_list` refuses with `forbidden`. |
 
-The reporter's identity is therefore visible to the group's own admins (that is
-who acts on the report) and to app admins. It is never shown to the **target**.
-`group_reports` already returns the reporter to the group's admins, so no change
-to that behaviour is needed — the earlier draft of this note said otherwise and
-was wrong.
+The reporter's identity is visible to the application administration only and
+is never shown to the **target**. `report_member` and `report_user_global`
+notify every `profiles.is_app_admin` through `notifications_log` type
+`report_received`; group admins receive none. Legacy `group_reports` /
+`review_report` remain on the server for older builds and their suites, but the
+current app no longer exposes a group-admin reports surface.
 
 ## Built and verified
 
@@ -148,8 +151,11 @@ each is enforced by `20261215100000_sanction_ladder.sql` and proved by
    `my_sanction_state`), and `sanctionCountdown` measures against it — «بقي 3
    أيام», «بقي 5 ساعات», «بقي أقل من ساعة», never the device clock. The end date
    is the secondary detail.
-6. **The report category stays a separate, required dropdown** — as built in
-   `20261215090000_reports_penalties_ui.sql`.
+6. **The report form asks only for a reason and details (owner, 2026-12-28).**
+   The classification selector was removed; the app submits the compatible
+   `'other'` bucket, while the server still accepts and stores the five
+   historical categories from older clients. The form copy names «إدارة
+   التطبيق» for both group and global reports.
 
 ## A report that names no group (owner, 2026-12-15)
 
@@ -161,17 +167,21 @@ answer "is this row mine" differently.
 
 So it is its own table — `public.global_reports` — with its own reach:
 
-- **Filed** by `report_user_global(reported, category, reason, details)`. The
-  category is the same five the group form offers, the reason and the details
-  are required and sanitised server-side, and self-reporting is refused by the
-  call *and* by a CHECK.
+- **Filed** by `report_user_global(reported, reason, details, [category])`.
+  The current form sends no category choice (the server's compatible default
+  is `'other'`); the reason and details are sanitised server-side, and
+  self-reporting is refused by the call *and* by a CHECK. A newly filed global
+  report notifies every app admin (`report_received`); an idempotent retry of
+  the same open report does not notify again.
 - **Read** only by the app admin. `admin_report_list` unions the two queues and
   tags each row with its scope, so the admin sees one list; the app never gets
   a second screen for it. The table has no client grants, and every RPC opens
   with the `forbidden` guard.
 - **Settled** by `admin_report_resolve`, which dispatches to the table the id
   belongs to, records who and how on the row, and appends
-  `global_report_resolved` to `app_admin_actions`.
+  `global_report_resolved` to `app_admin_actions`. It can be **deleted** by
+  `admin_report_delete`, which audits `report_deleted`, clears penalties'
+  `report_id` references and removes that report's `report_received` notices.
 - **Deduped by an index, not a check-then-insert.** A partial unique index on
   `(reporter_id, reported_id) where status = 'open'` refuses the second open
   report; the RPC catches `unique_violation` and returns the row already there,
@@ -192,16 +202,15 @@ the audit row, and that a plain member reads none of it.
 
 ## Built since
 
-**The UI, 2026-12-15.** The old inline reports list in Admin Settings is gone;
-the Supervision tab now has **one** entry to `ReportsPenaltiesScreen`, the same
-surface the app-admin dashboard shows, so a report is decided in exactly one
-place. The report form asks for the **category** as its own choice and it is
-stored end to end (`20261215090000_reports_penalties_ui.sql`); the member sheet
-carries the member's **sanctions history** — in the same one read it already
-makes, visible to the member, an app admin, or the group's admin and withheld
-from everyone else. `supabase/tests/batch_11_report_category_and_history.sql`
-proves the round-trip and the visibility (12 checks, green in the isolated
-harness).
+**The UI, 2026-12-15 (superseded for report access on 2026-12-28).** The old
+inline reports list in Admin Settings is gone; the app-admin dashboard keeps
+the one `ReportsPenaltiesBody` surface, while the group-admin Supervision tab no
+longer has a reports entry. The member sheet carries the member's **sanctions
+history** — in the same one read it already makes, visible to the member, an app
+admin, or the group's admin and withheld from everyone else.
+`supabase/tests/batch_11_report_category_and_history.sql` proves category
+round-trip (the server still stores older clients' categories exactly) and the
+history visibility.
 
 ## Built since
 
@@ -267,3 +276,60 @@ still open from the profile's red «أبلغ عن هذا العضو» button.
   toggle as groups; grid cards show avatar/name/email/counts and open the
   member profile.
 * Migration: `20261227010000_feedback_round.sql`.
+
+### 2026-12-28 — app-admin-only reports desk, penalty fixes, profile group
+
+Owner device-test round:
+
+* **Reports are application-administration only.** `admin_report_list`,
+  `admin_report_resolve` and the new `admin_report_delete` require
+  `is_app_admin`; group admins lost the reports entry and receive no
+  `report_received` notices. `report_member` and `report_user_global` notify
+  every app admin (deduped per report + admin; global retries do not notify
+  twice). The Reports tab in the inbox opens the app-admin dashboard's reports
+  section.
+* **Report form and copy.** The classification dropdown was removed (reason +
+  details only, server gets `other`); the recipient copy says «إدارة التطبيق».
+* **Redesigned desk.** Clear Reports/Penalties tabs, status filter chips,
+  report cards naming the reporter and target with scope badge and delete
+  action, and a two-column penalty designer with descriptions, duration/amount
+  presets, summary and double confirmation. Penalties have active/all filters
+  and lift actions.
+* **Penalty effects fixed and varied.** `pages_reset` calls
+  `admin_reset_user_pages` (no longer resets points). `points_deduction` with
+  `params.amount` performs a durable partial deduction through
+  `admin_adjust_user_totals`; legacy empty params keeps the full reset.
+  `streak_reset` also zeroes `streaks` and `user_progress`. `penalties.report_id`
+  is no longer FK-bound to `reports`, so a penalty can settle a global report.
+  The `penalty` notice payload carries `type`, `amount`, `preset` and `ends_at`,
+  and `send-notifications` renders a specific title/effect line/duration/reason.
+* **Report deletion.** `admin_report_delete` deletes a group or global report,
+  audits `report_deleted`, nulls linked `penalties.report_id` and removes the
+  report's `report_received` notices.
+* **Profile and users ordering.** `member_profile_summary` returns
+  `member_group` (active group brief) to the member themselves and to app
+  admins; the app-admin profile shows the group row. `admin_users_list` now
+  orders by application join date (`auth.users.created_at`, fallback
+  `profiles.created_at`) with an explicit final `order by`, never last sign-in;
+  the users section shows «انضم في …».
+* **Warnings and broadcasts (confirmed).** `admin_warn_user` queues one
+  `app_warning` row per warning; `send-notifications` pushes it and falls back
+  to an inbox row when no device/push fails (subject to `FIREBASE_SERVICE_ACCOUNT`
+  being configured). `admin_broadcast('in_app', …)` writes `app_announcement`
+  rows already `sent` (popup on next entry + inbox); `('push', …)` writes
+  `app_broadcast_push` pending rows for the dispatcher and also lands in the
+  inbox on fallback.
+* **Create-group privacy is mandatory (same round, later owner note).** The
+  Create Group screen starts with no privacy selected (the previous invite-only
+  default was removed); creating requires an explicit choice of public,
+  private-by-invite-code, or private-by-admin-approval, showing «اختر خصوصية
+  المجموعة أولاً.» when omitted.
+* **Create-group spacing consistency (same round).** The icon grid's inherited
+  `GridView` padding was removed (`primary: false`, `padding: EdgeInsets.zero`)
+  so the icon choices start at the same 6px rhythm under «أيقونة المجموعة» as
+  the colour choices under «لون الأيقونة», with no large empty band.
+* **Migrations:** `20261228050000_reports_admin_redesign.sql`,
+  `20261228060000_admin_profile_group_and_join_order.sql`. **Edge:** deploy
+  `send-notifications` v30 with `verify_jwt: false`. **Tests:**
+  `reports_admin_redesign.sql` (36 checks) plus updated `batch_8`, `batch_11`,
+  `batch_14`; full isolated harness green (395 checks).

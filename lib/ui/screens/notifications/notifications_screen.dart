@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/ui/models/notification_target.dart';
@@ -99,7 +100,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
     await _markOne(n);
     if (!mounted) return;
     final target = notificationTarget(n.type, groupId: n.groupId);
-    if (target.openBoard) {
+    if (target.openReports) {
+      ref.read(openAdminReportsProvider.notifier).request();
+    } else if (target.openBoard) {
       ref.read(openSuggestionProvider.notifier).requestBoard();
     } else if (target.groupId != null) {
       ref.read(openTodayProvider.notifier).request(groupId: target.groupId);

@@ -15,6 +15,7 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_adhkar_provider.dart';
+import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/ranking_provider.dart';
@@ -23,6 +24,7 @@ import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:khatwa/ui/screens/adhkar/open_adhkar_category.dart';
+import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/screens/login/login_screen.dart';
 import 'package:khatwa/ui/screens/notifications/notifications_screen.dart';
@@ -330,6 +332,10 @@ class _AppShellState extends ConsumerState<AppShell> {
         (_) => _showAdhkar(waitingAdhkar),
       );
     }
+    final waitingReports = ref.read(openAdminReportsProvider);
+    if (waitingReports != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showAdminReports());
+    }
   }
 
   /// Shows what the app was asked for: the Today tab, choosing [request]'s
@@ -405,6 +411,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (!mounted) return;
     ref.read(openSuggestionProvider.notifier).consumed();
     _openSuggestions(context, focusId: suggestionId);
+  }
+
+  /// Opens the app-admin reports desk for a tapped new-report notice.
+  void _showAdminReports() {
+    if (!mounted) return;
+    ref.read(openAdminReportsProvider.notifier).consumed();
+    Navigator.of(context).push(
+      KhatwaSubRoute<void>(
+        builder: (_) =>
+            const AdminDashboardScreen(initialSection: AdminSection.reports),
+      ),
+    );
   }
 
   @override
@@ -553,6 +571,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(openAdhkarProvider, (_, next) {
       if (next == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) => _showAdhkar(next));
+    });
+    // A new-report notice for the app administration opens the reports desk.
+    ref.listen(openAdminReportsProvider, (_, next) {
+      if (next == 0) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showAdminReports());
     });
     // A badge earned in-session (or queued while away) pops as soon as the
     // server read is refreshed by a points/adhkar/page change.

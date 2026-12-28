@@ -688,10 +688,20 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
   ),
   // A warning from a group admin is a person's words about that one member, so
   // it carries the alert tile; an announcement is the group's own notice.
-  'member_warning' => (
+  'member_warning' || 'app_warning' => (
     icon: LucideIcons.shield,
     tile: _alertTile,
     kind: l10n.notifKindWarning,
+  ),
+  'penalty' => (
+    icon: LucideIcons.gavel,
+    tile: _alertTile,
+    kind: l10n.notifKindPenalty,
+  ),
+  'report_received' => (
+    icon: LucideIcons.flag,
+    tile: _goldTile,
+    kind: l10n.notifKindReport,
   ),
   'group_announcement' => (
     icon: LucideIcons.info,

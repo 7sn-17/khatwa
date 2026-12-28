@@ -12,15 +12,14 @@ import 'package:material_ui/material_ui.dart';
 /// Opens the one report form the app has.
 ///
 /// The reported member's name is shown as context («الإبلاغ عن {name}») and is
-/// never asked for, because the reporter already tapped that member; only what
-/// is unknown is asked — the category the reporter picks, the reason, and the
-/// details. Nothing is sent until the form is valid, and a refusal keeps what
-/// was typed.
+/// never asked for, because the reporter already tapped that member; only the
+/// reason and details are asked (the classification selector was removed).
+/// Nothing is sent until the form is valid, and a refusal keeps what was typed.
 ///
-/// The same form serves both scopes: a report inside a group (`report_member`,
-/// which reaches that group's admin) and a report against a member the caller
-/// shares no group with (`report_user_global`, which only the app admin reads).
-/// The scope lives in the caller's [onSubmit], never in the form.
+/// The same form serves both scopes: a report inside a group (`report_member`)
+/// and a report against a member the caller shares no group with
+/// (`report_user_global`). Both reach the application administration only;
+/// the scope lives in the caller's [onSubmit], never in the form.
 Future<void> showReportFormSheet(
   BuildContext context, {
   required String userId,
@@ -40,7 +39,7 @@ Future<void> showReportFormSheet(
   ),
 );
 
-/// The report form itself: category, reason, details, and one submit.
+/// The report form itself: reason, details, and one submit.
 class ReportFormSheet extends StatefulWidget {
   /// Creates the form.
   const ReportFormSheet({
@@ -89,27 +88,6 @@ class ReportFormSheetState extends State<ReportFormSheet> {
   final TextEditingController _detailsController = TextEditingController();
   String? _reason;
 
-  /// The category the reporter picked. The queue groups and labels by it, so
-  /// it is the reporter's own choice — never derived from the reason here.
-  String? _category;
-
-  /// The five categories the schema allows.
-  static const List<String> _categoryValues = <String>[
-    'inappropriate',
-    'harassment',
-    'spam',
-    'cheating',
-    'other',
-  ];
-
-  String _categoryLabel(AppLocalizations l10n, String value) => switch (value) {
-    'inappropriate' => l10n.categoryInappropriate,
-    'harassment' => l10n.categoryHarassment,
-    'spam' => l10n.categorySpam,
-    'cheating' => l10n.categoryCheating,
-    _ => l10n.categoryOther,
-  };
-
   /// The report is with the server: the button is dead until it answers.
   bool _sending = false;
 
@@ -124,11 +102,12 @@ class ReportFormSheetState extends State<ReportFormSheet> {
   Future<void> _submit() async {
     if (_sending) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final category = _category!;
     final reason = _reason!;
     final details = _detailsController.text;
     setState(() => _sending = true);
-    final accepted = await widget.onSubmit(category, reason, details);
+    // The classification option was removed (owner): the two fields are the
+    // reason and the details; the server keeps its compatible 'other' bucket.
+    final accepted = await widget.onSubmit('other', reason, details);
     if (!mounted) return;
     setState(() => _sending = false);
     if (!accepted) return;
@@ -214,57 +193,6 @@ class ReportFormSheetState extends State<ReportFormSheet> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                // The category is the reporter's own choice, and the queue
-                // groups and labels by it. It is required, and it is what the
-                // server stores — «أخرى» is kept only when it was picked.
-                DropdownButtonFormField<String>(
-                  initialValue: _category,
-                  decoration: InputDecoration(
-                    labelText: l10n.reportCategoryLabel,
-                    filled: true,
-                    fillColor: fill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: line),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                  ),
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                  icon: const Icon(LucideIcons.chevronDown, size: 20),
-                  // The field must give the selected label the width and let it
-                  // ellipsise: without `isExpanded` the longest category (and
-                  // the longest reason) overflow the row by ~20px on a phone,
-                  // and an overflow is stripes, not a clipped label.
-                  isExpanded: true,
-                  items: _categoryValues
-                      .map(
-                        (value) => DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(
-                            _categoryLabel(l10n, value),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() => _category = value);
-                  },
-                  validator: (value) =>
-                      value == null ? l10n.reportCategoryRequired : null,
-                ),
-                const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
                   initialValue: _reason,
                   decoration: InputDecoration(

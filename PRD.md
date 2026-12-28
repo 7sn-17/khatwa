@@ -47,12 +47,12 @@ A group wird app: a group of friends chooses a daily number of pages, and the ap
 
 ### 2.2 Group Admin
 - The person who created the group.
-- Can: kick an inactive or disruptive member, change the daily number of pages, regenerate the invite code, convert the group from private to public and vice versa, appoint a successor as admin, end or delete the group, restart a new khatmah after a khatmah finishes, review reports inside their group.
+- Can: kick an inactive or disruptive member, change the daily number of pages, regenerate the invite code, convert the group from private to public and vice versa, appoint a successor as admin, end or delete the group, restart a new khatmah after a khatmah finishes. Reports are handled by the application administration only (owner, 2026-12-28); group admins have no report queue or report notifications.
 - Admin features are not in the first version (MVP), but in advanced phases, except for basic creation and kicking as needed.
 
 ### 2.3 App Admin (Super Admin — Hassan)
 - The owner of the app.
-- Can: ban a violating user's account, ban their IP from the app, review escalated reports, and manage violating public groups.
+- Can: ban a violating user's account, ban their IP from the app, review every group and global report, apply penalties (warning, mute, points deduction, pages/streak reset, group/app ban, temporary suspension), delete reports from the log, and manage violating public groups. In the app-admin user profile the current group of the member is shown, and the users list is ordered by application joining date (not last login).
 - These features are in advanced phases, and expand when needed to protect and improve the app.
 
 ### 2.4 General Role Rules
@@ -500,8 +500,10 @@ These features are in advanced phases, not in the first version, but their rules
 
 ### 13.1 Reporting
 - Any member can report another member, if their name is violating, or they annoyed a member, or they broke the group's rules.
-- The report contains details: who reported, about whom, what is the reason, when, and in which group. The admin sees the reason and details and monitors.
-- The report does not delete the member automatically. The admin reviews and decides.
+- The report contains details: who reported, about whom, what is the reason, when, and in which group. The form asks only for a reason and optional details (no classification); its copy names «إدارة التطبيق» for both group and global reports.
+- Reports go only to the application administration: every new report notifies all app admins (inbox + push), while group admins have no report queue and receive no report notices. The app admin sees the reason and details, may apply a penalty, settle, or delete the report from the log.
+- The report does not delete the member automatically. The app admin reviews and decides.
+- **Creating a group requires an explicit privacy choice:** public, private by invite code, or private by admin approval. No privacy option is preselected and creation is refused in the form until one is chosen. The icon and colour sections keep the same spacing from their labels to their options.
 
 ### 13.2 Banning Inside a Group
 - The group admin can ban a member from their group. A banned person cannot return to it with the same code or from the public list.
@@ -509,7 +511,7 @@ These features are in advanced phases, not in the first version, but their rules
 ### 13.3 App Admin Ban
 - The app admin (Hassan) can ban a violating user's account completely from the app, and ban their IP.
 - When the violation repeats, the measures expand to protect and improve the app, as the app admin decides at that time.
-- The app admin can also send one **written warning** to a single user: one text field, sanitised server-side (1–300 characters), delivered to that user alone as an in-app notification and a push. A warning is not the user's to silence (no switch owns it), and the app admin cannot warn themselves or another app admin. Every warning is appended to the app-admin trail (`app_admin_actions`), and the sender's own words are what the user reads — nothing is templated around them beyond the title «تحذير من إدارة خطوة».
+- The app admin can also send one **written warning** to a single user: one text field, sanitised server-side (1–300 characters), delivered to that user alone as an in-app notification and a push. A warning is not the user's to silence (no switch owns it), and the app admin cannot warn themselves or another app admin. Every warning is appended to the app-admin trail (`app_admin_actions`), and the sender's own words are what the user reads — nothing is templated around them beyond the title «تحذير من إدارة التطبيق».
 - The app admin can also **delete an account** (permanently), behind a confirmation that says exactly what it does. The deletion leaves every group the account was in the way leaving a group does: a group the deleted person owned passes to its oldest remaining member, and a group nobody is left in is removed — never a group left without an owner. The decision is appended to the trail (`user_deleted`), the app admin cannot delete themselves or another app admin from the panel, and the account's auth record is removed by the same server step that removes the data.
 
 ---
@@ -622,9 +624,9 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - Calculated once a day, and not calculated every time.
 
 ### 14.13 As implemented (Phase 5)
-- `reports.status`: `open`, `reviewed`, `actioned`, `escalated`, `dismissed`
-  — `escalated` is what moves a report from the group admin to the app
-  admin's queue.
+- `reports.status`: `open`, `reviewed`, `actioned`, `dismissed`; reports
+  (group and global) are read, settled and deleted by the app administration
+  only. Group admins no longer have a report queue (owner, 2026-12-28).
 - `code_attempts` (user, time): the wrong invite codes behind the ten-an-hour
   pause of §15.5.
 - `blocked_users` and `blocked_ips`: the app-wide account ban and the IP ban

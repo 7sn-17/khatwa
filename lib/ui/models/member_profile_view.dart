@@ -107,6 +107,7 @@ class MemberProfileView {
     this.role,
     this.streak,
     this.joinedDay,
+    this.currentGroup,
   });
 
   /// The member's id.
@@ -129,6 +130,9 @@ class MemberProfileView {
 
   /// The Damascus day they joined, `yyyy-MM-dd`, or null.
   final String? joinedDay;
+
+  /// The active group this member belongs to, when the server exposes it.
+  final MemberSharedGroup? currentGroup;
 
   /// All-time points — a real number the server always sends.
   final int points;
@@ -225,6 +229,16 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
     canReport: summary.canReport,
     canViewPenalties: summary.canViewPenalties,
     serverNow: summary.serverNow,
+    currentGroup: summary.currentGroup == null
+        ? null
+        : MemberSharedGroup(
+            id: summary.currentGroup!.id,
+            name: summary.currentGroup!.name,
+            cover: summary.currentGroup!.cover,
+            iconName: summary.currentGroup!.iconName,
+            pictureUrl: summary.currentGroup!.pictureUrl,
+            memberCount: summary.currentGroup!.memberCount,
+          ),
     sanctions: <MemberSanction>[
       for (final p in summary.penalties)
         MemberSanction(

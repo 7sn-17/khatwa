@@ -94,11 +94,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(calls, 0);
-    expect(find.text(l10n.reportCategoryRequired), findsOneWidget);
+    expect(find.text(l10n.reportCategoryRequired), findsNothing);
     expect(find.text(l10n.reportReasonRequired), findsOneWidget);
-    // A yellow striped overflow is an exception, not a visual detail: the two
-    // dropdowns must fit the field on a phone's own surface.
+    // The classification selector was removed: only the reason is a dropdown.
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    // A yellow striped overflow is an exception, not a visual detail.
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the form names the application administration', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(
+      harness(
+        ReportFormSheet(
+          userId: 'u1',
+          memberName: 'هو',
+          onSubmit: (_, _, _) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('إدارة التطبيق'), findsWidgets);
   });
 
   testWidgets('a complete form hands over exactly what was chosen', (
@@ -126,14 +142,9 @@ void main() {
 
     final l10n = l10nOf(tester);
 
-    // The category: the reporter's own choice, never derived from the reason.
+    // Only the reason and details remain; the compatibility category is
+    // 'other' because there is no classification choice anymore.
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.categorySpam).last);
-    await tester.pumpAndSettle();
-
-    // The reason.
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.reportReasonSpam).last);
     await tester.pumpAndSettle();
@@ -146,7 +157,7 @@ void main() {
     await tester.tap(find.text(l10n.reportSubmitLabel));
     await tester.pumpAndSettle();
 
-    expect(sentCategory, 'spam');
+    expect(sentCategory, 'other');
     expect(sentReason, l10n.reportReasonSpam);
     expect(sentDetails, 'تفاصيل البلاغ');
   });
@@ -168,10 +179,6 @@ void main() {
 
     final l10n = l10nOf(tester);
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.categorySpam).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.reportReasonSpam).last);
     await tester.pumpAndSettle();

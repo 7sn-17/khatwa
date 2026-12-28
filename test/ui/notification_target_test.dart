@@ -71,6 +71,16 @@ void main() {
     }
   });
 
+  test('a new-report notice opens the app-admin reports desk', () {
+    for (final groupId in <String?>[null, 'g1']) {
+      final target = notificationTarget('report_received', groupId: groupId);
+      expect(target.openReports, isTrue);
+      expect(target.openBoard, isFalse);
+      expect(target.groupId, isNull);
+      expect(target.opensNothing, isFalse);
+    }
+  });
+
   test('a group-less group event does not invent a group', () {
     // A stale row whose group is gone (the cascade nulls it) must not become
     // "whichever group is selected".

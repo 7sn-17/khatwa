@@ -6,13 +6,21 @@
 /// only the decision of *which* of those roads a row takes.
 class NotificationTarget {
   /// Creates a target.
-  const NotificationTarget({this.groupId, this.openBoard = false});
+  const NotificationTarget({
+    this.groupId,
+    this.openBoard = false,
+    this.openReports = false,
+  });
 
-  /// The group's wordt to open, when the notice is about a group.
+  /// The group's wird to open, when the notice is about a group.
   final String? groupId;
 
   /// Whether the notice is about «رأيك مسموع» and should open that board.
   final bool openBoard;
+
+  /// Whether the notice is a new report for the application administration and
+  /// should open the reports desk in the admin dashboard.
+  final bool openReports;
 
   /// Whether a tap leads anywhere at all.
   ///
@@ -20,7 +28,7 @@ class NotificationTarget {
   /// achievement — is still worth reading; it just does not need to move the
   /// member. Tapping it marks it read and stays put, which is honest, and far
   /// better than inventing a screen it has nothing to do with.
-  bool get opensNothing => groupId == null && !openBoard;
+  bool get opensNothing => groupId == null && !openBoard && !openReports;
 }
 
 /// The destination of a notification of [type], from the row's own fields.
@@ -35,6 +43,10 @@ NotificationTarget notificationTarget(String type, {String? groupId}) {
     case 'suggestion_like':
     case 'admin_new_suggestion':
       return const NotificationTarget(openBoard: true);
+    case 'report_received':
+      // Reports belong to the application administration; the inbox notice
+      // takes them to the one reports desk, never to a group's wird.
+      return const NotificationTarget(openReports: true);
   }
   if (groupId != null) return NotificationTarget(groupId: groupId);
   return const NotificationTarget();

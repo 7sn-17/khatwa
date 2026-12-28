@@ -37,6 +37,7 @@ class MemberProfileSummary {
     this.joinedAt,
     this.personalStreak,
     this.groupStreak,
+    this.currentGroup,
   });
 
   /// Decodes one `member_profile_summary` row.
@@ -71,6 +72,7 @@ class MemberProfileSummary {
       serverNow: DateTime.tryParse('${json['server_now']}'),
       week: _week(json['week']),
       sharedGroups: _shared(json['shared_groups']),
+      currentGroup: _oneGroup(json['member_group']),
     );
   }
 
@@ -141,6 +143,10 @@ class MemberProfileSummary {
   /// The groups the caller and this member share (at most five).
   final List<SharedGroupBrief> sharedGroups;
 
+  /// The active group this member belongs to, when the server exposes it
+  /// (the member themselves and app admins). Null otherwise.
+  final SharedGroupBrief? currentGroup;
+
   static List<MemberWeekDay> _week(Object? value) => <MemberWeekDay>[
     if (value is List)
       for (final row in value)
@@ -164,6 +170,9 @@ class MemberProfileSummary {
       for (final row in value)
         if (row is Map<String, Object?>) SharedGroupBrief.fromJson(row),
   ];
+
+  static SharedGroupBrief? _oneGroup(Object? value) =>
+      value is Map<String, Object?> ? SharedGroupBrief.fromJson(value) : null;
 }
 
 /// One day of the member's week inside the group.

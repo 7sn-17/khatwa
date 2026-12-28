@@ -111,14 +111,17 @@ begin
   insert into public.zz_penalty_check (name, ok, detail)
   values ('a regular member cannot settle a report', got = '42501', got);
 
-  -- --- A group admin reads their own group's report, reporter and all -------
+  -- --- Reports belong to the app administration only -----------------------
   perform set_config('request.jwt.claims',
     json_build_object('sub', ug, 'role', 'authenticated')::text, true);
 
-  select reporter_name into got
-  from public.admin_report_list(g1, 'open') where id = rep;
+  begin
+    perform * from public.admin_report_list(g1, 'open');
+    got := 'allowed';
+  exception when others then got := sqlstate;
+  end;
   insert into public.zz_penalty_check (name, ok, detail)
-  values ('a group admin sees the reporter''s identity', got = 'عضو', coalesce(got,'null'));
+  values ('a group admin has no report queue at all', got = '42501', got);
 
   begin
     perform * from public.admin_report_list(g2, 'open');
@@ -128,6 +131,28 @@ begin
   insert into public.zz_penalty_check (name, ok, detail)
   values ('a group admin cannot read another group''s queue',
     got = '42501', got);
+
+  select count(*) into n from public.notifications_log
+   where user_id = ug and type = 'report_received';
+  insert into public.zz_penalty_check (name, ok, detail)
+  values ('a group admin is not notified about reports', n = 0, n::text);
+
+  -- The app admin reads the queue, reporter and all, and got the notice.
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  select reporter_name into got
+  from public.admin_report_list(g1, 'open') where id = rep;
+  insert into public.zz_penalty_check (name, ok, detail)
+  values ('an app admin sees the reporter''s identity', got = 'عضو', coalesce(got,'null'));
+
+  select count(*) into n from public.notifications_log
+   where user_id = ua and type = 'report_received'
+     and data ->> 'report_id' = rep::text;
+  insert into public.zz_penalty_check (name, ok, detail)
+  values ('filing a report notifies the app admin', n = 1, n::text);
+
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ug, 'role', 'authenticated')::text, true);
 
   -- --- A group admin's reach ends at plain members of their own group ------
   begin
@@ -254,9 +279,11 @@ begin
   values ('lifting the ban unbans them', not b, b::text);
 
   -- --- Settling the report -------------------------------------------------
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   perform public.admin_report_resolve(rep, 'actioned', 'حُذّر العضو');
   select status || '/' || coalesce(resolution, '') || '/' ||
-         case when reviewed_by = ug then 'by' else 'no' end
+         case when reviewed_by = ua then 'by' else 'no' end
     into got
   from public.reports where id = rep;
   insert into public.zz_penalty_check (name, ok, detail)

@@ -2904,5 +2904,22 @@ Owner's second pass over the invitation work, in the same session.
   the old inline reports list in Admin Settings is removed. Still open: the
   global `AppImageViewer` and the shared-group selector (`MemberProfileSheet` v2's
   `onSelectGroup`, which ships with PR #16).
+- [x] **Reports admin-only + penalty fixes + profile group + create-group privacy**
+  (owner device-test round, 2026-12-28).
+  `20261228050000_reports_admin_redesign.sql` + `20261228060000_admin_profile_group_and_join_order.sql`
+  (applied live): reports queue/settle/delete app-admin only; every group/global
+  report notifies all app admins (`report_received`); group admins lose the
+  reports entry/notices; report form removes category and names «إدارة التطبيق»;
+  redesigned reports desk and penalty dialog with varied sanctions and report
+  deletion (`report_deleted` audit, penalty unlink, notices removed); penalty
+  fixes (`pages_reset` resets pages, partial `points_deduction` amount via
+  `admin_adjust_user_totals`, `streak_reset` all tables, richer `penalty`
+  payload); `member_profile_summary.member_group` for app-admin profile group;
+  `admin_users_list` orders by auth account join date (never last sign-in) and
+  shows «انضم في …». Create Group screen has no default privacy and requires an
+  explicit choice; icon grid spacing matches the colour row (`GridView` padding
+  zero). `send-notifications` v30 deployed with `verify_jwt: false`;
+  `reports_admin_redesign.sql` + updated batch 8/11/14 and `render_test.mjs`
+  green.
 - [ ] **Reading-log validation** (not started): ordered pages + dwell in
   `complete_wird` / `record_mazayada_session`, legacy build-11 accepted with caps.

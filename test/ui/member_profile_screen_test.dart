@@ -46,6 +46,7 @@ void main() {
     List<Map<String, Object?>> badges = const <Map<String, Object?>>[],
     List<Map<String, Object?>> shared = const <Map<String, Object?>>[],
     List<Map<String, Object?>> week = const <Map<String, Object?>>[],
+    Map<String, Object?>? memberGroup,
   }) => MemberProfileSummary.fromJson(<String, Object?>{
     'user_id': 'u1',
     'display_name': 'هو',
@@ -71,6 +72,7 @@ void main() {
     },
     'penalties': const <Map<String, Object?>>[],
     'shared_groups': shared,
+    'member_group': memberGroup,
     'server_now': '2026-12-25T10:00:00Z',
   });
 
@@ -161,6 +163,37 @@ void main() {
     // Week labels are Saturday..Friday.
     expect(find.text(l10n.saturday), findsOneWidget);
     expect(find.text(l10n.friday), findsOneWidget);
+  });
+
+  testWidgets('the app-admin profile shows the member current group', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(
+      scoped(
+        MemberProfileScreen(userId: 'u1', onReset: () {}),
+        _Profiles({
+          '': summary(
+            inGroup: false,
+            canReport: false,
+            memberGroup: const <String, Object?>{
+              'id': 'g2',
+              'name': 'رفقة الصباح',
+              'member_count': 5,
+              'cover': 1,
+              'icon_name': 'users',
+              'picture_url': null,
+            },
+          ),
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(MemberProfileScreen)),
+    );
+    expect(find.text(l10n.profileGroupLabel), findsOneWidget);
+    expect(find.text('رفقة الصباح'), findsOneWidget);
   });
 
   testWidgets('a shared group re-scopes in place with name-only rows', (

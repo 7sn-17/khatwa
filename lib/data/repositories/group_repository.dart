@@ -479,9 +479,9 @@ class GroupRepository {
     await _rpc('reject_join_request', {'p_request': requestId});
   }
 
-  /// Files a report against a member. The server records it against the group,
-  /// so it reaches that group admin's Supervision tab — reports stay inside
-  /// their group, and there is no local list.
+  /// Files a report against a member. The server records it against the group
+  /// and notifies every application administrator; there is no group-admin
+  /// report list and no local list.
   Future<void> reportMember({
     required String groupId,
     required String userId,

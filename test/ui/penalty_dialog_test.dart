@@ -85,8 +85,10 @@ void main() {
     await open(tester);
     final l10n = l10nOf(tester);
     expect(find.text(l10n.sanctionPresetLabel), findsNothing);
-    // The group dialog never offers the app-only kinds.
-    expect(find.text(l10n.penaltyScopeApp), findsNothing);
+    // The group dialog never offers the app-only kinds, but does offer its own.
+    expect(find.text(l10n.penaltyAppBan), findsNothing);
+    expect(find.text(l10n.penaltySuspend), findsNothing);
+    expect(find.text(l10n.penaltyGroupBan), findsOneWidget);
   });
 
   testWidgets('a time-boxed type reveals its presets and requires one', (
@@ -187,9 +189,53 @@ void main() {
     await open(tester);
     final l10n = l10nOf(tester);
 
-    // `app_ban` and `suspend` share one label, so both are present: the group
-    // dialog never shows either.
-    expect(find.text(l10n.penaltyScopeApp), findsNWidgets(2));
+    // The app-level choices are distinct and offered; a group ban is not
+    // offered when no group is named (global report).
+    expect(find.text(l10n.penaltyAppBan), findsOneWidget);
+    expect(find.text(l10n.penaltySuspend), findsOneWidget);
+    expect(find.text(l10n.penaltyGroupBan), findsNothing);
+  });
+
+  testWidgets('a points deduction carries the chosen amount', (tester) async {
+    phone(tester);
+    PenaltyDraft? draft;
+    await tester.pumpWidget(
+      app(
+        theme: AppTheme.light,
+        appScope: true,
+        onOpen: (context) async {
+          draft = await showPenaltyDialog(
+            context,
+            memberName: 'هو',
+            appScope: true,
+          );
+        },
+      ),
+    );
+    await open(tester);
+    final l10n = l10nOf(tester);
+
+    await tester.tap(find.text(l10n.penaltyPoints));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.penaltyAmountLabel), findsOneWidget);
+    await tester.tap(find.text(l10n.penaltyAmount50));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'خصم بسبب البلاغ');
+    await tester.pumpAndSettle();
+
+    final submit = find.widgetWithText(KhatwaButton, l10n.reportApplyPenalty);
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    final confirm = find.widgetWithText(KhatwaButton, l10n.penaltyConfirmLabel);
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(draft?.type, 'points_deduction');
+    expect(draft?.params['amount'], 50);
   });
 
   testWidgets('the dialog draws in dark mode at a large text scale', (
