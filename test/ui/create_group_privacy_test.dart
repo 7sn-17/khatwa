@@ -57,13 +57,12 @@ void main() {
     expect(grid.padding, EdgeInsets.zero);
 
     await tester.enterText(find.byType(TextField).first, 'مجموعة تجريبية');
-    await tester.drag(
-      find.byType(SingleChildScrollView),
-      const Offset(0, -2000),
+    // Invoke the create action directly: the validation under test is the
+    // privacy gate, not the scroll position of the long form on a phone.
+    final create = tester.widget<InkWell>(
+      find.byKey(const ValueKey<String>('create-confirm')),
     );
-    await tester.pumpAndSettle();
-    final create = find.byKey(const ValueKey<String>('create-confirm'));
-    await tester.tap(create);
+    create.onTap!.call();
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.privacySelectRequired), findsWidgets);
