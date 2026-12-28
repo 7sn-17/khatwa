@@ -51,7 +51,9 @@ void main() {
     expect(find.text(l10n.privacySelectRequired), findsNothing);
     // The icon grid must not inherit MediaQuery padding: that made a large
     // empty gap under its label while the colour row had none.
-    final grid = tester.widget<GridView>(find.byType(GridView));
+    final grid = tester.widget<GridView>(
+      find.byKey(const ValueKey<String>('group-icons-grid')),
+    );
     expect(grid.padding, EdgeInsets.zero);
 
     await tester.enterText(find.byType(TextField).first, 'مجموعة تجريبية');

@@ -831,6 +831,7 @@ class _IdentityCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           GridView.builder(
+            key: const ValueKey<String>('group-icons-grid'),
             shrinkWrap: true,
             primary: false,
             // No inherited MediaQuery padding: without this the nested grid
@@ -1429,6 +1430,8 @@ class _WirdCard extends StatelessWidget {
           const SizedBox(height: 10),
           GridView.builder(
             shrinkWrap: true,
+            primary: false,
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: _quickPages.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
