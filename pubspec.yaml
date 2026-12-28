@@ -60,7 +60,7 @@ dependencies:
   # unused glyph. The whole package is imported by ONE file,
   # `lib/ui/widgets/design/adhkar_icons.dart`. Reason: owner-mandated icon set
   # for the Adhkar screen (see docs/adhkar-screen.md → Icons).
-  icon_monks: ^0.4.3
+  icon_monks: ^0.5.0
   image_picker: ^1.1.2
   intl: ^0.20.3
   json_annotation: ^4.12.0

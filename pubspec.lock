@@ -801,10 +801,10 @@ packages:
     dependency: "direct main"
     description:
       name: icon_monks
-      sha256: "2ebd4e533bd92cf04990b47707f06531b9ec79f26d61b5f9823c28417f6042d8"
+      sha256: cf3a82272a5ff5fde4294e37873e29022e15f38e52ec8f494ea5b3b6a3616b38
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.3"
+    version: "0.5.0"
   image_picker:
     dependency: "direct main"
     description:
