@@ -256,19 +256,13 @@ begin
   insert into t_check (name, ok, detail)
   values ('the roster leads with the owner', role_seen = 'owner', 'first=' || role_seen);
 
-  -- --- The three-group ceiling counts owned groups -------------------------
-  g2 := (public.create_group('ثانية', 5, 'private')).id;
-  g3 := (public.create_group('ثالثة', 5, 'private')).id;
-  begin
-    perform public.create_group('رابعة', 5, 'private');
-    insert into t_check (name, ok, detail)
-    values ('an owner is held to three administered groups', false, 'accepted');
-  exception when others then
-    msg := sqlerrm;
-    insert into t_check (name, ok, detail)
-    values ('an owner is held to three administered groups',
-            msg = 'too_many_admin_groups', msg);
-  end;
+  -- --- One active group per user is enforced by the database ----------------
+  select count(*) into n from pg_indexes
+   where schemaname = 'public'
+     and indexname = 'group_members_one_active_per_user_idx';
+  insert into t_check (name, ok, detail)
+  values ('one active group per user is enforced',
+          n = 1, 'indexes=' || n);
 
   -- --- Handing the group over ---------------------------------------------
   perform public.transfer_ownership(g, ub);

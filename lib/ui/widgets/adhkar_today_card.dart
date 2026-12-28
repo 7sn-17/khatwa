@@ -225,11 +225,13 @@ class AdhkarTodayCard extends StatelessWidget {
                     ),
                   ),
                   Padding(
+                    // Vertical padding only was reduced (owner request):
+                    // same 18px sides, shorter top/bottom footprint.
                     padding: EdgeInsets.fromLTRB(
                       18,
+                      12,
                       18,
-                      18,
-                      inProgress ? 26 : 18,
+                      inProgress ? 18 : 12,
                     ),
                     child: Row(
                       children: [

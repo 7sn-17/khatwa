@@ -1137,9 +1137,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// what is not known is asked: the reason (DROPDOWN with many
   /// reasons, "أخرى" last) + details. Details are OPTIONAL for
   /// the preset reasons, but REQUIRED when the reason is "أخرى".
-  /// On submit the report (reporter + reported + reason + details
-  /// + time) is written by `report_member`, so it reaches the group admin's
-  /// Supervision tab, where it can be dismissed or acted on.
+  /// On submit the report (reporter + reported + reason + details + time) is
+  /// written by `report_member` and reaches the application administration
+  /// only (its reports desk); no classification choice is asked.
   void _openReportForm(UiMember member) {
     unawaited(
       showReportFormSheet(

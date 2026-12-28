@@ -1,15 +1,27 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The recitation's data: the document the source publishes, what it means, and
 /// what is kept on the phone.
+class _NoTimingsStore extends RecitationStore {
+  @override
+  Future<RecitationTimings> timings({
+    required int reciter,
+    required int chapter,
+  }) async => throw const RecitationUnavailable('offline');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -113,10 +125,72 @@ void main() {
       );
     });
 
+    test('a breath between words keeps the last word highlighted', () {
+      const verse = VerseTiming(
+        location: '1:1',
+        start: Duration.zero,
+        end: Duration(seconds: 3),
+        words: <WordTiming>[
+          WordTiming(
+            word: 0,
+            start: Duration.zero,
+            end: Duration(milliseconds: 500),
+          ),
+          WordTiming(
+            word: 1,
+            start: Duration(milliseconds: 900),
+            end: Duration(milliseconds: 1400),
+          ),
+        ],
+      );
+      expect(verse.wordAt(const Duration(milliseconds: 700)), 0);
+      expect(verse.wordAt(const Duration(milliseconds: 2000)), 1);
+    });
+
     test('the source URL asks for one surah with its segments', () {
       expect(
         RecitationSource.timingsUri(reciter: 7, chapter: 2).toString(),
         contains('/reciters/7/audio_files?chapter=2&segments=true'),
+      );
+    });
+
+    test('MP3Quran ayah timings seek to the chosen ayah exactly', () {
+      final timings = RecitationTimings.fromMp3QuranAyahJson(<String, Object?>{
+        'data': <String, Object?>{
+          'surah': 2,
+          'ayahs': <Object?>[
+            <Object?>[0, 73, 4214],
+            <Object?>[1, 4490, 14340],
+            <Object?>[2, 14450, 21510],
+          ],
+        },
+      }, audioUrl: 'https://example.test/002.mp3')!;
+      expect(timings.audioUrl, 'https://example.test/002.mp3');
+      expect(timings.verses, hasLength(2));
+      expect(timings.verses.first.location, '2:1');
+      expect(timings.verses.first.start, const Duration(milliseconds: 4490));
+      expect(timings.verses.last.end, const Duration(milliseconds: 21510));
+      expect(timings.verse('2:2')?.start, const Duration(milliseconds: 14450));
+      expect(
+        timings.verseAt(const Duration(milliseconds: 15000))?.location,
+        '2:2',
+      );
+    });
+
+    test('an ayah-by-ayah reciter asks for MP3Quran ayah timings', () {
+      final maher = reciterById(159);
+      expect(maher.source, ReciterSource.mp3quran);
+      expect(maher.wordTimings, isFalse);
+      expect(maher.sourceReciterId, 125);
+      expect(
+        maher.audioUrlFor(2),
+        'https://server12.mp3quran.net/maher/'
+        'Almusshaf-Al-Mojawwad/002.mp3',
+      );
+      expect(
+        RecitationSource.timingsUri(reciter: 159, chapter: 2).toString(),
+        'https://api.mp3quran.net/v4/recitations/125/'
+        'surahs/2/ayah-timings',
       );
     });
 
@@ -168,6 +242,26 @@ void main() {
           reciter.photoUrl?.trim() ?? '',
           isNotEmpty,
           reason: '${reciter.name} needs a portrait',
+        );
+      }
+    });
+
+    test('every ayah reciter has a verified timing source', () {
+      for (final reciter in kAyahReciters) {
+        if (reciter.id == 44) {
+          expect(reciter.source, ReciterSource.quranCdn, reason: reciter.label);
+          continue;
+        }
+        expect(reciter.source, ReciterSource.mp3quran, reason: reciter.label);
+        expect(reciter.sourceId, isNotNull, reason: reciter.label);
+        expect(reciter.audioUrlFor(2), isNotEmpty, reason: reciter.label);
+        expect(
+          RecitationSource.timingsUri(
+            reciter: reciter.id,
+            chapter: 2,
+          ).toString(),
+          contains('/surahs/2/ayah-timings'),
+          reason: reciter.label,
         );
       }
     });
@@ -238,6 +332,57 @@ void main() {
       expect(baset.label, contains('مجوّد'));
       final afasy = kReciters.firstWhere((reciter) => reciter.id == 7);
       expect(afasy.label, afasy.name);
+    });
+  });
+
+  group('the chosen reciter', () {
+    test('persists the chosen name and uses it on the next start', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final first = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(first.dispose);
+      expect(first.read(recitationControllerProvider).reciter, isNull);
+
+      final maher = reciterById(159);
+      await first.read(recitationControllerProvider.notifier).setReciter(maher);
+      expect(first.read(recitationControllerProvider).reciter?.id, 159);
+      expect(prefs.getInt(RecitationController.reciterKey), 159);
+
+      final second = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recitationStoreProvider.overrideWithValue(_NoTimingsStore()),
+        ],
+      );
+      addTearDown(second.dispose);
+      expect(second.read(recitationControllerProvider).reciter, isNull);
+      await second
+          .read(recitationControllerProvider.notifier)
+          .start(location: '1:1');
+      expect(second.read(recitationControllerProvider).reciter?.id, 159);
+    });
+
+    test('an unknown stored id falls back to the default', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        RecitationController.reciterKey: 999,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          recitationStoreProvider.overrideWithValue(_NoTimingsStore()),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(recitationControllerProvider.notifier)
+          .start(location: '1:1');
+      expect(
+        container.read(recitationControllerProvider).reciter?.id,
+        kDefaultReciterId,
+      );
     });
   });
 

@@ -212,6 +212,57 @@ test("fill isolates a member's own words and substitutes plain values", () => {
   assert.equal(fill("وصلك {points} نقاط", { points: 5 }), "وصلك 5 نقاط");
 });
 
+test("report_received names the application administration and the report", () => {
+  const group = renderRow("report_received", {
+    scope: "group",
+    reported: "Zaid",
+    group: "مجموعة الأمل",
+    reason: "إزعاج",
+  });
+  assert.equal(group.title, "بلاغ جديد إلى إدارة التطبيق");
+  assert.ok(group.body.includes("إدارة التطبيق") || group.body.includes("لوحة الإدارة"));
+  assert.ok(group.body.includes("\u2068Zaid\u2069"));
+  assert.ok(group.body.includes("مجموعة الأمل"));
+  assert.ok(group.body.includes("إزعاج"));
+  assert.ok(!group.body.includes("{reported}"));
+
+  const global = renderRow("report_received", {
+    scope: "global",
+    reported: "Zaid",
+    reason: "إساءة",
+  });
+  assert.equal(global.title, "بلاغ عام جديد إلى إدارة التطبيق");
+  assert.ok(global.body.includes("\u2068Zaid\u2069"));
+  assert.ok(!global.body.includes("مجموعة الأمل"));
+  assert.ok(!global.body.includes("{group}"));
+});
+
+test("penalty renders its effect, amount, duration and reason", () => {
+  const points = renderRow("penalty", {
+    type: "points_deduction",
+    amount: 25,
+    reason: "خصم بسبب البلاغ",
+  });
+  assert.equal(points.title, "خصم من نقاطك");
+  assert.ok(points.body.includes("25"));
+  assert.ok(points.body.includes("نقطة"));
+  assert.ok(points.body.includes("خصم بسبب البلاغ"));
+
+  const mute = renderRow("penalty", {
+    type: "mute",
+    preset: "7d",
+    ends_at: "2026-12-28T12:00:00Z",
+    reason: "إسكات مؤقت",
+  });
+  assert.equal(mute.title, "تم إسكاتك من التشجيع");
+  assert.ok(mute.body.includes("7 أيام"));
+  assert.ok(mute.body.includes("إسكات مؤقت"));
+
+  const warning = renderRow("app_warning", { message: "تنبيه مهم" });
+  assert.equal(warning.title, "تحذير من إدارة التطبيق");
+  assert.equal(warning.body, "تنبيه مهم");
+});
+
 test("verification_badge renders clear grant/removal copy", () => {
   const blue = renderRow("verification_badge", { badge: "blue", previous: "none" });
   assert.equal(blue.title, "شارة توثيق");

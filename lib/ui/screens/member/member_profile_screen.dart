@@ -239,6 +239,12 @@ class _Content extends StatelessWidget {
                   title: l10n.profileRoleLabel,
                   value: _roleText(l10n, view.role),
                 ),
+              if (view.currentGroup != null)
+                _ProfileRow(
+                  icon: Lu.users,
+                  title: l10n.profileGroupLabel,
+                  value: view.currentGroup!.name,
+                ),
               _ProfileRow(
                 icon: Lu.calendar,
                 title: l10n.profileJoinedLabel,

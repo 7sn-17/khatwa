@@ -1398,13 +1398,18 @@ class _GroupRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 11),
-        Text(
-          '${(group.khatmahPercent * 100).round()}%',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: priColor,
-            fontFamily: AppTheme.fontFamily,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 110),
+          child: Text(
+            '${(group.khatmahPercent * 100).round()}% ${l10n.khatmahOf}',
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              height: 1.3,
+              color: priColor,
+              fontFamily: AppTheme.fontFamily,
+            ),
           ),
         ),
       ],

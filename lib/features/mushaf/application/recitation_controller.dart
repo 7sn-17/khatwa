@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:khatwa/core/media/audio_playback.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
@@ -116,6 +117,9 @@ class RecitationState {
 /// hears and the controls in the shade/lock screen are always the same player.
 @Riverpod(keepAlive: true)
 class RecitationController extends _$RecitationController {
+  /// Shared-preferences key holding the last reciter the member chose.
+  static const String reciterKey = 'mushaf.recitation.reciter';
+
   KhatwaPlayback get _playback => playback;
   StreamSubscription<KhatwaPlaybackSnapshot>? _stateSub;
   StreamSubscription<String>? _errorSub;
@@ -136,6 +140,9 @@ class RecitationController extends _$RecitationController {
 
   @override
   RecitationState build() {
+    _reciter = reciterById(
+      ref.watch(sharedPreferencesProvider).getInt(reciterKey),
+    );
     final pb = _playback;
     _stateSub = pb.states.listen(_onSnapshot);
     // Previous/next on the shade/lock-screen media card move one whole
@@ -168,6 +175,14 @@ class RecitationController extends _$RecitationController {
       cursor.dispose();
     });
     return const RecitationState();
+  }
+
+  Future<void> _rememberReciter(Reciter reciter) async {
+    try {
+      await ref.read(sharedPreferencesProvider).setInt(reciterKey, reciter.id);
+    } on Object {
+      // Keeping the last voice is a convenience; losing it is not a failure.
+    }
   }
 
   /// Opens [location] and starts reciting it.
@@ -264,6 +279,7 @@ class RecitationController extends _$RecitationController {
   Future<void> setReciter(Reciter reciter) async {
     final location = state.location;
     _reciter = reciter;
+    unawaited(_rememberReciter(reciter));
     if (location == null) {
       state = state.copyWith(reciter: reciter);
       return;
@@ -307,7 +323,10 @@ class RecitationController extends _$RecitationController {
       ayahEnd: verse.end,
       position: verse.start,
     );
-    cursor.value = RecitationCursor(location: verse.location);
+    cursor.value = RecitationCursor(
+      location: verse.location,
+      word: _startWord(verse),
+    );
     await _playback.seek(verse.start);
     if (!ref.mounted || token != _navigation) return;
     await _playback.updateMetadata(_mediaMetadata(chapter, verse.location));
@@ -330,6 +349,10 @@ class RecitationController extends _$RecitationController {
       final verse = atEnd
           ? timings.verses.last
           : timings.verse(location) ?? timings.verses.first;
+      // Ignore stale position ticks from the previous verse until the player
+      // reaches this one; otherwise the highlight (and the page following it)
+      // can jump back to the verse that was playing before the tap.
+      _pendingSeek = verse.start;
       final needsLoad = _loadedChapter != chapter;
       if (needsLoad) {
         final stored = await ref
@@ -356,7 +379,6 @@ class RecitationController extends _$RecitationController {
         if (!ref.mounted || token != _navigation) return;
       }
       _timings = timings;
-      _pendingSeek = null;
       _playWanted = autoPlay;
       if (!ref.mounted || token != _navigation) return;
       state = state.copyWith(
@@ -367,15 +389,24 @@ class RecitationController extends _$RecitationController {
         ayahStart: verse.start,
         ayahEnd: verse.end,
       );
-      cursor.value = RecitationCursor(location: verse.location);
+      cursor.value = RecitationCursor(
+        location: verse.location,
+        word: _startWord(verse),
+      );
     } on RecitationUnavailable {
       if (!ref.mounted || token != _navigation) return;
+      _pendingSeek = null;
       state = state.copyWith(status: RecitationStatus.failed);
     } on Object {
       if (!ref.mounted || token != _navigation) return;
+      _pendingSeek = null;
       state = state.copyWith(status: RecitationStatus.failed);
     }
   }
+
+  int? _startWord(VerseTiming verse) => _reciter.wordTimings
+      ? (verse.words.isEmpty ? null : verse.words.first.word)
+      : null;
 
   void _onSnapshot(KhatwaPlaybackSnapshot snapshot) {
     if (snapshot.owner == 'recitation') _ownerSeen = true;
@@ -428,7 +459,9 @@ class RecitationController extends _$RecitationController {
     if (timings == null) return;
     final verse = timings.verseAt(position);
     if (verse == null) return;
-    final word = _reciter.wordTimings ? verse.wordAt(position) : null;
+    final word = _reciter.wordTimings
+        ? (verse.wordAt(position) ?? _startWord(verse))
+        : null;
     final value = RecitationCursor(location: verse.location, word: word);
     if (cursor.value != value) cursor.value = value;
     if (verse.location != current.location && current.chapter != null) {

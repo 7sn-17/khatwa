@@ -1,9 +1,9 @@
 /// One report, as the admin queue reads it.
 ///
-/// The reporter's identity **is** part of this shape: it is returned to that
-/// group's own admins — they are the ones who act on it — and to app admins.
-/// It is never returned to the target, and a regular member cannot read this at
-/// all (the RPC refuses them), so there is nothing here for a screen to leak.
+/// The reporter's identity **is** part of this shape: it is returned to the
+/// application administrators only (they act on it). It is never returned to
+/// the target, and a regular member or group admin cannot read this at all
+/// (the RPC refuses them), so there is nothing here for a screen to leak.
 class AdminReport {
   /// Creates a report row.
   const AdminReport({
@@ -70,7 +70,7 @@ class AdminReport {
   /// That group's name.
   final String? groupName;
 
-  /// Who filed it — visible to that group's admins and to app admins.
+  /// Who filed it — visible to app admins only.
   final String? reporterId;
 
   /// The reporter's name.

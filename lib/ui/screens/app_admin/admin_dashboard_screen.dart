@@ -43,8 +43,15 @@ enum AdminSection {
 /// when it is first shown and keeps it for the session; the list/grid toggle
 /// and the request filters are free, and there is no polling anywhere.
 class AdminDashboardScreen extends ConsumerStatefulWidget {
-  /// Creates the dashboard.
-  const AdminDashboardScreen({super.key});
+  /// Creates the dashboard. [initialSection] opens one section directly (used
+  /// when an app-admin report notice is tapped).
+  const AdminDashboardScreen({
+    this.initialSection = AdminSection.stats,
+    super.key,
+  });
+
+  /// The section shown first.
+  final AdminSection initialSection;
 
   @override
   ConsumerState<AdminDashboardScreen> createState() =>
@@ -58,12 +65,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     duration: const Duration(milliseconds: 340),
   );
 
-  AdminSection _section = AdminSection.stats;
+  late AdminSection _section = widget.initialSection;
 
   /// The sections that have been shown at least once. An unvisited section is
   /// never built, so it never loads anything — and a visited one stays mounted,
   /// which is what keeps its scroll, search and view mode for the session.
-  final Set<AdminSection> _visited = <AdminSection>{AdminSection.stats};
+  late final Set<AdminSection> _visited = <AdminSection>{widget.initialSection};
 
   @override
   void dispose() {
@@ -125,7 +132,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     AdminSection.groups => const AdminGroupsSection(),
     AdminSection.users => const AdminUsersSection(),
     AdminSection.requests => const AdminRequestsSection(),
-    AdminSection.reports => const ReportsPenaltiesBody(),
+    AdminSection.reports => const ReportsPenaltiesBody(embedded: true),
     AdminSection.broadcast => const AdminBroadcastSection(),
   };
 

@@ -184,57 +184,19 @@ begin
     and (out -> 'shared_groups' -> 0) ? 'member_count',
     'checked');
 
-  -- Six shared groups are needed to see the cap, and a user may administer at
-  -- most three, so two factory owners build them; membership is inserted
-  -- directly, which is what the shared-groups read looks at.
+  -- One group per member: g1 is the only shared group, and a group belonging
+  -- to somebody else is never listed as shared.
   perform set_config('request.jwt.claims',
     json_build_object('sub', ud, 'role', 'authenticated')::text, true);
-  gg := (public.create_group('مشتركة أ', 10, 'private')).id;
-  insert into public.group_members (group_id, user_id, role) values
-    (gg, ua, 'member'), (gg, ub, 'member');
-  extra := array_append(extra, gg);
-
-  gg := (public.create_group('مشتركة ب', 10, 'private')).id;
-  insert into public.group_members (group_id, user_id, role) values
-    (gg, ua, 'member'), (gg, ub, 'member');
-  extra := array_append(extra, gg);
-
   g_lone := (public.create_group('مجموعة له وحده', 5, 'private')).id;
-  insert into public.group_members (group_id, user_id, role)
-  values (g_lone, ub, 'member');
   extra := array_append(extra, g_lone);
-
-  perform set_config('request.jwt.claims',
-    json_build_object('sub', ue, 'role', 'authenticated')::text, true);
-  for i in 1..3 loop
-    gg := (public.create_group('مشتركة ' || i, 10, 'private')).id;
-    insert into public.group_members (group_id, user_id, role) values
-      (gg, ua, 'member'), (gg, ub, 'member');
-    extra := array_append(extra, gg);
-  end loop;
 
   perform set_config('request.jwt.claims',
     json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   out := public.member_profile_summary(null, ub);
   select jsonb_array_length(out -> 'shared_groups') into n;
   insert into public.zz_prof_check (name, ok, detail)
-  values ('shared groups are capped at five', n = 5, n::text);
-
-  -- The cap's own selection is stable: the same data answers the same list
-  -- twice. (Groups made in one transaction tie on `created_at`, so the
-  -- assertion is that two calls agree — not which name comes first.)
-  select coalesce(
-    (select jsonb_agg(e ->> 'id')
-     from jsonb_array_elements(out -> 'shared_groups') e),
-    '[]'::jsonb) into cap_order;
-  out := public.member_profile_summary(null, ub);
-  insert into public.zz_prof_check (name, ok, detail)
-  values ('the capped list is the same list twice',
-    coalesce(
-      (select jsonb_agg(e ->> 'id')
-       from jsonb_array_elements(out -> 'shared_groups') e),
-      '[]'::jsonb) = cap_order,
-    'first=' || cap_order::text);
+  values ('one-group membership yields exactly one shared group', n = 1, n::text);
 
   select count(*) into n
   from jsonb_array_elements(out -> 'shared_groups') e

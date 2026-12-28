@@ -62,13 +62,19 @@ class VerseTiming {
   /// Whether [position] is inside this ayah's window.
   bool covers(Duration position) => position >= start && position < end;
 
-  /// The word being recited at [position], or null when the source has no word
-  /// windows — the caller then highlights the whole ayah, never a guess.
+  /// The word being recited at [position], or the last word that passed when
+  /// the voice is between two words (a breath or a pause), so a word-timed
+  /// reciter never flashes the whole ayah. Null only when the source has no
+  /// word windows (or before the first word starts), where the whole ayah is
+  /// the honest mark.
   int? wordAt(Duration position) {
+    int? last;
     for (final word in words) {
+      if (word.start > position) break;
+      last = word.word;
       if (word.covers(position)) return word.word;
     }
-    return null;
+    return last;
   }
 }
 
@@ -190,6 +196,51 @@ class RecitationTimings {
         ),
       );
     }
+    return RecitationTimings(
+      audioUrl: audioUrl,
+      duration: verses.last.end,
+      verses: List<VerseTiming>.unmodifiable(verses),
+    );
+  }
+
+  /// Reads one surah from MP3Quran's v4 `ayah-timings` document.
+  ///
+  /// Each entry is `[ayah, startMs, endMs]`; ayah 0 (basmala) and -1
+  /// (istiadhah) are skipped because the app addresses ayahs from 1. The
+  /// timings belong to the same MP3Quran audio file, so seeking to the chosen
+  /// ayah lands exactly on it.
+  static RecitationTimings? fromMp3QuranAyahJson(
+    Map<String, Object?> json, {
+    required String audioUrl,
+  }) {
+    final data = json['data'];
+    if (data is! Map) return null;
+    final raw = data['ayahs'];
+    if (raw is! List || raw.isEmpty) return null;
+    final surah = (data['surah'] as num?)?.toInt();
+    if (surah == null || surah <= 0) return null;
+    final verses = <VerseTiming>[];
+    for (final entry in raw) {
+      if (entry is! List || entry.length < 3) continue;
+      final ayah = (entry[0] as num?)?.toInt();
+      final from = (entry[1] as num?)?.toInt();
+      final to = (entry[2] as num?)?.toInt();
+      if (ayah == null ||
+          ayah <= 0 ||
+          from == null ||
+          to == null ||
+          to <= from) {
+        continue;
+      }
+      verses.add(
+        VerseTiming(
+          location: '$surah:$ayah',
+          start: Duration(milliseconds: from),
+          end: Duration(milliseconds: to),
+        ),
+      );
+    }
+    if (verses.isEmpty) return null;
     return RecitationTimings(
       audioUrl: audioUrl,
       duration: verses.last.end,
@@ -337,9 +388,10 @@ abstract final class RecitationSource {
   static Uri timingsUri({required int reciter, required int chapter}) {
     final info = reciterById(reciter);
     if (info.source == ReciterSource.mp3quran) {
+      final detail = info.wordTimings ? 'word-timings' : 'ayah-timings';
       return Uri.parse(
         'https://api.mp3quran.net/v4/recitations/'
-        '${info.sourceReciterId}/surahs/$chapter/word-timings',
+        '${info.sourceReciterId}/surahs/$chapter/$detail',
       );
     }
     return Uri.parse(

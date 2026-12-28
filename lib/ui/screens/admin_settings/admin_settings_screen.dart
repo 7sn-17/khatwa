@@ -18,7 +18,6 @@ import 'package:khatwa/ui/models/group_look.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
-import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
@@ -63,11 +62,10 @@ class _JoinRequest {
   final String at;
 }
 
-/// The reports queue is **not** drawn here any more: the Supervision tab points
-/// at the one reports-and-penalties surface (`ReportsPenaltiesScreen`), which
-/// the app admin's dashboard shows too, so a report is decided in exactly one
-/// place. The inline report widgets, handlers and model that used to live here
-/// are gone rather than kept beside the new screen.
+/// The reports queue is **not** drawn here and is no longer offered to group
+/// admins: reports belong to the application administration only and live in
+/// the app-admin dashboard's reports desk. The inline report widgets, handlers
+/// and model that used to live here are gone.
 /// What a group admin may set themselves: the server refuses anything above
 /// [kSelfServeMemberCap], which is what the request path is for.
 const int kMinMembers = 2;
@@ -2377,28 +2375,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
     }
     return Column(
       children: <Widget>[
-        _GsSection(
-          icon: LucideIcons.flag,
-          title: l10n.adminTitleAlblaghat,
-          hint: l10n.adminHintBlaghatWsltAlykKmshrf,
-          child: _GsMenuItem(
-            icon: LucideIcons.flag,
-            title: l10n.reportsPenaltiesTitle,
-            sub: l10n.adminHintBlaghatWsltAlykKmshrf,
-            last: true,
-            // One door: the queue, the report decision and the penalties are
-            // the shared `ReportsPenaltiesScreen`, so a report is settled in
-            // exactly one surface — here and nowhere else.
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      ReportsPenaltiesScreen(groupId: widget.group.id),
-                ),
-              );
-            },
-          ),
-        ),
         _GsSection(
           icon: LucideIcons.shield,
           title: l10n.adminTitleAlashrafWalmjmwaa,

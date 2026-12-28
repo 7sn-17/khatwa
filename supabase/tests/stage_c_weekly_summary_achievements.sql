@@ -49,10 +49,10 @@ begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   select gr.id into g1 from public.create_group('مجموعة الأسبوع', 2) gr;
-  select gr.id into g2 from public.create_group('مجموعة الصباح', 2) gr;
   insert into public.group_members (group_id, user_id, role)
   values (g1, ub, 'member'), (g1, uc, 'member'), (g1, ud, 'member'),
-         (g1, ue, 'member'), (g2, ub, 'member');
+         (g1, ue, 'member');
+  select gr.id into g2 from public.create_group('مجموعة الصباح', 2) gr;
 
   -- ---- the week's ledger ------------------------------------------------
   insert into public.points_ledger (
@@ -74,16 +74,16 @@ begin
   insert into public.streaks (user_id, group_id, personal_streak)
   values
     (ua, g1, 7),
-    (ub, g1, 30), (ub, g2, 30),
+    (ub, g1, 30),
     (uc, g1, 6),
     (ud, g1, 7)
   on conflict (user_id, group_id) do update
     set personal_streak = excluded.personal_streak;
-  insert into public.group_members (group_id, user_id, personal_streak)
-  select s.group_id, s.user_id, s.personal_streak from public.streaks s
-  where s.group_id in (g1, g2)
-  on conflict (group_id, user_id) do update
-    set personal_streak = excluded.personal_streak;
+  update public.group_members m
+     set personal_streak = s.personal_streak
+    from public.streaks s
+   where s.group_id = m.group_id and s.user_id = m.user_id
+     and s.group_id in (g1, g2);
 
   -- ud does not want streak notifications at all.
   insert into public.notification_prefs (user_id, kind, enabled)

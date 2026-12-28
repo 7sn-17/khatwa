@@ -47,12 +47,12 @@ A group wird app: a group of friends chooses a daily number of pages, and the ap
 
 ### 2.2 Group Admin
 - The person who created the group.
-- Can: kick an inactive or disruptive member, change the daily number of pages, regenerate the invite code, convert the group from private to public and vice versa, appoint a successor as admin, end or delete the group, restart a new khatmah after a khatmah finishes, review reports inside their group.
+- Can: kick an inactive or disruptive member, change the daily number of pages, regenerate the invite code, convert the group from private to public and vice versa, appoint a successor as admin, end or delete the group, restart a new khatmah after a khatmah finishes. Reports are handled by the application administration only (owner, 2026-12-28); group admins have no report queue or report notifications.
 - Admin features are not in the first version (MVP), but in advanced phases, except for basic creation and kicking as needed.
 
 ### 2.3 App Admin (Super Admin — Hassan)
 - The owner of the app.
-- Can: ban a violating user's account, ban their IP from the app, review escalated reports, and manage violating public groups.
+- Can: ban a violating user's account, ban their IP from the app, review every group and global report, apply penalties (warning, mute, points deduction, pages/streak reset, group/app ban, temporary suspension), delete reports from the log, and manage violating public groups. In the app-admin user profile the current group of the member is shown, and the users list is ordered by application joining date (not last login).
 - These features are in advanced phases, and expand when needed to protect and improve the app.
 
 ### 2.4 General Role Rules
@@ -164,8 +164,8 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 ### 6.1 Creation and Limits
 - Minimum number in a group: **2**.
 - Maximum number in a group: **10**. Reason: each extra member increases the risk of breaking the streak, and increases notifications and sync. 10 is a reasonable number and does not cause problems.
-- A user can be in more than one group at the same time.
-- Creation limit: **3 groups as admin** maximum, and **5 groups as a member** maximum. This is suitable and prevents confusion and consumption.
+- A user belongs to **exactly one active group** at any time (or none before the first join). Pages read, points, streak, completed khatmas and the personal pointer are personal property and are never deleted/reset/reduced by leaving, joining, migration or group deletion.
+- Joining or creating another group while in one asks for a concise confirmation and then leaves the current group atomically (admin passes to the oldest remaining member; a sole member's group is deleted). A user ahead of every member/bid of the target group is refused (`ahead_of_group`) with a bidder exception.
 - When creating a group, its creator sets: the name, its type (private or public), the daily number of pages, and it always starts from page 1.
 
 ### 6.2 Invite and Joining
@@ -185,9 +185,9 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 - The switch is one setting (`groups.join_policy`): `open` = public and direct, `approval` = private with the code then the admin's decision (the default), and `code` = private with the code joining at once and no approval. The owner confirmed these three group types (2026-12-09).
 
 ### 6.4 Joining in the Middle of a Khatmah
-- A person who joins in the middle of a khatmah starts from the current day's wird, and is not asked to read everything that has passed. Asking them to read hundreds of past pages makes joining impossible.
-- They can, if they want, read the past pages alone as a personal wird, without affecting the group's wird.
-- Their personal streak starts from the day they joined.
+- A person who joins a group that is ahead of their personal page owes the full contiguous backlog from their personal pointer to the group's current wird end (no daily cap or splitting); it stays displayed until done. Their personal streak carries over, never reset by joining.
+- If their pointer is ahead of every member/bid of the target group the join is refused; a bidder reaching their page allows joining and their already-read pages count as bidding without new points for those pages.
+- Today shows the backlog as `من الصفحة X إلى الصفحة Y` with the remaining count; in-app reading moves the displayed start to the reader's current page live in both directions (backturning moves it back), while the personal furthest pointer never regresses on sync, migration or group edits. Backlog/late pages count in the pages total/ranking but earn no points; «أنهيت وردي» credits the whole assignment (trust rule).
 
 ### 6.5 Admin — Transfer, Kick, and Ending
 - **Kick:** The admin can kick an inactive, disruptive, or always streak-breaking member. A kicked member cannot return with the same code if it was regenerated, and cannot return to a public group if they were banned from it.
@@ -196,7 +196,8 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 - **Ending and deletion:** The admin can end or delete the group, and restart a new khatmah from page 1 after a khatmah finishes.
 
 ### 6.6 A Member Leaving
-- If a member leaves the group, the streak stays as it is, and is not affected by them. The streak does not depend on people after they leave.
+- Leaving never touches the member's personal pages, points, streak, completed khatmas or reading pointer.
+- If the departing member is the admin, admin transfers automatically to the oldest remaining member (earliest join date), who is notified. If they are the sole member, the group is deleted. These rules apply to manual leave, join-elsewhere, create-new and migration.
 - If the member left after finishing their wird on that day, their achievement on that day remains counted for the group on that day only, and is not counted on the following days.
 
 ---
@@ -210,7 +211,7 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 - **A missed day is a backlog, not a permanent lag.** The day's wird ends where the group's portion for that day ends, so whatever the member still owes is prepended to it as one contiguous range: with 20 pages a day, a member who missed yesterday reads 40 pages today (yesterday's 20 + today's 20) and catches up completely. One finish clears it.
 - **Everyone finishes on the group's last day.** A member who never catches up is simply marked as not completed on the certificate; the khatmah still closes for the group. Once the group pointer reaches 604, the group hands out no more wirds until it is restarted.
 - **Reading ahead does not break the rule**: a member who bid (Section 10) keeps receiving their own next pages each day until they finish or the group catches up.
-- The one exception to the daily rhythm: a member who has read all 604 pages has nothing left, so they receive no wird until the khatmah restarts.
+- The one exception to the daily rhythm: a member who has read all 604 pages has nothing left, so they receive no wird until the khatmah restarts. A restart is a genuine new reading cycle: total pages read stays cumulative forever (604 + 5 = 609), pages of the new cycle earn points again, and the no-double-points rule applies only within the same reading cycle (transfer/bidder exception), never to a new khatmah cycle.
 
 ### 7.2 Number of Pages Per Day
 - A free number chosen by the group creator on creation, with no upper limit imposed by the app, with quick options to press: 1, 2, 5, 10, half a Juz (10 pages), a Juz (20 pages).
@@ -351,7 +352,7 @@ re-scored.
 
 ```
 Daily points (per member, once per day across all groups):
-  Wird      2 points per due page, up to 20 pages (cap 40; no completion bonus)
+  Wird      2 points per assignment page, up to 20 pages (cap 40; no completion bonus)
   Extra     1 point per counted page, up to 30 pages (mazayada)
   Adhkar    morning 10 (Fajr–noon; half 5)
             evening 10 (Asr–midnight; half 5)
@@ -364,28 +365,26 @@ Daily points (per member, once per day across all groups):
 
 - **No completion bonus:** finishing the daily wird does not add a separate 10
   points; the daily portion pays only its 2 points per due page (up to 20).
-- **Live page progress:** the reader calls `record_reading_page` for each page
-  actually shown inside today's assignment, so pages and due-page points count
-  before the member presses «أنهيت وردي». Completion still credits the full
-  assignment range, unlocks extra/streak points, and is the only route to
-  weekly/khatmah progress.
+- **Live page progress:** the reader calls `record_reading_page(assignment, page, shown_at)` for every settled page (the opening page still waits five seconds), so pages and due-page points count before the member presses «أنهيت وردي»; the page is credited at most once per reading cycle and the displayed current page follows the reader both ways. Completion still credits the full assignment range, unlocks extra/streak points, and is the only route to weekly/khatmah progress.
 - **Finishing/marking the wird and completing a bid credit their pages
   immediately**, however the member read (own mushaf or in-app). A completed
   wird credits its entire assignment range: all pages count on the pages board
-  (max 60/day), but **backlog pages earn 0 points** — page points use only
-  today's due portion (or the member's own next pages when ahead), so missing
-  a day never pays like reading today's wird. Pages are counted once per day
-  per member across all groups; offline completion is accepted within the
-  existing window. There is no page-display timer; `record_page_display` is a
-  legacy no-op.
+  (max 60/day) but **backlog/late pages earn no points** — points use only
+  today's due portion (or the member's own next pages when ahead). Pages are
+  credited once per reading cycle (one credit per page per cycle, claimed
+  before page_reads, never twice across a transfer, bidder exception, re-read
+  or re-sync; a new khatmah cycle earns again); offline completion is accepted
+  within the existing window. There is no page-display timer;
+  `record_page_display` is a legacy no-op.
 - **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
   state is derived server-side from canonical category totals, inhumanly fast
   taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
-  matters. Backlog pages count in the pages total only and earn 0 points;
-  today's due portion earns 2 points per page up to 20. Streak points are
-  unlimited but sublinear (`ceil(sqrt(days))`), never a flat 1/day. Full-week
-  bonus is 15 points. A freeze day earns no daily points.
+  matters. Backlog pages count in the pages total but earn 0 points; due pages
+  (or the member's own next pages when ahead) earn 2 points per page up to 20
+  pages/40 points per day. Streak points are unlimited but sublinear
+  (`ceil(sqrt(days))`), never a flat 1/day. Full-week bonus is 15 points. A
+  freeze day earns no daily points.
 - **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
   day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 2 = **32**; 20-page wird
   completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 4 = **44**;
@@ -394,9 +393,11 @@ Daily points (per member, once per day across all groups):
   + weekly (15) / khatmah (100) rewards.
 
 **Billable pages (for points):** today's due portion (or the member's own next
-pages when ahead), plus any extra pages of a completed bid. Backlog pages count
-on the pages board but earn 0 points; each distinct page is counted once per
-member/day under the 60-page cap.
+pages when ahead), capped at 20 pages/40 points per day, plus any extra pages
+of a completed bid. Backlog/late pages count on the pages board but earn 0
+points; each distinct page is credited once per reading cycle (never twice
+across a transfer/bidder exception/re-read; a new khatmah cycle is new
+reading) and pages count under the 60-page daily cap.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -499,8 +500,10 @@ These features are in advanced phases, not in the first version, but their rules
 
 ### 13.1 Reporting
 - Any member can report another member, if their name is violating, or they annoyed a member, or they broke the group's rules.
-- The report contains details: who reported, about whom, what is the reason, when, and in which group. The admin sees the reason and details and monitors.
-- The report does not delete the member automatically. The admin reviews and decides.
+- The report contains details: who reported, about whom, what is the reason, when, and in which group. The form asks only for a reason and optional details (no classification); its copy names «إدارة التطبيق» for both group and global reports.
+- Reports go only to the application administration: every new report notifies all app admins (inbox + push), while group admins have no report queue and receive no report notices. The app admin sees the reason and details, may apply a penalty, settle, or delete the report from the log.
+- The report does not delete the member automatically. The app admin reviews and decides.
+- **Creating a group requires an explicit privacy choice:** public, private by invite code, or private by admin approval. No privacy option is preselected and creation is refused in the form until one is chosen. The icon and colour sections keep the same spacing from their labels to their options.
 
 ### 13.2 Banning Inside a Group
 - The group admin can ban a member from their group. A banned person cannot return to it with the same code or from the public list.
@@ -508,7 +511,7 @@ These features are in advanced phases, not in the first version, but their rules
 ### 13.3 App Admin Ban
 - The app admin (Hassan) can ban a violating user's account completely from the app, and ban their IP.
 - When the violation repeats, the measures expand to protect and improve the app, as the app admin decides at that time.
-- The app admin can also send one **written warning** to a single user: one text field, sanitised server-side (1–300 characters), delivered to that user alone as an in-app notification and a push. A warning is not the user's to silence (no switch owns it), and the app admin cannot warn themselves or another app admin. Every warning is appended to the app-admin trail (`app_admin_actions`), and the sender's own words are what the user reads — nothing is templated around them beyond the title «تحذير من إدارة خطوة».
+- The app admin can also send one **written warning** to a single user: one text field, sanitised server-side (1–300 characters), delivered to that user alone as an in-app notification and a push. A warning is not the user's to silence (no switch owns it), and the app admin cannot warn themselves or another app admin. Every warning is appended to the app-admin trail (`app_admin_actions`), and the sender's own words are what the user reads — nothing is templated around them beyond the title «تحذير من إدارة التطبيق».
 - The app admin can also **delete an account** (permanently), behind a confirmation that says exactly what it does. The deletion leaves every group the account was in the way leaving a group does: a group the deleted person owned passes to its oldest remaining member, and a group nobody is left in is removed — never a group left without an owner. The decision is appended to the trail (`user_deleted`), the app admin cannot delete themselves or another app admin from the panel, and the account's auth record is removed by the same server step that removes the data.
 
 ---
@@ -621,9 +624,9 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - Calculated once a day, and not calculated every time.
 
 ### 14.13 As implemented (Phase 5)
-- `reports.status`: `open`, `reviewed`, `actioned`, `escalated`, `dismissed`
-  — `escalated` is what moves a report from the group admin to the app
-  admin's queue.
+- `reports.status`: `open`, `reviewed`, `actioned`, `dismissed`; reports
+  (group and global) are read, settled and deleted by the app administration
+  only. Group admins no longer have a report queue (owner, 2026-12-28).
 - `code_attempts` (user, time): the wrong invite codes behind the ten-an-hour
   pause of §15.5.
 - `blocked_users` and `blocked_ips`: the app-wide account ban and the IP ban
@@ -722,13 +725,13 @@ This list is binding. No scenario is left without handling.
 11. **Changing the number of pages in the middle of the day:** Does not apply until the next day (Section 7.2).
 12. **Regenerating the invite code:** The old code stops immediately, and anyone on the way to join with it is rejected.
 13. **Converting a public group to private:** Current members remain, and new members need a code.
-14. **A user in 5 groups, with a different wird in each:** Each group has an independent wird and pointer. Finishing one group's wird does not finish another group's wird.
+14. **A user in one group joins another:** a concise confirmation warns that the current group will be left automatically while pages, points and streak stay; confirming leaves the old group atomically (admin transfer/sole deletion) and joins the new one. Being ahead of every member/bid is refused with a distinct popup; a bidder reaching their page allows joining with no new points for already-credited pages.
 15. **A user read the bid pages and then the internet disconnected before pressing finish:** When the internet returns, if the real finish time was before midnight, it counts. If it was after, it does not count. The queue is drained on the next load, and the server accepts a claimed finish for **today or yesterday** only — anything older is refused, so a changed phone clock can never reopen a closed day (Section 15.5).
 16. **A scheduled job failed once (for example the server did not run at 6 AM):** On the next run, the job checks what it missed and completes it, and sends the reminder late with the normal wording — no scheduling note ever reaches the user (owner's decision, 2026-12-09). A whole day is not lost because of one failed job.
 17. **A large number of users at the same second:** Atomic transactions and row locks prevent duplication and confusion in the ranking.
 18. **A violating name or picture:** It can be reported (Section 13), and the app admin can ban it.
 19. **A user deletes the app and reinstalls it:** Their data on the server remains, and they log in with Google and recover their groups and streak.
-21. **A member misses a day (or several):** the next day's wird is their unread pages up to the end of that day's portion — one contiguous range — so a single finish catches them up. They are never permanently behind, and every page of the completed assignment (backlog + today's portion) counts in pages and points under the usual caps.
+21. **A member misses a day (or several):** the next day's wird is their unread pages up to the end of that day's portion — one contiguous range — so a single finish catches them up. They are never permanently behind, and every page of the completed assignment (backlog + today's portion) counts in pages and points under the usual caps. Joining a group ahead similarly owes the full backlog from the personal pointer with no cap.
 22. **A member reads ahead with a bid:** they keep receiving their own next pages each day, so they never get a day off; they may reach page 604 before the group, after which they have no wird until the khatmah restarts.
 23. **A member is behind when the khatmah closes:** the khatmah closes for the group on schedule, they are marked as not completed, and the admin's restart returns everyone to page 1.
 

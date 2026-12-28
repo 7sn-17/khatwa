@@ -34,6 +34,11 @@ abstract class DailyAssignment with _$DailyAssignment {
     // Null on a row the server did not send a due range for.
     int? dueStartPage,
     int? dueEndPage,
+    // The reader's current page for today's pending assignment: set by the
+    // server on every live page shown and moves both ways (backward navigation
+    // included). Null before any live page was recorded; the card then starts
+    // at start_page without treating it as already-read.
+    int? currentPage,
   }) = _DailyAssignment;
 
   /// Decodes a `daily_assignments` row.

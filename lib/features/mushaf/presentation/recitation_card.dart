@@ -222,8 +222,10 @@ class _Card extends StatelessWidget {
         ? names[chapter - 1]
         : '';
     final ayah = state.location?.split(':').last;
-    final reference = ayah == null ? surahName : '$surahName $ayah';
-    final reciterLine = state.reciter?.style?.trim() ?? '';
+    final title = state.preparing ? l10n.listenPreparing : surahName;
+    final ayahLabel = state.preparing || ayah == null
+        ? null
+        : l10n.recitationAyahLabel(ayah);
     return ReaderGlass(
       theme: theme,
       radius: 24,
@@ -247,7 +249,7 @@ class _Card extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: active.withValues(alpha: 0.24)),
                   ),
-                  child: Icon(Lu.waves, size: 17, color: active),
+                  child: Icon(LucideIcons.headphones, size: 17, color: active),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -256,22 +258,25 @@ class _Card extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(
-                        state.preparing ? l10n.listenPreparing : reference,
+                        title,
+                        key: const ValueKey<String>('recitationSurahName'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: KhatwaText.rowTitle(
                           fg,
                         ).copyWith(fontSize: 14.5, fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        reciterLine.isEmpty
-                            ? (state.reciter?.label ?? '')
-                            : reciterLine,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KhatwaText.meta(muted).copyWith(fontSize: 11.5),
-                      ),
+                      if (ayahLabel != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          ayahLabel,
+                          key: const ValueKey<String>('recitationAyahNumber'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KhatwaText.meta(muted)
+                              .copyWith(fontSize: 11.5),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -287,7 +292,8 @@ class _Card extends StatelessWidget {
             ),
           ),
           // The reciter is a control of its own: one full-width named pill
-          // with the microphone, the reader's name and a chevron.
+          // with the listen icon on the right, the centered name and the
+          // chevron on the left.
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
             child: _ReciterButton(
@@ -365,14 +371,21 @@ class _ReciterButton extends StatelessWidget {
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(14),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(11, 8, 10, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               child: Row(
                 children: <Widget>[
-                  Icon(Lu.volume2, size: 16, color: color),
+                  Icon(
+                    Lu.volume2,
+                    key: const ValueKey<String>('reciterListenIcon'),
+                    size: 16,
+                    color: color,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       label,
+                      key: const ValueKey<String>('reciterName'),
+                      textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: KhatwaText.rowTitle(
@@ -380,8 +393,13 @@ class _ReciterButton extends StatelessWidget {
                       ).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Icon(Lu.chevronDown, size: 16, color: color),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Lu.chevronLeft,
+                    key: const ValueKey<String>('reciterChevronIcon'),
+                    size: 16,
+                    color: color,
+                  ),
                 ],
               ),
             ),

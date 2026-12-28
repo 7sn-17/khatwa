@@ -294,6 +294,7 @@ class TodayWirdView {
     this.freezeUsed = false,
     this.dueStartPage,
     this.dueEndPage,
+    this.hasLeadingReadPage = false,
   });
 
   final UiGroup group;
@@ -333,7 +334,14 @@ class TodayWirdView {
   final int? dueStartPage;
   final int? dueEndPage;
 
-  int get pageCount => toPage - fromPage + 1;
+  /// A live current page is shown as the range's start (the page already
+  /// reached), so the leading page is excluded from the remaining count.
+  final bool hasLeadingReadPage;
+
+  int get pageCount {
+    final remaining = toPage - fromPage;
+    return hasLeadingReadPage ? (remaining < 0 ? 0 : remaining) : remaining + 1;
+  }
 
   /// The honest portion the card labels, from the server's own range only: an
   /// assignment that starts before today's due portion — or at or before the

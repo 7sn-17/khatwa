@@ -12,7 +12,7 @@ class ReadingActivitySync {
 
   final SharedPreferences _prefs;
   final ReadingActivityRepository _repository;
-  final void Function() _onChanged;
+  final void Function(String? groupId) _onChanged;
 
   static const String _adhkarKey = 'khatwa.reading.adhkar.pending.v1';
   static const String _pagesKey = 'khatwa.reading.pages.pending.v1';
@@ -24,7 +24,7 @@ class ReadingActivitySync {
   Future<void> recordAdhkar(AdhkarItemEvent event) async {
     try {
       await _repository.recordAdhkarItem(event);
-      _onChanged();
+      _onChanged(null);
     } on ReadingActivityRejected {
       // A permanent refusal (too fast / too old) is dropped.
     } on Object {
@@ -46,8 +46,9 @@ class ReadingActivitySync {
       final inserted = await _repository.recordReadingPage(
         assignmentId: assignmentId,
         page: event.page,
+        shownAt: event.shownAt,
       );
-      if (inserted) _onChanged();
+      if (inserted) _onChanged(event.groupId);
     } on ReadingActivityRejected {
       // A permanent refusal is dropped.
     } on Object {
@@ -83,13 +84,13 @@ class ReadingActivitySync {
       }
     }
     await _writeList(_adhkarKey, waiting);
-    if (sent) _onChanged();
+    if (sent) _onChanged(null);
   }
 
   Future<void> _syncPages() async {
     final raw = _readList(_pagesKey);
     final waiting = <Map<String, Object?>>[];
-    var sent = false;
+    final changedGroups = <String?>{};
     for (final item in raw) {
       final event = PageReadEvent.fromJson(item);
       final assignmentId = event.assignmentId;
@@ -101,8 +102,9 @@ class ReadingActivitySync {
         final inserted = await _repository.recordReadingPage(
           assignmentId: assignmentId,
           page: event.page,
+          shownAt: event.shownAt,
         );
-        if (inserted) sent = true;
+        if (inserted) changedGroups.add(event.groupId);
       } on ReadingActivityRejected {
         // Drop permanently refused events.
       } on Object {
@@ -110,7 +112,7 @@ class ReadingActivitySync {
       }
     }
     await _writeList(_pagesKey, waiting);
-    if (sent) _onChanged();
+    changedGroups.forEach(_onChanged);
   }
 
   List<Map<String, Object?>> _readList(String key) {

@@ -190,7 +190,7 @@ begin
   update public.group_members set personal_page_pointer = 32
    where group_id = g and user_id = um;
   perform public.record_mazayada_session(
-    a_today.id, array[33, 33], now(), 'reading-test-mz-2');
+    a_today.id, array[37, 37], now(), 'reading-test-mz-2');
 
   select extra_pages into n from public.bids
    where assignment_id = a_today.id and idempotency_key = 'reading-test-mz-2';

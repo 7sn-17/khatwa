@@ -55,8 +55,7 @@ begin
   -- -----------------------------------------------------------------------
   select array_agg(gen_random_uuid()) into a_ids from generate_series(1, 35);
   select array_agg(gen_random_uuid()) into b_ids from generate_series(1, 5);
-  -- One person reads in both groups, which is what the global aggregate is for.
-  a_ids[2] := b_ids[2];
+  -- One group per member: the two groups have disjoint members.
 
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,

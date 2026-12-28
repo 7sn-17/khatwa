@@ -65,8 +65,7 @@ begin
   insert into public.group_members (group_id, user_id, role) values
     (g1, ug, 'admin'),
     (g1, um, 'member'),
-    (g1, uw, 'member'),
-    (g2, um, 'member');
+    (g1, uw, 'member');
 
   -- =========================================================================
   -- 1. The category is stored exactly, and 'other' only when it is the answer
@@ -80,9 +79,9 @@ begin
   insert into public.zz_repcat_check (name, ok, detail)
   values ('a chosen category is stored exactly', got = 'spam', coalesce(got,'null'));
 
-  -- The admin queue returns the same value, so storing and reading agree.
+  -- The app-admin queue returns the same value, so storing and reading agree.
   perform set_config('request.jwt.claims',
-    json_build_object('sub', ug, 'role', 'authenticated')::text, true);
+    json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   select category into got from public.admin_report_list(g1, 'open') where id = rep;
   insert into public.zz_repcat_check (name, ok, detail)
   values ('the queue shows the stored category, not other',

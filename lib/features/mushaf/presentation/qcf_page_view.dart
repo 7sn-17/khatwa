@@ -1183,33 +1183,63 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   Widget _recitationLayer(RecitationCursor? cursor, SelectionPalette palette) {
     if (cursor == null || _rects.isEmpty) return const SizedBox.shrink();
     final marks = <Widget>[];
-    for (var i = 0; i < _keys.length; i++) {
-      if (_ayahOf[i] != cursor.location) continue;
-      final word = cursor.word;
-      if (word != null) {
+    final word = cursor.word;
+    if (word == null) {
+      // An ayah-by-ayah reciter marks the whole ayah as one continuous wash
+      // per line, never as separate boxes around each word.
+      final byLine = <int, Rect>{};
+      for (var i = 0; i < _keys.length; i++) {
+        if (_ayahOf[i] != cursor.location) continue;
+        final rect = _rects[i];
+        if (rect.isEmpty) continue;
+        final line = _lineOf[i];
+        final existing = byLine[line];
+        byLine[line] = existing == null ? rect : existing.expandToInclude(rect);
+      }
+      for (final rect in byLine.values) {
+        marks.add(
+          Positioned(
+            left: rect.left - 2,
+            top: rect.top - 1.5,
+            width: rect.width + 4,
+            height: rect.height + 3,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.recitation,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    } else {
+      for (var i = 0; i < _keys.length; i++) {
+        if (_ayahOf[i] != cursor.location) continue;
         final index = _wordIndexOf[i];
         // The medallion has no spoken index, and a split ayah's words are
         // counted from the ayah's first word, not the page's.
         if (index < 0 || index + widget.wordOffset != word) continue;
-      }
-      final rect = _rects[i];
-      if (rect.isEmpty) continue;
-      marks.add(
-        Positioned(
-          left: rect.left - 2,
-          top: rect.top - 1.5,
-          width: rect.width + 4,
-          height: rect.height + 3,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.recitation,
-                borderRadius: BorderRadius.circular(4),
+        final rect = _rects[i];
+        if (rect.isEmpty) continue;
+        marks.add(
+          Positioned(
+            left: rect.left - 2,
+            top: rect.top - 1.5,
+            width: rect.width + 4,
+            height: rect.height + 3,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.recitation,
+                  borderRadius: BorderRadius.circular(4),
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
+      }
     }
     if (marks.isEmpty) return const SizedBox.shrink();
     return Positioned.fill(

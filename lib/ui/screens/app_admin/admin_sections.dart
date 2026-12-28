@@ -1512,7 +1512,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                     crossAxisCount: columns,
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
-                    mainAxisExtent: 174,
+                    mainAxisExtent: 196,
                   ),
                   itemCount: page.items.length,
                   itemBuilder: (context, index) {
@@ -1649,6 +1649,20 @@ class _UserCompactCard extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: 2),
+              Text(
+                l10n.adminDashJoinedAt(
+                  '${user.createdAt.day}/${user.createdAt.month}/'
+                  '${user.createdAt.year}',
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 10,
+                  color: t.muted,
+                ),
+              ),
               const Spacer(),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -1821,6 +1835,18 @@ class _UserCard extends StatelessWidget {
                               ),
                             ),
                           ],
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.adminDashJoinedAt(
+                              '${user.createdAt.day}/${user.createdAt.month}/'
+                              '${user.createdAt.year}',
+                            ),
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 11,
+                              color: t.muted,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 6,

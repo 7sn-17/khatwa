@@ -70,6 +70,9 @@ The old `VerifiedOwnerBadge` / `SilverSeal` hand-drawn glyph is removed.
   `verification_badge` notification to the member (migration
   `20261227030000_round3_dense_ranking_and_badge_notice.sql`, sender render
   case added).
-- The verification-badge explanation now opens as a bottom sheet rising from
-  below (`showKhatwaSheet`), with the same content, close X, artwork and
-  wording; only the surface changed (owner feedback on the 1.3.5 beta).
+- The verification-badge explanation opens as a bottom sheet rising from below
+  (`showKhatwaSheet`), with the same content, close X, artwork and wording; only
+  the surface changed (owner feedback on the 1.3.5 beta).
+- **2026-12-28:** the sheet order is badge glyph first, title below it, then
+  meaning. The top-corner close X has vertical padding and `Clip.none` on its
+  stack so it is never clipped at the bottom.

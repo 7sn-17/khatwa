@@ -62,17 +62,16 @@ product to match them.
   **manual verification list** (exact taps in order). Automated bar still
   applies: preflight, analyze, tests, SQL suites.
 - **Release/patch notes are mandatory.** APK release: bump `version: X.Y.Z+N`
-  in `pubspec.yaml`, write Arabic body in `release_notes/ar.txt` (lead line +
-  grouped headings + fixed closing du'a «نسأل الله أن يجعل «خطوة» عوناً لك على
-  وردك، وأن يتقبّل منك.»). OTA patch: short body in
-  `release_notes/patch_ar.txt` (no lead line/closing). **Write for the member:**
-  group under a few short headings each prefixed `•`, no emoji, one or two
-  user-benefit lines per heading, no repetition, no external app/source names
-  (e.g. never name Athkari), no internal/developer detail. Body only — never
-  repeat a «ما الجديد» heading; no internal words (migration/RPC/CI/OTA/Edge
-  Function/database/admin/penalty/code); `tool/check_release_notes.sh` enforces
-  the forbidden list. **Owner approves notes before any publication.** No
-  release/patch without explicit approval.
+  in `pubspec.yaml`, write the Arabic body in `release_notes/ar.txt`; OTA
+  patch: `release_notes/patch_ar.txt`. **Write for the member:** a very short
+  plain introduction of one to three short lines, with no title, no headings,
+  no bullet symbols and no emoji; the introduction is the whole note (no
+  separate lead line, items or closing formula). No repetition, no external
+  app/source names (e.g. never name Athkari), no internal/developer detail.
+  Body only — never repeat a «ما الجديد» heading; no internal words
+  (migration/RPC/CI/OTA/Edge Function/database/admin/penalty/code);
+  `tool/check_release_notes.sh` enforces the forbidden list. **Owner approves
+  notes before any publication.** No release/patch without explicit approval.
 
 ## Commands (where Flutter exists; same as CI)
 ```
@@ -191,10 +190,20 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   only, native Media3 `KhatwaPlaybackService` owns the only player and media
   notification (`addSession` required; fresh `khatwa_media_playback` channel;
   custom prev/next surah commands; no Dart AudioPlayer; no server audio; no
-  caching except member downloads). Whole-reciter download resumes `.part` with
-  Range and trusts the transfer, not catalog sizes; progress counts surahs.
-- **Recitation card:** floating, draggable, position kept; reciter changed by a
-  named button; page wash listens to `RecitationController.cursor` only.
+  caching except member downloads). Ayah-by-ayah reciters use MP3Quran's own
+  `ayah-timings` with the matching audio (Aziz Alili stays on verified QuranCDN
+  timings), so the chosen ayah always starts exactly there. Whole-reciter
+  download resumes `.part` with Range and trusts the transfer, not catalog
+  sizes; progress counts surahs.
+- **Recitation card:** floating, draggable, position kept; header shows the
+  surah on the right and ayah number beneath it with a Lucide headphones circle
+  (no repeated reciter name); named pill (RTL: listen icon right, centered
+  name, chevron left); only the last chosen reciter id is persisted
+  in `mushaf.recitation.reciter` (never a verse/location; a new verse always
+  seeks to itself and ignores stale old ticks); word-timed reciters keep the
+  last word through pauses instead of flashing the whole ayah, while
+  ayah-timed reciters use a continuous per-line wash; page wash listens to
+  `RecitationController.cursor` only.
 - **Reader search:** `parseMushafQuery` handles words, surah name/number, ayah
   references (folded Arabic/Latin digits, hamza/ta marbuta), juz, page; one
   direct-result card. Search field lives in the tab; `الأجزاء` is the only road
@@ -356,7 +365,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   (`patch_banner.dart`, `update_dialog.dart`, `whats_new_dialog.dart`) restyle
   freely, never logic. See `docs/adhkar-screen.md` → dialog sizing.
 - **Badge explanation:** every badge shown anywhere in the app (Statistics 16-badge grid, profile/member earned grids, celebration) is tappable and opens `BadgeInfoDialog`: artwork, meaning, how-to-earn text, earned/locked state and (when the server provides a target) real progress + remaining. Badge definitions carry `howTo`; no dead badge taps.
-- **Verification badges:** three SVG assets under `assets/verification_badges/` rendered via `flutter_svg`; gray/blue are verbatim, gold is flattened to flat `#D9A514` like gray/blue (no gradient/shadow, check stays a transparent cut-out). Gold = app owner (`profiles.is_verified_owner`, server-owned; `verified_owner()` kept for old builds), gray = admin/moderator, blue = verified/tier. `profiles.verification_badge` (`none`/`gray`/`blue`) is protected by trigger; `verified_badges()` returns the effective map (gold precedence); `admin_set_verification_badge` is app-admin-only, refuses gold, audits `verification_badge_set`, and enqueues a `verification_badge` notification (inbox + phone push) when a member's badge changes. `VerificationBadge` sits beside member names everywhere; tapping opens a compact bottom sheet with a top-corner close X (no bottom button), badge art and short Twitter-style meaning (gold «مالك التطبيق ومطوّره», gray «فريق الإدارة», blue «شارة توثيق», never mentioning automatic/manual assignment). Admin users expanded row has gray/blue toggles (owner shows gold, not togglable). Achievement badges are separate.
+- **Verification badges:** three SVG assets under `assets/verification_badges/` rendered via `flutter_svg`; gray/blue are verbatim, gold is flattened to flat `#D9A514` like gray/blue (no gradient/shadow, check stays a transparent cut-out). Gold = app owner (`profiles.is_verified_owner`, server-owned; `verified_owner()` kept for old builds), gray = admin/moderator, blue = verified/tier. `profiles.verification_badge` (`none`/`gray`/`blue`) is protected by trigger; `verified_badges()` returns the effective map (gold precedence); `admin_set_verification_badge` is app-admin-only, refuses gold, audits `verification_badge_set`, and enqueues a `verification_badge` notification (inbox + phone push) when a member's badge changes. `VerificationBadge` sits beside member names everywhere; tapping opens a compact bottom sheet with a top-corner close X (no bottom button; X has padding/Clip.none so it is never clipped), badge glyph first, title below it, then short Twitter-style meaning (gold «مالك التطبيق ومطوّره», gray «فريق الإدارة», blue «شارة توثيق», never mentioning automatic/manual assignment). Admin users expanded row has gray/blue toggles (owner shows gold, not togglable). Achievement badges are separate.
 - **Prayer widgets tap:** single tap refreshes the widget immediately and shows the basic system toast «جاري التحديث» after the double-tap window; a second tap within 380ms opens the prayer screen and cancels the pending toast.
 - **Prayer share image:** compact 1080×1180 offline PNG with date/Hijri/location (location-pin icon kept) and a compact times panel: time on the left, prayer name flush right, no prayer glyph discs; smaller unified QR badge at the bottom; still image-only and verified complete before sharing.
 - **Overlays/effects:** `blurEffectsProvider` (default on) gates toast shadow/
@@ -386,6 +395,29 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   before OS dialog; `PermissionPromptStore`; never prompt silently in
   `firebase_bootstrap`; settings/reminders only report. «توفير الطاقة» card
   hides when Android reports battery exemption (read on open/resume).
+- **One-group UI (2026-12-28, device-test round):** Today's wird card has
+  **no** group-selector pill; it is shorter with a resized arc and shows the
+  surah name in gold beside the count (e.g. «البقرة · 70 صفحات»). Groups tab
+  restores the original title row with the plus (create) and hash (join by
+  code) icons, the search bar directly under the title with a compact gap to
+  the first section (same with or without a group), then «مجموعتي» (name/
+  members/wird progress, absent with no heading when groupless), then
+  «مجموعات يمكنك الانضمام إليها», then a polished green bottom card with a
+  centered group icon and the clear line «إن كنت تبحث عن مجموعة ولم تجدها،
+  اضغط على الرمز وأدخل الكود، أو أنشئ مجموعة.» above two side-by-side buttons
+  for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group card progress
+  percentage is always labelled «14% من الختمة» (and the statistics group row
+  is labelled the same; existing group-screen/admin labels stay).
+  Confirmation modal buttons match the Edit Name dialog buttons
+  (soft `TextButton` cancel, emerald `ElevatedButton` confirm, radius 16,
+  minHeight 48, 15/w700, maxLines 2); «حسناً» in the refusal matches the same
+  button shape. Joining/creating while in a group shows
+  `showLeaveCurrentGroupConfirm` (concise centred popup: auto-leave line +
+  «صفحاتك ونقاطك وسلسلتك سوف تبقى معك.» + تأكيد/إلغاء); ahead-of-group refusal
+  shows the distinct danger `showAheadBlockedDialog` with reason and one
+  «حسناً» button. About has six feature cards (original four + adhkar + prayer
+  times) in the same tile design. `AdhkarTodayCard` vertical padding is 12
+  top/bottom (18 for in-progress bottom) while the 18 sides are unchanged.
 - **Today/Adhkar/stat cards:** emerald `AdhkarTodayCard` replaces week strip.
   `wird_actions.dart` owns `WirdCardState`/`WirdActionBlock` for Today and group
   الورد; server day total only; side-by-side pending-bid row measured with
@@ -403,7 +435,9 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   اليوم»; podium names via `KhatwaFitName` (min 10px, up to 2 lines, ellipsis
   last resort); the only gold «أنت» badge is inside the in-flow «ترتيبك» card
   (never on the podium or under the chips); ties at 1st/2nd/3rd use avatars-only
-  steps with balanced avatar heights and the same tied sheet; Ranking V2 podium
+  steps with balanced avatar heights and the same tied sheet, and **any tie of
+  two or more** (including exactly two) opens that sheet on tapping the tied
+  step/avatars; Ranking V2 podium
   for any non-empty board,
   unit word+icon, finite rise + few subtle twinkling stars (reduce-motion
   static); flat period pill; my-rank card in-flow emerald radius 18 avatar 44
@@ -514,9 +548,26 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `md5(member||Damascus day)` pruned on create; admin actions appended to
   `app_admin_actions`; panel/tools built only for app admin.
 - **Admin totals adjustment** (`docs/reports-penalties.md`): `admin_adjust_user_totals` (app admin only, global, reason + audit) adjusts lifetime pages/points up or down; page reductions delete newest credited pages and recompute (optional automatic points or preserve/explicit points), additions/points-only changes are durable `member_adjustments` rows folded into totals/rankings/balance/sources; reset clears them.
-- **Reports** (`docs/reports-penalties.md`): `report_member` → `group_reports`
-  → `review_report` (`dismissed`/`reviewed`/`actioned`); no escalation/app-admin
-  report queue; only member-limit requests reach app admin. `profiles.
+- **Reports** (`docs/reports-penalties.md`): **application-administration
+  only** (owner, 2026-12-28). `report_member` and `report_user_global` notify
+  every `profiles.is_app_admin` via `notifications_log` type `report_received`
+  (push-enabled inbox+phone notice; tapping the phone notice opens the reports
+  desk); group admins have no report queue/surface and receive no report
+  notices.
+  App-admin RPCs `admin_report_list` / `admin_report_resolve` /
+  `admin_report_delete` (audited `report_deleted`, unlinks `penalties.report_id`,
+  removes that report's `report_received` rows) serve group + global reports.
+  Report form asks only reason + details (classification dropdown removed;
+  server keeps the compatible `'other'` bucket and still accepts old clients'
+  five categories); form copy names «إدارة التطبيق». Penalty designer offers
+  varied sanctions; `pages_reset` calls `admin_reset_user_pages`,
+  `points_deduction` with `params.amount` deducts durably via
+  `admin_adjust_user_totals` (legacy empty params resets), `streak_reset`
+  zeroes `streaks`/`user_progress`/`group_members`, and penalty notices carry
+  type/amount/preset/ends_at. `member_profile_summary` returns `member_group`
+  only to app admins (the profile Group row is app-admin only, never the
+  member's own profile); `admin_users_list` orders by auth account creation
+  (join date, never last sign-in). `profiles.
   is_app_admin` console-only (grant excludes, BEFORE UPDATE trigger refuses
   non-privileged); every app-admin RPC forbidden guard + append
   `app_admin_actions` (insert-only). Account deletion two steps: RPC removes
@@ -524,7 +575,12 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `delete-account` Edge Function removes auth user; RPC refuses self/other app
   admin. Group admin writes: `warn_member` one member, `send_group_announcement`
   all current members max 2/Damascus day/group; bodies required/sanitized
-  server-side; insert-only; no extra job/poll/Realtime.
+  server-side; insert-only; no extra job/poll/Realtime. Warnings queue
+  `app_warning`; broadcasts queue `app_announcement` (sent in-app) or
+  `app_broadcast_push` (pending push) — both rendered + inbox fallback by
+  `send-notifications` v30. Create Group privacy has **no default**: the three
+  choices (public / private by invite code / private by approval) start
+  unselected and one is mandatory before creating.
 - **Sanctions:** server preset only (`mute` 24h/7d, `group_ban` 7d/30d,
   `app_ban`/`suspend` 7d/30d) via `sanction_preset_interval`; client `p_ends_at`
   refused `preset_required`; no automatic escalation; `suspend` enforced by
@@ -561,6 +617,33 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
 - **Suggestions/reports/sanctions:** see above.
 
 ## Logic that is load-bearing
+- **One group per user (2026-12-28, `docs/one-group-system.md`):** a member
+  belongs to exactly one active group; pages read, points, streak, completed
+  khatmas and the personal pointer (`user_progress.page_pointer`,
+  `personal_streak`, `cycle_id`) are the member's own and survive leaving,
+  joining, migration and group deletion. Creating/joining while in a group
+  leaves the old one atomically (admin → oldest remaining member + notified;
+  sole member → group deleted); ahead of every target member/bid is refused
+  server-side (`ahead_of_group:USER:GROUP`) with a bidder exception; the
+  unique partial index `group_members_one_active_per_user_idx` backs it. Joining
+  a group ahead owes the full backlog from the pointer (no cap); backlog/late
+  pages count in the pages total/ranking but earn **no points** (due-only
+  points). The displayed backlog start (`daily_assignments.current_page`, with
+  `start_page` mirrored for compatibility) follows the reader's current page
+  **both ways** (turning backward moves it back; offline older shown_at never
+  overwrites newer); the personal pointer (`user_progress.page_pointer` /
+  `group_members.personal_page_pointer`) is the furthest legitimately reached
+  page and never regresses on sync, migration or group edits (admin reset,
+  undo and new-cycle restart are explicit exceptions). Every settled page turn
+  records live immediately (the opening page still waits 5s) and invalidates
+  Today/group surfaces through the event's group id. `page_reads`/
+  `page_credits` are cycle-keyed and claimed before page_reads: no double
+  credit across a transfer, bid exception or re-read, while `restart_khatmah`
+  issues a new cycle so the new khatmah's pages count as new reading (604 + 5
+  = 609) and hands out page 1 today when none exists. `migrate_to_one_group()`
+  is idempotent and keeps each multi-group user in the last group where they
+  finished a wird (else oldest joined), reporting counts; tests
+  `one_group_system.sql`, `one_group_migration.sql`, `device_test_fixes.sql`.
 - **Group roles:** one owner + any admins; `role` owner/admin/member;
   `is_group_admin` = owner/admin; `is_group_owner` = owner; one owner partial
   unique index; `groups.admin_id` kept equal to owner by triggers; promote/
@@ -592,9 +675,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   2026-12-25 use:
   - **Wird:** 2 points per **due** page up to 20 (cap 40; no completion bonus
     since owner removed it 2026-12-26 evening). Completion still unlocks extra
-    and streak points; adhkar still count while unfinished. Backlog pages count
-    in the pages total (capped 60/day) but earn **0 points**. **Extra:** 1/counted
-    page up to 30. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
+    and streak points; adhkar still count while unfinished. Backlog/late pages
+    count in the pages total (capped 60/day) but earn **0 points**; points use
+    only the due portion (or the member's own next pages when ahead). **Extra:**
+    1/counted page up to 30. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
     half 5; sleep or prayer group 5 once daily (cap 25). **Streak:** unlimited,
     sublinear `ceil(sqrt(streak days))` on wird completion day (never flat
     1/day). **Rewards:** +15 full week (7/7 Friday), +100 completed khatmah.
@@ -604,9 +688,11 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     before-noon/first-three bonus.
   - **Integrity (V3 + live reading):** completing/marking the wird and
     completing a bid credit their pages immediately, however the member read;
-    `record_reading_page(assignment, page)` records a page only after the
-    reader dwells five continuous seconds on it (live `page_reads.is_live`) so
-    pages and due-page points move before completion; a live page outside the
+    `record_reading_page(assignment, page, shown_at)` records every settled
+    page turn immediately (the opening page still waits five continuous
+    seconds) and claims `page_credits` first so a page is never double-counted
+    in the cycle; live pages and due-page points move before completion; a live
+    page outside the
     assignment range counts as an extra page on the pages board/ranking and is
     not deleted when turning back; undo keeps live pages and drops
     completion-credited pages; finishing still credits the full assignment
@@ -682,12 +768,15 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `current_group_page` is reached; every pointer seed parks one before start
   (`create_group` defaulted 4th arg `p_start_page`; `join_group_core`) because
   pointer 0 in group starting at 22 re-offers 1–21 as backlog (reported 1→26
-  instead of 22→26). Moving start page re-bases same transaction: parked member
-  moves, past reader keeps reading, nobody behind forward move; pending rows and
-  `start_pointer` follow, settled never; `restart_khatmah` returns start to 1;
+  instead of 22→26), except a joiner with existing personal progress keeps it
+  and gets the full backlog to the group's wird end. Moving start page re-bases
+  same transaction: parked member moves, past reader keeps reading, nobody
+  behind forward move; pending rows and `start_pointer` follow, settled never;
+  `restart_khatmah` returns start to 1, resets pointers, issues a fresh reading
+  cycle and creates today's page-1 assignment when none exists;
   `repair_khatmah_start_pointers()` idempotent one-time fix only lifts pointer
   below khatmah or parks with no completed wird/bid/reset behind it. Prove with
-  `supabase/tests/batch_13_*`.
+  `supabase/tests/batch_13_*`, `one_group_system.sql`.
 
 ## No-Action Register (already built — extend, don't rebuild)
 - Backend schema/RLS/RPCs (extend via migration only).

@@ -482,6 +482,8 @@
   "listenPreparing": "Preparing the recitation…",
   "listenFailed": "The recitation could not be played right now.",
   "reciters": "Reciters",
+  "recitationAyahLabel": "Ayah {ayah}",
+  "@recitationAyahLabel": {"placeholders":{"ayah":{"type":"String"}}},
   "reciterHint": "Choose a reciter; the recitation starts at the selected ayah and carries on.",
   "reciterWordByWord": "Word by word",
   "reciterAyahByAyah": "Ayah by ayah",
@@ -1226,14 +1228,14 @@
   "bidPendingToday": "+{pages} صفحات — لم تُنهَ بعد",
   "lastActivityLabel": "آخر نشاط",
   "reportAboutTitle": "إبلاغ عن ⁨{name}⁩؟",
-  "reportAboutMessage": "سيصل بلاغك إلى إدارة خطوة بسرية، ولن يعرف ⁨{name}⁩ أنك أبلغت عنه.",
+  "reportAboutMessage": "سيصل بلاغك إلى إدارة التطبيق بسرية، ولن يعرف ⁨{name}⁩ أنك أبلغت عنه.",
   "reportConfirmLabel": "نعم، إبلاغ",
   "reportSentTitle": "تم إرسال البلاغ",
-  "reportSentMessage": "سيُراجع بلاغك عن ⁨{name}⁩ بسرية تامة، ولن يعرف أنك أبلغت عنه.",
+  "reportSentMessage": "سيُراجع فريق إدارة التطبيق بلاغك عن ⁨{name}⁩ بسرية تامة، ولن يعرف أنك أبلغت عنه.",
   "reportMemberAction": "Report this member",
   "reportLimitMessage": "بلغتَ حدّ الإبلاغات المسموح به في اليوم. جرّب غداً.",
   "globalReportNoGroup": "بلا مجموعة",
-  "globalReportHint": "سيصل بلاغك إلى إدارة خطوة وحدها، ولن يعرف العضو أنك أبلغت عنه.",
+  "globalReportHint": "سيصل بلاغك إلى إدارة التطبيق وحدها، ولن يعرف العضو أنك أبلغت عنه.",
   "blockAboutTitle": "حظر ⁨{name}⁩؟",
   "blockAboutMessage": "لن تصلك إشعاراته بعد الآن، ويمكنك إلغاء الحظر لاحقاً.",
   "blockConfirmLabel": "نعم، حظر",
@@ -2016,6 +2018,8 @@
       }
     }
   },
+  "privacySelectHint": "اختر طريقة انضمام الأعضاء إلى المجموعة.",
+  "privacySelectRequired": "اختر خصوصية المجموعة أولاً.",
   "privacyPublicHint": "مجموعة عامة تظهر في البحث، ويمكنك تغييرها لاحقاً من إعدادات المجموعة.",
   "privacyPublicNote": "ستظهر مجموعتك في البحث، وطلبات الانضمام تصلك للموافقة.",
   "privacyByCodeHint": "مجموعة خاصة — الانضمام بكود دعوة فقط، ويمكنك تغييرها لاحقاً من إعدادات المجموعة.",
@@ -2307,7 +2311,7 @@
       }
     }
   },
-  "reportFormMessage": "سيصل بلاغك إلى مشرف المجموعة بسرية، ولن يعرف ⁨{name}⁩ أنك أبلغت عنه.",
+  "reportFormMessage": "سيصل بلاغك إلى إدارة التطبيق بسرية، ولن يعرف ⁨{name}⁩ أنك أبلغت عنه.",
   "@reportFormMessage": {
     "placeholders": {
       "name": {
@@ -2575,6 +2579,8 @@
   "notifKindReferral": "Invitations",
   "notifKindAlert": "تنبيه",
   "notifKindWarning": "تحذير",
+  "notifKindPenalty": "عقوبة",
+  "notifKindReport": "بلاغ",
   "notifKindAnnouncement": "إعلان",
   "notifJustNow": "الآن",
   "notifMinutesAgo": "{count, plural, one{قبل دقيقة} two{قبل دقيقتين} few{قبل {count} دقائق} many{قبل {count} دقيقة} other{قبل {count} دقيقة}}",
@@ -3704,5 +3710,59 @@
   "rankTiedTitle": "Tied at rank {place}",
   "@rankTiedTitle": {"placeholders":{"place":{"type":"int"}}},
   "rankTiedHint": "Tap a member to open their profile",
-  "notifKindVerification": "Verification"
+  "notifKindVerification": "Verification",
+  "myGroupSection": "My group",
+  "groupsCanJoinSection": "Groups you can join",
+  "createPrivateGroup": "Create a private group",
+  "joinWithCode": "Join with a code",
+  "groupActionsHint": "If you are looking for a group and did not find it, tap the code and enter it, or create a group.",
+  "joinConfirmTitle": "Join «{group}»",
+  "@joinConfirmTitle": {"placeholders":{"group":{"type":"String"}}},
+  "createNewGroupTitle": "Create a new group",
+  "leaveCurrentGroupLine": "You will automatically leave «{group}».",
+  "@leaveCurrentGroupLine": {"placeholders":{"group":{"type":"String"}}},
+  "progressStaysLine": "Your pages, points and streak will stay with you.",
+  "cannotJoinTitle": "You cannot join",
+  "aheadOfGroupReason": "You are ahead of this group: you have reached page {userPage}, while the group is at page {groupPage}.",
+  "@aheadOfGroupReason": {"placeholders":{"userPage":{"type":"int"},"groupPage":{"type":"int"}}},
+  "okLabel": "OK",
+  "errorAheadOfGroup": "You are ahead of this group.",
+  "aboutFeatureAdhkarTitle": "Adhkar and duas",
+  "aboutFeatureAdhkarDetail": "Morning and evening adhkar and daily duas.",
+  "aboutFeaturePrayerTitle": "Prayer times",
+  "aboutFeaturePrayerDetail": "Daily prayer times and their reminders."
+  ,"reportAdminRecipient": "إدارة التطبيق"
+  ,"reportsTabReports": "البلاغات"
+  ,"reportsTabPenalties": "العقوبات"
+  ,"reportsSubtitleAdmin": "بلاغات المستخدمين والعقوبات الصادرة عن إدارة التطبيق."
+  ,"reportsGlobalBadge": "بلاغ عام"
+  ,"reportDeleteAction": "حذف البلاغ"
+  ,"reportDeleteTitle": "حذف البلاغ من السجل؟"
+  ,"reportDeleteMessage": "سيُحذف هذا البلاغ نهائياً من سجل البلاغات."
+  ,"reportDeletedToast": "حُذف البلاغ."
+  ,"penaltiesActiveOnly": "السارية"
+  ,"penaltiesAll": "الكل"
+  ,"penaltyDialogTypeLabel": "نوع الإجراء"
+  ,"penaltyWarningDesc": "تنبيه رسمي يصل للعضو دون تقييد حسابه."
+  ,"penaltyMuteDesc": "يمنع العضو من إرسال التشجيع خلال المدة المحددة."
+  ,"penaltyPointsDesc": "خصم عدد محدد من نقاط العضو."
+  ,"penaltyPagesDesc": "إعادة تقدّم قراءة العضو إلى بداية الورد الحالي."
+  ,"penaltyStreakDesc": "تصفير سلسلة العضو الحالية."
+  ,"penaltyGroupBanDesc": "حظر العضو من مجموعته الحالية."
+  ,"penaltyAppBanDesc": "حظر حساب العضو من استخدام التطبيق."
+  ,"penaltySuspendDesc": "إيقاف مؤقت يمنع العضو من التفاعل خلال المدة."
+  ,"penaltyAmountLabel": "مقدار الخصم"
+  ,"penaltyAmount10": "10 نقاط"
+  ,"penaltyAmount25": "25 نقطة"
+  ,"penaltyAmount50": "50 نقطة"
+  ,"penaltyAmount100": "100 نقطة"
+  ,"penaltyAppBan": "حظر من التطبيق"
+  ,"penaltySuspend": "إيقاف مؤقت"
+  ,"penaltySelectedSummary": "ملخص الإجراء"
+  ,"penaltyScopeLabel": "نطاق العقوبة"
+  ,"penaltyTargetLabel": "العضو المستهدف"
+  ,"penaltyOpenProfile": "عرض الملف الشخصي"
+  ,"profileGroupLabel": "المجموعة"
+  ,"adminDashJoinedAt": "انضم في {date}"
+  ,"@adminDashJoinedAt": {"placeholders":{"date":{"type":"String"}}}
 }

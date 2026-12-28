@@ -140,11 +140,16 @@ class ReadingActivityRepository {
   Future<bool> recordReadingPage({
     required String assignmentId,
     required int page,
+    DateTime? shownAt,
   }) async {
     try {
       final result = await SupabaseService.client.rpc<Object?>(
         'record_reading_page',
-        params: <String, Object?>{'p_assignment': assignmentId, 'p_page': page},
+        params: <String, Object?>{
+          'p_assignment': assignmentId,
+          'p_page': page,
+          if (shownAt != null) 'p_seen_at': shownAt.toUtc().toIso8601String(),
+        },
       );
       return result == true;
     } on PostgrestException catch (error) {

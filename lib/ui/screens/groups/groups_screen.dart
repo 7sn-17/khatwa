@@ -17,6 +17,7 @@ import 'package:khatwa/ui/widgets/code_input.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/group_membership_dialogs.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -92,6 +93,7 @@ String _joinError(AppLocalizations l10n, GroupError error) => switch (error) {
   GroupError.groupFull => l10n.errorGroupFull,
   GroupError.tooManyGroups => l10n.errorTooManyGroups,
   GroupError.tooManyAdminGroups => l10n.errorTooManyAdminGroups,
+  GroupError.aheadOfGroup => l10n.errorAheadOfGroup,
   _ => l10n.errorGeneric,
 };
 
@@ -132,6 +134,16 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     if (!_joining.add(group.id)) return;
     setState(() {});
     try {
+      final current = await ref.read(currentGroupProvider.future);
+      if (!mounted) return;
+      if (current != null) {
+        final ok = await showLeaveCurrentGroupConfirm(
+          context,
+          title: l10n.joinConfirmTitle(isolateName(group.name)),
+          currentGroupName: current.name,
+        );
+        if (!ok || !mounted) return;
+      }
       final joined = await ref
           .read(myGroupsProvider.notifier)
           .joinPublic(group.id);
@@ -146,6 +158,14 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       );
     } on GroupException catch (error) {
       if (!mounted) return;
+      if (error.error == GroupError.aheadOfGroup) {
+        await showAheadBlockedDialog(
+          context,
+          userPage: error.userPage ?? 0,
+          groupPage: error.groupPage ?? 0,
+        );
+        return;
+      }
       KhatwaToast.show(
         context,
         title: _joinError(l10n, error.error),
@@ -404,6 +424,25 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
 
     // One paged discovery call; the cards are filtered from it locally.
     final groups = ref.watch(publicGroupsProvider);
+    final myGroups = ref.watch(myGroupsProvider).value ?? const [];
+    final counts = ref.watch(groupsTodayProvider).value ?? const [];
+    UiGroup? mine;
+    if (myGroups.isNotEmpty) {
+      final group = myGroups.first;
+      var memberCount = group.memberCount;
+      var doneCount = 0;
+      for (final row in counts) {
+        if (row.groupId != group.id) continue;
+        memberCount = row.memberCount;
+        doneCount = row.doneCount;
+        break;
+      }
+      mine = uiGroup(
+        group: group,
+        memberCount: memberCount,
+        doneCount: doneCount,
+      );
+    }
     // The caller's own live join requests: one small read for the whole tab,
     // never one per card. A card that carries one shows the waiting state; the
     // state is the server's, not a local flag set when the join was attempted.
@@ -416,6 +455,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     final rows = groups.value;
     if (rows != null) {
       for (final group in rows) {
+        if (group.isMember) continue;
         if (_query.isEmpty || group.name.contains(_query)) {
           visible.add(uiPublicGroup(group));
         }
@@ -429,9 +469,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       child: ListView(
         controller: widget.scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        // HTML `.view` padding: 16px sides, 122px bottom so the last
-        // card never slides under the floating bottom nav, plus the
-        // status-bar inset so the title clears the system bar.
         padding: EdgeInsets.fromLTRB(
           16,
           16 + MediaQuery.paddingOf(context).top,
@@ -439,7 +476,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
           122,
         ),
         children: <Widget>[
-          // Subhead: 24px title + hash (join) and plus (create) icon buttons.
           Row(
             children: <Widget>[
               Expanded(
@@ -447,9 +483,6 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   l10n.groups,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontSize: 24,
-                    // Pinned to the ink token: in dark mode the title
-                    // must stay #E7F0EC on #0B1513 — never a dimmed or
-                    // seed-derived colour.
                     color: isDark
                         ? KhatwaColors.darkInk
                         : KhatwaColors.lightInk,
@@ -477,12 +510,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               ),
             ],
           ),
-          // Search box (HTML .searchbox): 10px top, 16px bottom.
-          // Shared KhatwaSearchField — the icon + hint midline is
-          // built into that widget once (see its doc); do not build
-          // another TextField here.
           Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
             child: KhatwaSearchField(
               controller: _searchController,
               hintText: l10n.searchPublicGroupsHint,
@@ -493,9 +522,23 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               showClearButton: true,
             ),
           ),
-          // Search results cross-fade (150ms) when the result count
-          // changes — the HTML re-renders instantly; this is the
-          // "almost identical but better" native touch.
+          if (mine case final myGroup?) ...<Widget>[
+            _SectionHeader(label: l10n.myGroupSection, top: 8),
+            _MyGroupCard(
+              group: myGroup,
+              onTap: () => unawaited(
+                _openGroup(
+                  myGroup.id,
+                  memberCount: myGroup.memberCount,
+                  doneCount: myGroup.doneCount,
+                ),
+              ),
+            ),
+          ],
+          _SectionHeader(
+            label: l10n.groupsCanJoinSection,
+            top: mine == null ? 8 : 18,
+          ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 150),
             transitionBuilder: (child, animation) {
@@ -509,6 +552,11 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               failed: groups.hasError && !groups.hasValue,
               muted: muted,
             ),
+          ),
+          const SizedBox(height: 18),
+          _GroupActionsCard(
+            onCreate: _openCreateGroup,
+            onJoinByCode: _openJoinSheet,
           ),
         ],
       ),
@@ -581,17 +629,19 @@ class _EntranceState extends State<_Entrance>
     vsync: this,
     duration: const Duration(milliseconds: 250),
   );
+  Timer? _delayTimer;
 
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(widget.delay, () {
+    _delayTimer = Timer(widget.delay, () {
       if (mounted) _controller.forward();
     });
   }
 
   @override
   void dispose() {
+    _delayTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -615,10 +665,136 @@ class _EntranceState extends State<_Entrance>
   }
 }
 
+/// Small section label above «مجموعتي» and the joinable list.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.label, this.top = 18});
+
+  final String label;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(4, top, 4, 8),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: ink,
+          fontFamily: AppTheme.fontFamily,
+        ),
+      ),
+    );
+  }
+}
+
+/// The caller's own group card at the top of the Groups tab: name, members
+/// and wird progress, tapping opens the group.
+class _MyGroupCard extends StatelessWidget {
+  const _MyGroupCard({required this.group, required this.onTap});
+
+  final UiGroup group;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final soft = isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft;
+    final pri = _pri(isDark);
+    final percent = (group.khatmahPercent * 100).round();
+    return Material(
+      color: Theme.of(context).cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey<String>('myGroupCard'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: <Widget>[
+              GroupTile(
+                color: group.color,
+                colorEnd: group.colorEnd,
+                iconName: group.iconName,
+                pictureUrl: group.pictureUrl,
+                size: 66,
+                radius: 20,
+                iconSize: 32,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      group.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.groupCardMeta(
+                        group.memberCount,
+                        l10n.pagesPerDayText(group.pagesPerDay),
+                      ),
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 13,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: SizedBox(
+                        height: 6,
+                        child: LinearProgressIndicator(
+                          value: group.khatmahPercent,
+                          backgroundColor: soft,
+                          valueColor: AlwaysStoppedAnimation<Color>(pri),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '$percent% ${l10n.khatmahOf}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: pri,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Icon(LucideIcons.chevronLeft, size: 18, color: muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 42px circle header icon button (HTML .iconbtn).
 /// The create button is the filled emerald variant (#groupsAdd).
-/// Press feedback (HTML `.iconbtn:active`): the icon shrinks to
-/// 0.93 while pressed, 130ms, plus the native InkWell ripple.
 class _HeaderIconButton extends StatefulWidget {
   const _HeaderIconButton({
     super.key,
@@ -653,16 +829,11 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
     return SizedBox(
       width: 42,
       height: 42,
-      // Listener (raw pointer events) drives the press scale: it fires
-      // deterministically on pointer down/up, unlike InkWell.onTapDown,
-      // which the Tooltip's long-press recogniser can swallow.
       child: Listener(
         onPointerDown: (_) => _setPressed(true),
         onPointerUp: (_) => _setPressed(false),
         onPointerCancel: (_) => _setPressed(false),
         child: Material(
-          // HTML `#groupsAdd`: background var(--pri) — NOT the
-          // seed-generated ColorScheme.primary.
           color: widget.filled ? _pri(isDark) : Theme.of(context).cardColor,
           shape: CircleBorder(
             side: widget.filled ? BorderSide.none : BorderSide(color: line),
@@ -685,6 +856,185 @@ class _HeaderIconButtonState extends State<_HeaderIconButton> {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Always-at-the-end polished green card with the two primary actions side by
+/// side: create a private group and join by code.
+class _GroupActionsCard extends StatelessWidget {
+  const _GroupActionsCard({required this.onCreate, required this.onJoinByCode});
+
+  final VoidCallback onCreate;
+  final VoidCallback onJoinByCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[
+            Color(0xFF0F8A68),
+            Color(0xFF0B6B52),
+            Color(0xFF063F30),
+          ],
+          stops: <double>[0, 0.52, 1],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.18),
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: KhatwaColors.heroDeep.withValues(
+              alpha: isDark ? 0.30 : 0.20,
+            ),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: <Widget>[
+          PositionedDirectional(
+            end: -28,
+            top: -36,
+            child: Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.07),
+                  width: 20,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    key: const ValueKey<String>('groupActionsIcon'),
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.20),
+                      ),
+                    ),
+                    child: const Icon(
+                      LucideIcons.usersRound,
+                      size: 23,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.groupActionsHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.92),
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Expanded(
+                        child: _ActionButton(
+                          key: const ValueKey<String>(
+                            'createPrivateGroupAction',
+                          ),
+                          icon: LucideIcons.plus,
+                          title: l10n.createPrivateGroup,
+                          onTap: onCreate,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _ActionButton(
+                          key: const ValueKey<String>('joinWithCodeAction'),
+                          icon: LucideIcons.hash,
+                          title: l10n.joinWithCode,
+                          onTap: onJoinByCode,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(icon, size: 22, color: Colors.white),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                  color: Colors.white,
+                  fontFamily: AppTheme.fontFamily,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1135,6 +1485,31 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
       );
       return;
     }
+    final current = await ref.read(currentGroupProvider.future);
+    if (!mounted) return;
+    if (current != null) {
+      String? targetName;
+      try {
+        targetName = await ref
+            .read(groupRepositoryProvider)
+            .previewGroupNameByCode(code);
+      } on Object {
+        if (!mounted) return;
+        setState(() => _error = l10n.errorGeneric);
+        return;
+      }
+      if (!mounted) return;
+      if (targetName == null) {
+        setState(() => _error = l10n.errorInvalidCode);
+        return;
+      }
+      final ok = await showLeaveCurrentGroupConfirm(
+        context,
+        title: l10n.joinConfirmTitle(isolateName(targetName)),
+        currentGroupName: current.name,
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -1167,6 +1542,15 @@ class _JoinByCodeSheetState extends ConsumerState<_JoinByCodeSheet> {
       Navigator.of(context).pop();
     } on GroupException catch (error) {
       if (!mounted) return;
+      if (error.error == GroupError.aheadOfGroup) {
+        setState(() => _busy = false);
+        await showAheadBlockedDialog(
+          context,
+          userPage: error.userPage ?? 0,
+          groupPage: error.groupPage ?? 0,
+        );
+        return;
+      }
       setState(() {
         _busy = false;
         _error = _joinError(l10n, error.error);

@@ -177,60 +177,64 @@ class _VerificationBadgeNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
-              child: Text(
-                _title(l10n, tier),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18.5,
-                  fontWeight: FontWeight.w800,
-                  color: t.ink,
-                  height: 1.35,
-                  fontFamily: AppTheme.fontFamily,
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.topCenter,
+        children: <Widget>[
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Center(child: VerificationBadgeGlyph(tier: tier, size: 88)),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: Text(
+                  _title(l10n, tier),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                    color: t.ink,
+                    height: 1.35,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
                 ),
               ),
-            ),
-            PositionedDirectional(
-              top: 0,
-              end: 0,
-              child: SizedBox(
-                width: 32,
-                height: 32,
-                child: Material(
-                  color: t.soft,
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: Semantics(
-                      button: true,
-                      label: l10n.close,
-                      child: Icon(LucideIcons.x, size: 16, color: t.muted),
-                    ),
+              const SizedBox(height: 10),
+              Text(
+                _detail(l10n, tier),
+                textAlign: TextAlign.center,
+                style: KhatwaText.body(t.muted),
+              ),
+            ],
+          ),
+          PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: SizedBox(
+              width: 32,
+              height: 32,
+              child: Material(
+                color: t.soft,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: Semantics(
+                    button: true,
+                    label: l10n.close,
+                    child: Icon(LucideIcons.x, size: 16, color: t.muted),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Center(child: VerificationBadgeGlyph(tier: tier, size: 88)),
-        const SizedBox(height: 14),
-        Text(
-          _detail(l10n, tier),
-          textAlign: TextAlign.center,
-          style: KhatwaText.body(t.muted),
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

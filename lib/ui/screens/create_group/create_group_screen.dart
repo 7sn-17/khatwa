@@ -14,6 +14,7 @@ import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/group_membership_dialogs.dart';
 import 'package:khatwa/ui/widgets/image_cropper.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -101,7 +102,8 @@ const Color _darkOnPri = Color(0xFF07332B);
 /// * Daily wird: a − / + stepper (1–20), quick choices
 ///   1 / 2 / 3 / 5 / 10, and the gold khatmah estimate.
 /// * Privacy: three clear, always-visible rows (public / invite
-///   code / admin approval) — no morphing card, no hidden option.
+///   code / admin approval) — no morphing card, no hidden option, and no
+///   default: the owner must pick one explicitly before creating.
 /// * Create: flat emerald button; success is the centred `.fx`
 ///   popup with confetti for 2s (no toast), then [onCreated] is
 ///   called and the screen pops.
@@ -127,11 +129,15 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
 
   String _iconName = 'sunrise';
   int _coverIndex = 0;
-  _PrivacyChoice _privacy = _PrivacyChoice.invite;
+
+  /// No privacy is preselected: the owner must choose one of the three
+  /// options explicitly before the group can be created.
+  _PrivacyChoice? _privacy;
   int _pages = 5;
   String? _pictureUrl;
 
   bool _showNameError = false;
+  bool _showPrivacyError = false;
 
   /// Bumped whenever the avatar changes so its pop animation
   /// (HTML `avatarPop`) replays.
@@ -154,8 +160,11 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   /// The server's refusal, shown under the button in one clean sentence.
   String? _error;
 
-  _PrivacyOption _selectedPrivacy(AppLocalizations l10n) =>
-      _privacyOptions(l10n).firstWhere((o) => o.choice == _privacy);
+  _PrivacyOption? _selectedPrivacy(AppLocalizations l10n) {
+    final choice = _privacy;
+    if (choice == null) return null;
+    return _privacyOptions(l10n).firstWhere((o) => o.choice == choice);
+  }
 
   (Color, Color) get _cover => GroupLook.covers[_coverIndex];
 
@@ -246,10 +255,11 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     setState(() => _pages = pages.clamp(1, 20));
   }
 
-  GroupPrivacy get _groupPrivacy => switch (_privacy) {
+  GroupPrivacy? get _groupPrivacy => switch (_privacy) {
     _PrivacyChoice.public => GroupPrivacy.public,
     _PrivacyChoice.invite => GroupPrivacy.privateByCode,
     _PrivacyChoice.approval => GroupPrivacy.privateByApproval,
+    null => null,
   };
 
   /// The success popup's one line, chosen by the privacy the owner picked.
@@ -266,7 +276,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         _createdInviteCode,
       ),
       _PrivacyChoice.approval => l10n.groupCreatedInviteSub(name),
-      _PrivacyChoice.public => l10n.groupCreatedApprovalSub(name),
+      _PrivacyChoice.public || null => l10n.groupCreatedApprovalSub(name),
     };
   }
 
@@ -287,7 +297,24 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
       _nameFocus.requestFocus();
       return;
     }
-    final (type, joinPolicy) = groupTypeAndPolicy(_groupPrivacy);
+    final privacy = _groupPrivacy;
+    if (privacy == null) {
+      setState(() {
+        _showPrivacyError = true;
+        _error = l10n.privacySelectRequired;
+      });
+      return;
+    }
+    final mine = ref.read(myGroupsProvider).value ?? const [];
+    if (mine.isNotEmpty) {
+      final ok = await showLeaveCurrentGroupConfirm(
+        context,
+        title: l10n.createNewGroupTitle,
+        currentGroupName: mine.first.name,
+      );
+      if (!ok || !mounted) return;
+    }
+    final (type, joinPolicy) = groupTypeAndPolicy(privacy);
     setState(() {
       _creating = true;
       _error = null;
@@ -356,6 +383,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         : KhatwaColors.lightBackground;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final selectedPrivacy = _selectedPrivacy(l10n);
 
     return KhatwaBackScope(
       child: Scaffold(
@@ -439,8 +467,13 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                     ),
                     const SizedBox(height: 12),
                     _PrivacyCard(
-                      selected: _selectedPrivacy(l10n),
-                      onSelected: (choice) => setState(() => _privacy = choice),
+                      selected: selectedPrivacy,
+                      showError: _showPrivacyError,
+                      onSelected: (choice) => setState(() {
+                        _privacy = choice;
+                        _showPrivacyError = false;
+                        _error = null;
+                      }),
                       pri: pri,
                       soft: soft,
                       line: line,
@@ -506,19 +539,20 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                           ),
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-                      child: Text(
-                        _selectedPrivacy(l10n).note,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.8,
-                          color: muted,
-                          fontFamily: AppTheme.fontFamily,
+                    if (selectedPrivacy != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+                        child: Text(
+                          selectedPrivacy.note,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.8,
+                            color: muted,
+                            fontFamily: AppTheme.fontFamily,
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -797,7 +831,14 @@ class _IdentityCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           GridView.builder(
+            key: const ValueKey<String>('group-icons-grid'),
             shrinkWrap: true,
+            primary: false,
+            // No inherited MediaQuery padding: without this the nested grid
+            // adds a large empty band above the icons while the colour row
+            // (a Wrap) starts right under its label — the two sections must
+            // keep the same 6px rhythm.
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: GroupLook.icons.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1389,6 +1430,8 @@ class _WirdCard extends StatelessWidget {
           const SizedBox(height: 10),
           GridView.builder(
             shrinkWrap: true,
+            primary: false,
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: _quickPages.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1526,6 +1569,7 @@ class _StepperButton extends StatelessWidget {
 class _PrivacyCard extends StatelessWidget {
   const _PrivacyCard({
     required this.selected,
+    required this.showError,
     required this.onSelected,
     required this.pri,
     required this.soft,
@@ -1536,7 +1580,8 @@ class _PrivacyCard extends StatelessWidget {
     required this.isDark,
   });
 
-  final _PrivacyOption selected;
+  final _PrivacyOption? selected;
+  final bool showError;
   final ValueChanged<_PrivacyChoice> onSelected;
   final Color pri;
   final Color soft;
@@ -1549,6 +1594,7 @@ class _PrivacyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final current = selected;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1572,7 +1618,7 @@ class _PrivacyCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            selected.hint,
+            current?.hint ?? l10n.privacySelectHint,
             style: TextStyle(
               fontSize: 12.5,
               height: 1.7,
@@ -1580,6 +1626,19 @@ class _PrivacyCard extends StatelessWidget {
               fontFamily: AppTheme.fontFamily,
             ),
           ),
+          if (showError) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              l10n.privacySelectRequired,
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.7,
+                fontWeight: FontWeight.w700,
+                color: KhatwaColors.danger,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Column(
             children: <Widget>[
@@ -1594,7 +1653,9 @@ class _PrivacyCard extends StatelessWidget {
                     'privacy-${_privacyOptions(l10n)[i].choice.name}',
                   ),
                   option: _privacyOptions(l10n)[i],
-                  selected: _privacyOptions(l10n)[i].choice == selected.choice,
+                  selected:
+                      current != null &&
+                      _privacyOptions(l10n)[i].choice == current.choice,
                   onTap: () => onSelected(_privacyOptions(l10n)[i].choice),
                   pri: pri,
                   soft: soft,

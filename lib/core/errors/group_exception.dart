@@ -16,6 +16,9 @@ enum GroupError {
   /// The user already administers the maximum of 3 groups.
   tooManyAdminGroups,
 
+  /// The user's personal page is ahead of every member of the target group.
+  aheadOfGroup,
+
   /// The action requires the group admin (the owner or one of their admins).
   notAdmin,
 
@@ -187,10 +190,17 @@ enum GroupError {
 /// Thrown by the group repository; the UI maps [error] to a message.
 class GroupException implements Exception {
   /// Creates a [GroupException] for [error].
-  const GroupException(this.error);
+  const GroupException(this.error, {this.userPage, this.groupPage});
 
   /// The mapped error.
   final GroupError error;
+
+  /// The caller's personal page when [error] is [GroupError.aheadOfGroup].
+  final int? userPage;
+
+  /// The target group's furthest page when [error] is
+  /// [GroupError.aheadOfGroup].
+  final int? groupPage;
 
   @override
   String toString() => 'GroupException(${error.name})';

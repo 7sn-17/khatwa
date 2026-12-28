@@ -17,8 +17,8 @@
   the pages board (kept when turning back), while extra points still follow the
   wird-done rule. A completed assignment credits its **full range** (backlog +
   today's due portion) for the pages board, counted once per member/day across
-  groups, capped at 60/day; backlog pages earn 0 points, and points use today's
-  due portion only (2/page up to 20, cap 40 — no completion bonus). Undo keeps
+  groups, capped at 60/day; backlog/late pages earn no points (due-only points:
+  2/page up to 20, cap 40 — no completion bonus). Undo keeps
   live-read pages and drops completion-credited pages. Older completed catch-up days from
   2026-12-25 were repaired by the backlog backfill. A frozen day cannot be completed;
   streak counters stay live on the board without waiting for midnight; the
@@ -135,16 +135,15 @@ and ranking are refreshed by a pull. Nothing polls.
 ## What a page is worth (historical Stage D3 — superseded by Ranking V2/V3 above)
 
 > The formula below is kept as history. Days from 2026-12-25 use Ranking V2/V3
-> above; backlog pages now count like every other page of the completed
-> assignment.
+> above; backlog/late pages count for pages only and earn no points.
 
 `recompute_day_points` writes, for each member-day:
 
 - **10 points a page read** (an assignment's pages plus a bid's extra pages);
 - **+30** for finishing before 12:00 in Damascus;
 - **+50** for a bid completed that day;
-- **0** for backlog pages — the part of an assignment that was owed from a
-  missed day is off `billable`, so reading it earns nothing.
+- Backlog/late pages count on the pages board but earn 0 points (due-only
+  points, owner-confirmed 2026-12-28).
 
 Being first is recorded (`finish_rank`) and shown; it is not scored. A finished
 khatmah is an achievement counted in `khatmah_members`, never points.
@@ -182,8 +181,8 @@ ranking, not to one board's chips. Its first version answered "which board is
 which" and stopped there, so the question the screen actually raises — «من أين
 جاءت هذه النقاط؟» — was left open (owner's report, 2026-12-15). It now opens
 with **the economy itself**, in the order a day happens — each due page of
-today's wird (2 points, up to 20; no completion bonus), backlog pages (counted
-on the pages board only, no points), extra reading (1 point a page, up to 30),
+today's assignment (2 points per page including backlog, up to 20; no
+completion bonus), extra reading (1 point a page, up to 30),
 adhkar (10/10/5, cap 25), unlimited sublinear streak (`ceil(sqrt(days))`), and
 rewards (15 full week, 100 khatmah) — then the five boards
 follow, one heading each, and the tie rule closes the window in its own section.
@@ -276,7 +275,7 @@ consistently in `get_ranking_board`, `my_ranking_position` and
 `snapshot_ranking_places`.
 - Tied podium steps show overlapping avatars only (no names, which cluttered
 the podium); single-member podium steps keep their name and badge. Tapping a
-tied avatar still opens the profile (2) or tied-member sheet (3+).
+tied avatar opens the tied-member sheet for any tie of 2+ (2 included).
 - Visual balance on the podium: second/third avatars sit closer to their name
   (gap lowered) so a tied first step's avatars no longer appear lower than the
   neighbours; tied second/third steps reserve the hidden-name space so they

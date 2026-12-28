@@ -433,13 +433,18 @@ const List<Reciter> kWordReciters = <Reciter>[
 /// The reciters the source timestamps **ayah by ayah**.
 ///
 /// The mark then holds the whole ayah while the voice is inside it, which is
-/// the honest answer — a word is never invented from a pace. Every one of them
-/// carries the ayah's own window for every surah.
+/// the honest answer — a word is never invented from a pace. They stream from
+/// MP3Quran with its own ayah timings (the same recording, so the selected
+/// ayah always starts exactly there); Aziz Alili stays on QuranCDN, whose
+/// timings are verified consistent with his audio.
 const List<Reciter> kAyahReciters = <Reciter>[
   Reciter(
     id: 11,
     name: 'عبد المحسن القاسم',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 65,
+    audioBase: 'https://server8.mp3quran.net/qasm/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'abdul-mohsen-al-qasim.jpeg?v=1782713643544',
@@ -448,6 +453,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 13,
     name: 'سعد الغامدي',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 29,
+    audioBase: 'https://server7.mp3quran.net/s_gmd/',
     photoUrl:
         'https://static.qurancdn.com/images/reciters/16/'
         'saad-al-ghamdi-profile.png',
@@ -456,6 +464,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 14,
     name: 'فارس عباد',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 78,
+    audioBase: 'https://server8.mp3quran.net/frs_a/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'fares-abbad.jpg?v=1780253464799',
@@ -464,12 +475,18 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 17,
     name: 'سهل ياسين',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 31,
+    audioBase: 'https://server6.mp3quran.net/shl/',
     photoUrl: 'https://media.way2quran.com/imgs/sahl-yassin.jpg',
   ),
   Reciter(
     id: 18,
     name: 'صلاح بوخاطر',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 45,
+    audioBase: 'https://server8.mp3quran.net/bu_khtr/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'salah-boukhatir.jpg?v=1780235037871',
@@ -478,6 +495,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 19,
     name: 'أحمد بن علي العجمي',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 5,
+    audioBase: 'https://server10.mp3quran.net/ajm/',
     photoUrl:
         'https://static.qurancdn.com/images/reciters/22/'
         'Ahmed-ibn-Ali-al-Ajmy-profile.png',
@@ -486,6 +506,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 43,
     name: 'صلاح البدير',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 42,
+    audioBase: 'https://server6.mp3quran.net/s_bud/',
     photoUrl: 'https://media.way2quran.com/imgs/salah-al-badir.jpg',
   ),
   Reciter(
@@ -498,6 +521,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 88,
     name: 'مصطفى إسماعيل',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 239,
+    audioBase: 'https://server8.mp3quran.net/mustafa/Almusshaf-Al-Mojawwad/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'mustafa-ismail.jpg?v=1781113959630',
@@ -506,6 +532,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 91,
     name: 'محمد الطبلاوي',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 301,
+    audioBase: 'https://server12.mp3quran.net/tblawi/Al-Mojawwad/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'muhammad-mahmoud-al-tablawi.jpg?v=1781224190335',
@@ -514,12 +543,18 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 104,
     name: 'ناصر القطامي',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 83,
+    audioBase: 'https://server6.mp3quran.net/qtm/',
     photoUrl: 'https://media.way2quran.com/imgs/naser-al-katamy.jpg',
   ),
   Reciter(
     id: 124,
     name: 'عبد الله المطرود',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 57,
+    audioBase: 'https://server8.mp3quran.net/mtrod/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'abdullah-al-matroud.jpg?v=1780249608430',
@@ -528,6 +563,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 126,
     name: 'أحمد نعينع',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 9,
+    audioBase: 'https://server11.mp3quran.net/ahmad_nu/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'ahmed-nainaa.jpg?v=1779908018401',
@@ -536,6 +574,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 127,
     name: 'أكرم العلاقمي',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 10,
+    audioBase: 'https://server9.mp3quran.net/akrm/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'akram-al-alaqmi.jpeg?v=1790975439288',
@@ -544,6 +585,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 128,
     name: 'علي حجاج السويسي',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 75,
+    audioBase: 'https://server9.mp3quran.net/hajjaj/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'ali-hjaj-al-swysy.jpg?v=1788654580086',
@@ -552,12 +596,18 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 129,
     name: 'محمود علي البنا',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 117,
+    audioBase: 'https://server8.mp3quran.net/bna/Almusshaf-Al-Mojawwad/',
     photoUrl: 'https://media.way2quran.com/imgs/mahmoud-ali-al-banna.jpg',
   ),
   Reciter(
     id: 158,
     name: 'عبد الله علي جابر',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 74,
+    audioBase: 'https://server11.mp3quran.net/a_jbr/',
     photoUrl:
         'https://static.qurancdn.com/images/reciters/23/'
         'Abdullah-Ali-Jabir-profile.png',
@@ -566,6 +616,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 159,
     name: 'ماهر المعيقلي',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 125,
+    audioBase: 'https://server12.mp3quran.net/maher/Almusshaf-Al-Mojawwad/',
     photoUrl:
         'https://static.qurancdn.com/images/reciters/25/'
         'Maher-al-Muaiqly-profile.png',
@@ -574,6 +627,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 160,
     name: 'بندر بليلة',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 181,
+    audioBase: 'https://server6.mp3quran.net/balilah/',
     photoUrl:
         'https://static.qurancdn.com/images/reciters/24/'
         'Bandar-Baleela-profile.png',
@@ -582,6 +638,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 162,
     name: 'عبد الله عواد الجهني',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 60,
+    audioBase: 'https://server13.mp3quran.net/jhn/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'abdullah-al-juhani.jpg?v=1777513933129',
@@ -590,6 +649,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 163,
     name: 'عبد الله بصفر',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 58,
+    audioBase: 'https://server6.mp3quran.net/bsfr/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'abdullah-basfar.jpg?v=1778575529796',
@@ -598,6 +660,9 @@ const List<Reciter> kAyahReciters = <Reciter>[
     id: 169,
     name: 'محمد جبريل',
     wordTimings: false,
+    source: ReciterSource.mp3quran,
+    sourceId: 106,
+    audioBase: 'https://server8.mp3quran.net/jbrl/',
     photoUrl:
         'https://media.way2quran.com/imgs/'
         'muhammad-jibril.jpg?v=1782795294626',

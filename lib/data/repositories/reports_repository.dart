@@ -9,13 +9,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// The reports-and-penalties queue's one door to Supabase.
 ///
 /// Thin by design: every method is one RPC and nothing else, because the server
-/// owns the whole contract — who may read a group's queue, who may act on whom,
+/// owns the whole contract — app-admin-only report access, who may act on whom,
 /// the required reason, the effects a penalty applies and the trail it leaves.
 /// This class never decides permission; it carries the server's answer or its
 /// named refusal.
 class ReportsRepository {
-  /// The queue. [groupId] **must** be named by a group admin; an app admin may
-  /// pass null to read every group's.
+  /// The queue — app admin only on the server. [groupId] null reads every group
+  /// (plus global reports); a named group filters to that group.
   ///
   /// [status] filters on the report's own state; null asks for all of them.
   Future<List<AdminReport>> fetchReports({
@@ -43,6 +43,11 @@ class ReportsRepository {
       }),
     ),
   );
+
+  /// Deletes a report from the log (group report or global report) — app
+  /// admin only on the server, audited as `report_deleted`.
+  Future<void> deleteReport(String reportId) =>
+      _rpc('admin_report_delete', <String, Object?>{'p_report': reportId});
 
   /// Records a penalty **and applies it** in the same transaction.
   ///
@@ -122,7 +127,7 @@ class ReportsRepository {
     return ReportError.unknown;
   }
 
-  /// The penalties list. [groupId] is required of a group admin; [activeOnly]
+  /// The penalties list; [groupId] optionally filters one group, [activeOnly]
   /// narrows to what is still in force.
   Future<List<AdminPenalty>> fetchPenalties({
     String? groupId,

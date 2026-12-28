@@ -67,8 +67,7 @@ begin
 
   insert into public.group_members (group_id, user_id, role) values
     (g1, ug, 'admin'),
-    (g1, um, 'member'),
-    (g2, um, 'member');
+    (g1, um, 'member');
 
   update public.groups set current_group_page = 300 where id = g1;
   update public.groups set current_group_page = 50 where id = g2;
@@ -195,8 +194,6 @@ begin
   -- --- Pages ---------------------------------------------------------------
   update public.group_members set personal_page_pointer = 120
    where group_id = g1 and user_id = um;
-  update public.group_members set personal_page_pointer = 120
-   where group_id = g2 and user_id = um;
 
   perform public.admin_reset_user_pages(g1, um, 'group', 'تصفير الصفحات');
 
@@ -205,10 +202,9 @@ begin
   insert into public.zz_reset_check (name, ok, detail)
   values ('pages reset points at the group page', n = 300, n::text);
 
-  select personal_page_pointer into n from public.group_members
-   where group_id = g2 and user_id = um;
+  select count(*) into n from public.group_members where user_id = um;
   insert into public.zz_reset_check (name, ok, detail)
-  values ('the other group keeps its pointer', n = 120, n::text);
+  values ('the member stays in exactly one group', n = 1, n::text);
 
   select count(*) into n from public.member_resets
    where user_id = um and kind = 'pages' and group_id = g1;

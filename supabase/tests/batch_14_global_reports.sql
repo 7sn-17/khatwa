@@ -249,14 +249,21 @@ begin
   values ('the app admin reads it in the one queue, with no group',
     seen = 1, seen::text);
 
-  -- A group admin naming their own group.
+  -- A group admin has no report queue at all — neither their own group nor
+  -- everything. Reports belong to the application administration only.
   perform set_config('request.jwt.claims',
     json_build_object('sub', uo, 'role', 'authenticated')::text, true);
-  select count(*) into seen
-  from public.admin_report_list(g1, null)
-  where id = (r1->>'id')::uuid;
-  insert into public.zz_global_check (name, ok, detail)
-  values ('a group admin''s queue never carries it', seen = 0, seen::text);
+  begin
+    perform * from public.admin_report_list(g1, null);
+    insert into public.zz_global_check (name, ok, detail)
+    values ('a group admin''s own-group queue is refused',
+      false, 'no error');
+  exception when others then
+    get stacked diagnostics got = message_text;
+    insert into public.zz_global_check (name, ok, detail)
+    values ('a group admin''s own-group queue is refused',
+      got = 'forbidden', got);
+  end;
 
   begin
     perform public.admin_report_list(null, null);
@@ -337,6 +344,9 @@ begin
   -- =======================================================================
   -- Clean up
   -- =======================================================================
+  delete from public.notifications_log
+   where user_id in (ua, uo, ub, uc, ud, us, ue, uf)
+      or type = 'report_received';
   delete from public.global_reports
    where reporter_id in (ua, uo, ub, uc, ud, us, ue, uf)
       or reported_id in (ua, uo, ub, uc, ud, us, ue, uf);

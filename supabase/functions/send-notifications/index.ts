@@ -93,6 +93,7 @@ const ISOLATED_KEYS = new Set([
   "name",
   "group",
   "group_name",
+  "reported",
   "reason",
   "message",
   "metric",
@@ -215,6 +216,16 @@ function render(row: PendingRow): { title: string; body: string } {
         title: fill("{name} انضم إلى {group}", d),
         body: fill("{name} صار معكم في المجموعة. رحّبوا به.", d),
       };
+    case "admin_transferred":
+      return {
+        title: fill("أصبحت مشرف «{group}»", d),
+        body: "انتقل الإشراف إليك بعد مغادرة المشرف السابق.",
+      };
+    case "group_migrated":
+      return {
+        title: fill("أصبحت في مجموعة واحدة: «{group}»", d),
+        body: "صفحاتك ونقاطك وسلسلتك كما هي.",
+      };
     case "member_left":
       return {
         title: fill("{name} غادر {group}", d),
@@ -240,11 +251,26 @@ function render(row: PendingRow): { title: string; body: string } {
             title: fill("{name} حُظر في {group}", d),
             body: fill("حظر المدير {name} في هذه المجموعة.", d),
           };
-    case "report_received":
+    case "report_received": {
+      // App-admin only. New rows carry the target's name and the scope; older
+      // pending rows may carry only the group, so both shapes render cleanly.
+      const scope = typeof d.scope === "string" ? d.scope : "";
+      const reported = typeof d.reported === "string" ? d.reported.trim() : "";
+      const group = typeof d.group === "string" ? d.group.trim() : "";
+      const subject = reported.length > 0
+        ? fill("بلاغ عن {reported}", d)
+        : "بلاغ جديد";
+      const place = group.length > 0 ? fill(" في «{group}»", d) : "";
+      const reason = typeof d.reason === "string" && d.reason.trim().length > 0
+        ? fill(": {reason}", d)
+        : "";
       return {
-        title: "بلاغ جديد يحتاج مراجعة",
-        body: fill("بلاغ عن {group}: {reason}. راجعه من لوحة الإشراف.", d),
+        title: scope === "global"
+          ? "بلاغ عام جديد إلى إدارة التطبيق"
+          : "بلاغ جديد إلى إدارة التطبيق",
+        body: `${subject}${place}${reason}. راجعه من لوحة الإدارة.`,
       };
+    }
     case "join_requested":
       return {
         title: fill("{name} بدّه ينضم إلى «{group}»", d),
@@ -345,7 +371,7 @@ function render(row: PendingRow): { title: string; body: string } {
       };
     case "app_warning":
       return {
-        title: "تحذير من إدارة خطوة",
+        title: "تحذير من إدارة التطبيق",
         // The app admin's own words, verbatim — one field, nothing filled in
         // around it, exactly like the group admin's warning.
         body: typeof d.message === "string" ? d.message : "",
@@ -425,17 +451,90 @@ function render(row: PendingRow): { title: string; body: string } {
           : "أُزيلت شارة التوثيق من حسابك.",
       };
     }
-    case "penalty":
+    case "penalty": {
       // A decision about this member — a warning, a mute, a points deduction,
-      // a pages/streak reset, or a group/app ban. No switch owns the kind, so
-      // it is always delivered. The reason is the admin's own words, so it is
-      // left as its own paragraph, never isolated or re-templated.
-      return {
-        title: "إجراء بخصوص حسابك",
-        body: typeof d.reason === "string" && d.reason.length > 0
-          ? d.reason
-          : "صدر إجراء بخصوص حسابك. راجع إدارة «خطوة» للتفاصيل.",
+      // a pages/streak reset, a group/app ban, or a suspension. No switch owns
+      // the kind, so it is always delivered. The title and first line name the
+      // effect; the window/amount comes from the server payload; the admin's
+      // own reason stays verbatim as its own paragraph.
+      const type = typeof d.type === "string" ? d.type : "";
+      const preset = typeof d.preset === "string" ? d.preset : "";
+      const presetText = preset === "24h"
+        ? "24 ساعة"
+        : preset === "7d"
+        ? "7 أيام"
+        : preset === "30d"
+        ? "30 يوماً"
+        : "";
+      let endsText = "";
+      if (typeof d.ends_at === "string" && d.ends_at.length > 0) {
+        const ends = new Date(d.ends_at);
+        if (!Number.isNaN(ends.getTime())) {
+          try {
+            endsText = new Intl.DateTimeFormat("ar-SY-u-nu-latn", {
+              timeZone: "Asia/Damascus",
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            }).format(ends);
+          } catch {
+            endsText = ends.toISOString().slice(0, 10);
+          }
+        }
+      }
+      const when = presetText || endsText;
+      const amount = Number(d.amount);
+      const titles: Record<string, string> = {
+        warning: "تنبيه من إدارة التطبيق",
+        mute: "تم إسكاتك من التشجيع",
+        points_deduction: "خصم من نقاطك",
+        pages_reset: "إعادة تقدّم القراءة",
+        streak_reset: "تصفير السلسلة",
+        group_ban: "حظر من المجموعة",
+        app_ban: "حظر من التطبيق",
+        suspend: "إيقاف مؤقت للحساب",
       };
+      const lines: string[] = [];
+      switch (type) {
+        case "warning":
+          lines.push("تنبيه رسمي من إدارة التطبيق.");
+          break;
+        case "mute":
+          lines.push("تم إسكاتك من إرسال التشجيع.");
+          break;
+        case "points_deduction":
+          lines.push(
+            Number.isFinite(amount) && amount > 0
+              ? `خُصم ${amount} نقطة من رصيدك.`
+              : "أُعيد ضبط رصيد نقاطك.",
+          );
+          break;
+        case "pages_reset":
+          lines.push("أُعيد تقدّم قراءتك إلى بداية الورد الحالي.");
+          break;
+        case "streak_reset":
+          lines.push("صُفّرت سلسلتك الحالية.");
+          break;
+        case "group_ban":
+          lines.push("تم حظرك من مجموعتك الحالية.");
+          break;
+        case "app_ban":
+          lines.push("تم حظر حسابك من استخدام التطبيق.");
+          break;
+        case "suspend":
+          lines.push("تم إيقاف حسابك مؤقتاً.");
+          break;
+        default:
+          lines.push("صدر إجراء بخصوص حسابك.");
+      }
+      if (when.length > 0) lines.push(`المدة: ${when}.`);
+      const reason = typeof d.reason === "string" ? d.reason.trim() : "";
+      if (reason.length > 0) lines.push(reason);
+      return {
+        title: titles[type] ?? "إجراء بخصوص حسابك",
+        body: lines.join("\n"),
+      };
+    }
     default:
       return { title: "خطوة", body: "" };
   }

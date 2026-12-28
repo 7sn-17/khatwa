@@ -249,9 +249,15 @@ TodayWirdView uiTodayWird({
   // ends, so a 5-page group looked like a 1-page group).
   final fallbackStart = group.currentGroupPage + 1;
   final fallbackEnd = group.currentGroupPage + group.pagesPerDay;
-  final fromPage =
+  final rawFrom =
       wird?.startPage ?? (fallbackStart > 604 ? 604 : fallbackStart);
   final toPage = wird?.endPage ?? (fallbackEnd > 604 ? 604 : fallbackEnd);
+  // The server's live current page follows the reader both ways; before any
+  // live page the range starts at start_page (first unread), never start_page
+  // minus one (the 20 -> 19 regression).
+  final serverCurrent = wird?.assignment?.currentPage;
+  final fromPage = serverCurrent ?? rawFrom;
+  final backlogLeading = wird != null && serverCurrent != null;
   final finished = wird?.isCompleted ?? false;
 
   var personalStreak = 0;
@@ -352,6 +358,7 @@ TodayWirdView uiTodayWird({
     pointsEarned: rows.isEmpty ? 0 : rows.last.points,
     dueStartPage: wird?.assignment?.dueStartPage,
     dueEndPage: wird?.assignment?.dueEndPage,
+    hasLeadingReadPage: backlogLeading,
   );
 }
 
@@ -474,7 +481,7 @@ List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
   Iterable<GroupBid> bids,
 ) {
   for (final bid in bids) {
-    if (bid.isMe) {
+    if (bid.isMe && !bid.isTransfer) {
       final pending = bid.extraPages - bid.countedPages;
       return (
         id: bid.id,
@@ -642,11 +649,8 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _emeraldTile,
     kind: l10n.notifKindNudge,
   ),
-  'member_joined' || 'member_left' => (
-    icon: LucideIcons.users,
-    tile: _emeraldTile,
-    kind: l10n.notifKindMembers,
-  ),
+  'member_joined' || 'member_left' || 'admin_transferred' || 'group_migrated' =>
+    (icon: LucideIcons.users, tile: _emeraldTile, kind: l10n.notifKindMembers),
   'referral_joined' => (
     icon: LucideIcons.gift,
     tile: _goldTile,
@@ -684,10 +688,20 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
   ),
   // A warning from a group admin is a person's words about that one member, so
   // it carries the alert tile; an announcement is the group's own notice.
-  'member_warning' => (
+  'member_warning' || 'app_warning' => (
     icon: LucideIcons.shield,
     tile: _alertTile,
     kind: l10n.notifKindWarning,
+  ),
+  'penalty' => (
+    icon: LucideIcons.gavel,
+    tile: _alertTile,
+    kind: l10n.notifKindPenalty,
+  ),
+  'report_received' => (
+    icon: LucideIcons.flag,
+    tile: _goldTile,
+    kind: l10n.notifKindReport,
   ),
   'group_announcement' => (
     icon: LucideIcons.info,

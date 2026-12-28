@@ -911,7 +911,9 @@ class _Pod extends StatelessWidget {
 
   bool get _tied => entries.length > 1;
 
-  bool get _opensSheet => entries.length >= 3;
+  // Any tie of two or more at a podium rank opens the tied sheet — including
+  // the exactly-two case (which previously fell through to individual taps).
+  bool get _opensSheet => _tied;
 
   Future<void> _openSheet(BuildContext context) async {
     final picked = await showTiedPodiumSheet(

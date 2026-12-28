@@ -21,6 +21,8 @@ declare
   y int;
   z int;
   e int;
+  cp int;
+  ptr int;
   b boolean;
   fr record;
 begin
@@ -42,13 +44,13 @@ begin
 
   -- A backlog assignment 20..70 with today's due portion 66..70.
   update public.daily_assignments
-    set start_page = 20, end_page = 70,
+    set start_page = 20, end_page = 70, start_pointer = 19,
         due_start_page = 66, due_end_page = 70,
         status = 'pending', completed_at = null
     where group_id = g and user_id = ua and assignment_date = today
     returning id into a_id;
 
-  -- 1. A backlog page counts on pages but earns 0 points immediately.
+  -- 1. A backlog page counts on pages and earns no points.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
@@ -58,10 +60,11 @@ begin
   select coalesce(pages, 0), coalesce(wird_points, 0), coalesce(points, 0)
     into x, y, z
   from public.global_points_days where user_id = ua and day = today;
+  select current_page into cp from public.daily_assignments where id = a_id;
   insert into t_check (name, ok, detail)
-  values ('1.1 backlog pages count live and earn no points',
-    b and x = 2 and y = 0 and z = 0,
-    format('pages=%s wird_points=%s points=%s', x, y, z));
+  values ('1.1 backlog pages count live, earn no points and move current page',
+    b and x = 2 and y = 0 and z = 0 and cp = 21,
+    format('pages=%s wird_points=%s points=%s current=%s', x, y, z, cp));
 
   -- 2. A due page earns its 2 points immediately, before completion.
   perform set_config('request.jwt.claims',
@@ -115,10 +118,14 @@ begin
   select count(*)::int into e
   from public.page_reads
   where user_id = ua and day = today and page in (80, 10) and is_live;
+  select current_page into cp from public.daily_assignments where id = a_id;
+  select personal_page_pointer into ptr from public.group_members
+    where group_id = g and user_id = ua;
   insert into t_check (name, ok, detail)
-  values ('5.1 going back to page 10 never deletes page 80',
-    b and x = 5 and z = 2 and e = 2,
-    format('pages=%s points=%s extra_rows=%s', x, z, e));
+  values ('5.1 going back to page 10 never deletes page 80 and moves current page',
+    b and x = 5 and z = 2 and e = 2 and cp = 10 and ptr = 80,
+    format('pages=%s points=%s extra_rows=%s current=%s ptr=%s',
+      x, z, e, cp, ptr));
 
   -- 6. Extra live pages appear on the pages ranking immediately.
   perform set_config('request.jwt.claims',
@@ -143,7 +150,7 @@ begin
     into x, y, e, z
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('7.1 completion credits 51 assignment + 2 extra pages',
+  values ('7.1 completion credits 51 assignment + 2 extra pages, due-only points',
     x = 53 and y = 10 and e = 2 and z = 13,
     format('pages=%s wird_points=%s extra_pages=%s points=%s',
       x, y, e, z));

@@ -13,7 +13,7 @@ project · **PRD refs:** §6.5, §7.1, §7.2, §12.3.9, §14
 |---|---|
 | `settle_khatmah()` | Runs at the end of every midnight finalize: ten pages before the end it queues **one** heads-up per khatmah; at 604 it closes the khatmah |
 | `khatmahs` | The archive: group, khatmah number, the date range, who read it, and a certificate payload |
-| `restart_khatmah()` | Admin only, only once the khatmah has finished: page 1 again for the group and every member, khatmah number +1 |
+| `restart_khatmah()` | Admin only, only once the khatmah has finished: page 1 again for the group and every member, khatmah number +1, a fresh personal reading cycle (`cycle_id`) so new pages count as new reading, and today's page-1 assignment when none exists |
 | `group_khatmahs()` | Any member reads the archive (banned members excluded) |
 | `groups.khatmah_number` | Which khatmah the group is on (starts at 1) |
 | notification kinds | `khatmah_approaching`, `khatmah_finished` |
