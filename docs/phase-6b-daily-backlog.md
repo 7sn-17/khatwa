@@ -1,15 +1,18 @@
 # Step: Phase 6b — the daily backlog (nobody is left behind)
 
-> **2026-12-28 update (one-group):** backlog pages now earn **points normally**
-> (2/page within the existing 20-page/40-point daily cap) and a new joiner of a
-> group ahead owes the full contiguous backlog from their personal pointer to
-> the group's current wird end (no cap). Live in-app reading moves the personal
-> pointer and pending start automatically; the trust rule still credits the
-> whole assignment on «أنهيت وردي». Reading cycles prevent re-crediting pages
-> already credited in the same cycle across a transfer/bid exception. The old
-> "owed pages earn nothing" and "join mid-khatmah starts at today's portion"
-> rules below are historical. See `docs/one-group-system.md` and
-> `docs/points-economy.md`.
+> **2026-12-28 update (one-group, device-test round):** backlog/late pages
+> count in the pages ranking but earn **no points** (due-only points) — the
+> owner-confirmed rule. A new joiner of a group ahead owes the full contiguous
+> backlog from their personal pointer to the group's current wird end (no cap).
+> Live in-app reading records every settled page turn immediately, moves the
+> displayed start (`daily_assignments.current_page`, mirrored to `start_page`)
+> to the reader's current page **both ways**, and keeps the personal pointer
+> monotonic (furthest legitimately reached). The trust rule still credits the
+> whole assignment on «أنهيت وردي». Reading cycles (credits claimed before
+> page_reads) prevent re-crediting pages already credited in the same cycle
+> across a transfer, bidder exception or re-read. The old "join mid-khatmah
+> starts at today's portion" rule below is historical. See
+> `docs/one-group-system.md` and `docs/points-economy.md`.
 
 **Date:** 2026-12-09 · **Approved by:** the product owner · **PRD refs:** §6.4,
 §7.1–§7.2, §8.1, §10.2–§10.4, §11.1, §14.4, §16

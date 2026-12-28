@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _RecordingSync extends ReadingActivitySync {
   _RecordingSync(SharedPreferences prefs)
-    : super(prefs, ReadingActivityRepository(), (String? _) {});
+    : super(prefs, ReadingActivityRepository(), (_) {});
 
   final List<int> recorded = <int>[];
 

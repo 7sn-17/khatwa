@@ -187,7 +187,7 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 ### 6.4 Joining in the Middle of a Khatmah
 - A person who joins a group that is ahead of their personal page owes the full contiguous backlog from their personal pointer to the group's current wird end (no daily cap or splitting); it stays displayed until done. Their personal streak carries over, never reset by joining.
 - If their pointer is ahead of every member/bid of the target group the join is refused; a bidder reaching their page allows joining and their already-read pages count as bidding without new points for those pages.
-- Today shows the backlog as `من الصفحة X إلى الصفحة Y` with the remaining count; in-app reading moves the start forward live and «أنهيت وردي» credits the whole assignment (trust rule).
+- Today shows the backlog as `من الصفحة X إلى الصفحة Y` with the remaining count; in-app reading moves the displayed start to the reader's current page live in both directions (backturning moves it back), while the personal furthest pointer never regresses on sync, migration or group edits. Backlog/late pages count in the pages total/ranking but earn no points; «أنهيت وردي» credits the whole assignment (trust rule).
 
 ### 6.5 Admin — Transfer, Kick, and Ending
 - **Kick:** The admin can kick an inactive, disruptive, or always streak-breaking member. A kicked member cannot return with the same code if it was regenerated, and cannot return to a public group if they were banned from it.
@@ -365,28 +365,26 @@ Daily points (per member, once per day across all groups):
 
 - **No completion bonus:** finishing the daily wird does not add a separate 10
   points; the daily portion pays only its 2 points per due page (up to 20).
-- **Live page progress:** the reader calls `record_reading_page` for each page
-  actually shown inside today's assignment, so pages and due-page points count
-  before the member presses «أنهيت وردي». Completion still credits the full
-  assignment range, unlocks extra/streak points, and is the only route to
-  weekly/khatmah progress.
+- **Live page progress:** the reader calls `record_reading_page(assignment, page, shown_at)` for every settled page (the opening page still waits five seconds), so pages and due-page points count before the member presses «أنهيت وردي»; the page is credited at most once per reading cycle and the displayed current page follows the reader both ways. Completion still credits the full assignment range, unlocks extra/streak points, and is the only route to weekly/khatmah progress.
 - **Finishing/marking the wird and completing a bid credit their pages
   immediately**, however the member read (own mushaf or in-app). A completed
   wird credits its entire assignment range: all pages count on the pages board
-  (max 60/day) and **backlog pages earn points normally** (2/page within the
-  20-page/40-point daily cap, since 2026-12-28). Pages are credited once per
-  reading cycle (one credit per page per cycle, never twice across a
-  transfer/bidder exception; a new khatmah cycle earns again); offline
-  completion is accepted within the existing window. There is no page-display
-  timer; `record_page_display` is a legacy no-op.
+  (max 60/day) but **backlog/late pages earn no points** — points use only
+  today's due portion (or the member's own next pages when ahead). Pages are
+  credited once per reading cycle (one credit per page per cycle, claimed
+  before page_reads, never twice across a transfer, bidder exception, re-read
+  or re-sync; a new khatmah cycle earns again); offline completion is accepted
+  within the existing window. There is no page-display timer;
+  `record_page_display` is a legacy no-op.
 - **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
   state is derived server-side from canonical category totals, inhumanly fast
   taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
-  matters. Backlog pages count in the pages total and earn 2 points per page
-  like every assignment page, capped at 20 pages/40 points per day. Streak
-  points are unlimited but sublinear (`ceil(sqrt(days))`), never a flat 1/day.
-  Full-week bonus is 15 points. A freeze day earns no daily points.
+  matters. Backlog pages count in the pages total but earn 0 points; due pages
+  (or the member's own next pages when ahead) earn 2 points per page up to 20
+  pages/40 points per day. Streak points are unlimited but sublinear
+  (`ceil(sqrt(days))`), never a flat 1/day. Full-week bonus is 15 points. A
+  freeze day earns no daily points.
 - **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
   day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 2 = **32**; 20-page wird
   completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 4 = **44**;
@@ -394,12 +392,12 @@ Daily points (per member, once per day across all groups):
   5 + 5 + 1 = **46**; base ceiling = 40 + 30 + 25 = **95** + unlimited streak
   + weekly (15) / khatmah (100) rewards.
 
-**Billable pages (for points):** every page of today's assignment (backlog +
-due, or the member's own next pages when ahead), capped at 20 pages/40 points
-per day, plus any extra pages of a completed bid. Each distinct page is
-credited once per reading cycle (never twice across a transfer/bidder
-exception; a new khatmah cycle is new reading) and pages count under the
-60-page daily cap.
+**Billable pages (for points):** today's due portion (or the member's own next
+pages when ahead), capped at 20 pages/40 points per day, plus any extra pages
+of a completed bid. Backlog/late pages count on the pages board but earn 0
+points; each distinct page is credited once per reading cycle (never twice
+across a transfer/bidder exception/re-read; a new khatmah cycle is new
+reading) and pages count under the 60-page daily cap.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.

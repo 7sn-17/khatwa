@@ -112,9 +112,7 @@ class ReadingActivitySync {
       }
     }
     await _writeList(_pagesKey, waiting);
-    for (final groupId in changedGroups) {
-      _onChanged(groupId);
-    }
+    changedGroups.forEach(_onChanged);
   }
 
   List<Map<String, Object?>> _readList(String key) {

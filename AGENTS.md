@@ -386,17 +386,26 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   before OS dialog; `PermissionPromptStore`; never prompt silently in
   `firebase_bootstrap`; settings/reminders only report. «توفير الطاقة» card
   hides when Android reports battery exemption (read on open/resume).
-- **One-group UI (2026-12-28):** Today's wird card has **no** group-selector
-  pill; it is shorter with a resized arc and shows the surah name in gold beside
-  the count (e.g. «البقرة · 70 صفحات»). Groups tab order is «مجموعتي» first
-  (name/members/wird progress, absent with no heading when groupless), then
-  «مجموعات يمكنك الانضمام إليها» with search/cards, then the always-last
-  actions card for «إنشاء مجموعة خاصة» and «الانضمام برمز». Joining/creating
-  while in a group shows `showLeaveCurrentGroupConfirm` (concise centred
-  popup: auto-leave line + «صفحاتك ونقاطك وسلسلتك سوف تبقى معك.» +
-  تأكيد/إلغاء); ahead-of-group refusal shows the distinct danger
-  `showAheadBlockedDialog` with reason and one «حسناً» button. About has six
-  feature cards (original four + adhkar + prayer times) in the same tile design.
+- **One-group UI (2026-12-28, device-test round):** Today's wird card has
+  **no** group-selector pill; it is shorter with a resized arc and shows the
+  surah name in gold beside the count (e.g. «البقرة · 70 صفحات»). Groups tab
+  restores the original title row with the plus (create) and hash (join by
+  code) icons, the search bar directly under the title, then «مجموعتي» (name/
+  members/wird progress, absent with no heading when groupless), then
+  «مجموعات يمكنك الانضمام إليها», then a polished green bottom card with two
+  side-by-side buttons for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group
+  card progress percentage is always labelled «14% من الختمة» (and the
+  statistics group row is labelled the same; existing group-screen/admin
+  labels stay). Confirmation modal buttons match the Edit Name dialog buttons
+  (soft `TextButton` cancel, emerald `ElevatedButton` confirm, radius 16,
+  minHeight 48, 15/w700, maxLines 2); «حسناً» in the refusal matches the same
+  button shape. Joining/creating while in a group shows
+  `showLeaveCurrentGroupConfirm` (concise centred popup: auto-leave line +
+  «صفحاتك ونقاطك وسلسلتك سوف تبقى معك.» + تأكيد/إلغاء); ahead-of-group refusal
+  shows the distinct danger `showAheadBlockedDialog` with reason and one
+  «حسناً» button. About has six feature cards (original four + adhkar + prayer
+  times) in the same tile design. `AdhkarTodayCard` vertical padding is 12
+  top/bottom (18 for in-progress bottom) while the 18 sides are unchanged.
 - **Today/Adhkar/stat cards:** emerald `AdhkarTodayCard` replaces week strip.
   `wird_actions.dart` owns `WirdCardState`/`WirdActionBlock` for Today and group
   الورد; server day total only; side-by-side pending-bid row measured with
@@ -414,7 +423,9 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   اليوم»; podium names via `KhatwaFitName` (min 10px, up to 2 lines, ellipsis
   last resort); the only gold «أنت» badge is inside the in-flow «ترتيبك» card
   (never on the podium or under the chips); ties at 1st/2nd/3rd use avatars-only
-  steps with balanced avatar heights and the same tied sheet; Ranking V2 podium
+  steps with balanced avatar heights and the same tied sheet, and **any tie of
+  two or more** (including exactly two) opens that sheet on tapping the tied
+  step/avatars; Ranking V2 podium
   for any non-empty board,
   unit word+icon, finite rise + few subtle twinkling stars (reduce-motion
   static); flat period pill; my-rank card in-flow emerald radius 18 avatar 44
@@ -581,16 +592,24 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   sole member → group deleted); ahead of every target member/bid is refused
   server-side (`ahead_of_group:USER:GROUP`) with a bidder exception; the
   unique partial index `group_members_one_active_per_user_idx` backs it. Joining
-  a group ahead owes the full backlog from the pointer (no cap); backlog pages
-  earn points normally under the 20-page/40-point cap; live reading moves the
-  pointer/pending start; «أنهيت وردي» still credits the whole assignment.
-  `page_reads`/`page_credits` are cycle-keyed: no double credit across a
-  transfer/bid exception, while `restart_khatmah` issues a new cycle so the new
-  khatmah's pages count as new reading (604 + 5 = 609) and hands out page 1
-  today when none exists. `migrate_to_one_group()` is idempotent and keeps each
-  multi-group user in the last group where they finished a wird (else oldest
-  joined), reporting counts; tests `one_group_system.sql`,
-  `one_group_migration.sql`.
+  a group ahead owes the full backlog from the pointer (no cap); backlog/late
+  pages count in the pages total/ranking but earn **no points** (due-only
+  points). The displayed backlog start (`daily_assignments.current_page`, with
+  `start_page` mirrored for compatibility) follows the reader's current page
+  **both ways** (turning backward moves it back; offline older shown_at never
+  overwrites newer); the personal pointer (`user_progress.page_pointer` /
+  `group_members.personal_page_pointer`) is the furthest legitimately reached
+  page and never regresses on sync, migration or group edits (admin reset,
+  undo and new-cycle restart are explicit exceptions). Every settled page turn
+  records live immediately (the opening page still waits 5s) and invalidates
+  Today/group surfaces through the event's group id. `page_reads`/
+  `page_credits` are cycle-keyed and claimed before page_reads: no double
+  credit across a transfer, bid exception or re-read, while `restart_khatmah`
+  issues a new cycle so the new khatmah's pages count as new reading (604 + 5
+  = 609) and hands out page 1 today when none exists. `migrate_to_one_group()`
+  is idempotent and keeps each multi-group user in the last group where they
+  finished a wird (else oldest joined), reporting counts; tests
+  `one_group_system.sql`, `one_group_migration.sql`, `device_test_fixes.sql`.
 - **Group roles:** one owner + any admins; `role` owner/admin/member;
   `is_group_admin` = owner/admin; `is_group_owner` = owner; one owner partial
   unique index; `groups.admin_id` kept equal to owner by triggers; promote/
@@ -622,10 +641,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   2026-12-25 use:
   - **Wird:** 2 points per **due** page up to 20 (cap 40; no completion bonus
     since owner removed it 2026-12-26 evening). Completion still unlocks extra
-    and streak points; adhkar still count while unfinished. Backlog pages count
-    in the pages total (capped 60/day) and **earn points normally** (2/page
-    within the 20-page/40-point daily cap since 2026-12-28; the old 0-point
-    rule is historical). **Extra:** 1/counted page up to 30. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
+    and streak points; adhkar still count while unfinished. Backlog/late pages
+    count in the pages total (capped 60/day) but earn **0 points**; points use
+    only the due portion (or the member's own next pages when ahead). **Extra:**
+    1/counted page up to 30. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
     half 5; sleep or prayer group 5 once daily (cap 25). **Streak:** unlimited,
     sublinear `ceil(sqrt(streak days))` on wird completion day (never flat
     1/day). **Rewards:** +15 full week (7/7 Friday), +100 completed khatmah.
@@ -635,9 +654,11 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     before-noon/first-three bonus.
   - **Integrity (V3 + live reading):** completing/marking the wird and
     completing a bid credit their pages immediately, however the member read;
-    `record_reading_page(assignment, page)` records a page only after the
-    reader dwells five continuous seconds on it (live `page_reads.is_live`) so
-    pages and due-page points move before completion; a live page outside the
+    `record_reading_page(assignment, page, shown_at)` records every settled
+    page turn immediately (the opening page still waits five continuous
+    seconds) and claims `page_credits` first so a page is never double-counted
+    in the cycle; live pages and due-page points move before completion; a live
+    page outside the
     assignment range counts as an extra page on the pages board/ranking and is
     not deleted when turning back; undo keeps live pages and drops
     completion-credited pages; finishing still credits the full assignment

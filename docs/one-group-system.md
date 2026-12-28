@@ -8,8 +8,11 @@ group being deleted never deletes, resets or reduces them.
 ## Server
 
 Migrations: `20261228010000_one_group_schema.sql`,
-`20261228020000_one_group_functions.sql`. Tests: `one_group_system.sql`,
-`one_group_migration.sql` plus the refreshed harness.
+`20261228020000_one_group_functions.sql`,
+`20261228030000_transfer_advance_bids.sql`,
+`20261228040000_pointer_live_and_backlog_points.sql`. Tests:
+`one_group_system.sql`, `one_group_migration.sql`, `device_test_fixes.sql`
+plus the refreshed harness.
 
 - **Personal progress:** `user_progress` (`page_pointer`, `personal_streak`,
   `last_completed_day`, `cycle_id`) is mirrored from the single membership by
@@ -35,12 +38,22 @@ Migrations: `20261228010000_one_group_schema.sql`,
     `(user_id) where not is_banned` backs the rule for non-banned memberships;
   - `group_preview_by_code` resolves the target name without joining so the
     confirmation popup can name it.
-- **Backlog:** joining a group ahead of the pointer creates the full contiguous
-  assignment from the pointer to the group's current wird end (no cap). Backlog
-  pages now earn points normally under the existing 20-page/40-point daily cap.
-  `record_reading_page` advances the personal pointer and the pending start as
-  pages are read; «أنهيت وردي» still credits the whole assignment without
-  requiring in-app reading.
+- **Backlog / current page:** joining a group ahead of the pointer creates the
+  full contiguous assignment from the pointer to the group's current wird end
+  (no cap). Backlog/late pages count in the pages ranking but earn **no points**
+  (points use only today's due portion, or the member's own next pages when
+  ahead). `daily_assignments.current_page` (with `start_page` mirrored for
+  compatibility) follows the reader's current page **both ways**: every settled
+  page turn records live immediately with its `shown_at`, the newest shown page
+  wins (offline older events cannot resurrect an older number), and turning
+  backward moves the displayed start back. The personal pointer
+  (`user_progress.page_pointer` / `group_members.personal_page_pointer`) is the
+  furthest legitimately reached page and never regresses on sync, migration or
+  group edits; `record_reading_page` claims `page_credits` before inserting
+  `page_reads`, so no page is double-counted in a cycle across re-reads,
+  re-syncs, transfers or bidder exceptions. «أنهيت وردي» still credits the whole
+  assignment without requiring in-app reading, and reading past the wird end
+  advances the pointer with bidding rules unchanged.
 - **Bidder exception display:** when the joiner's pointer is ahead of the new
   group's current page, `transfer_advances` records the already-read pages and
   `group_bids` returns them as completed bidding (`is_transfer = true`) for the
@@ -61,17 +74,29 @@ Migrations: `20261228010000_one_group_schema.sql`,
 - **Dialogs:** `showLeaveCurrentGroupConfirm` (concise centred popup: title,
   one auto-leave line, «صفحاتك ونقاطك وسلسلتك سوف تبقى معك.», تأكيد/إلغاء) and
   `showAheadBlockedDialog` (danger medallion, reason with both page numbers,
-  single «حسناً» button). Public join, join-by-code, and creating a group while
-  in one all use the confirmation; a user with no group joins directly.
-- **Groups screen:** «مجموعتي» first (name, members, wird progress, tap opens
-  the group; absent with no heading when the user has no group), then
-  «مجموعات يمكنك الانضمام إليها» (search + public cards), then the always-last
-  actions card for «إنشاء مجموعة خاصة» and «الانضمام برمز».
+  single «حسناً» button). Their buttons match the Edit Name dialog design:
+  soft `TextButton` cancel, emerald/danger `ElevatedButton` confirm, radius 16,
+  minHeight 48, 15/w700, maxLines 2. Public join, join-by-code, and creating a
+  group while in one all use the confirmation; a user with no group joins
+  directly.
+- **Groups screen:** original title row with the plus (create) and hash (join
+  by code) icons restored; search bar directly under the title; then
+  «مجموعتي» (name, members, wird progress, tap opens the group; absent with no
+  heading when the user has no group), then «مجموعات يمكنك الانضمام إليها»
+  (public cards), then a polished green bottom card with two side-by-side
+  buttons for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group progress
+  percentage is labelled «14% من الختمة» (same label on the statistics group
+  row; existing group-screen/admin labels stay).
+- **Ranking:** any podium tie of two or more (rank 1, 2 or 3, any
+  classification/period) opens the tied-user sheet; rows open profiles.
+- **Adhkar card:** `AdhkarTodayCard` vertical padding reduced to 12 top/bottom
+  (18 for the in-progress progress line) while the 18 sides are unchanged.
 - **Today card:** no group-selector pill; shorter card with a resized
   decorative arc; surah name shown in gold beside the page count (like the
-  group screen card). A backlog range displays from the reached personal page
-  (e.g. 20 ← 84, 64 pages) with the leading already-read page excluded from
-  the remaining count.
+  group screen card). The backlog range starts at `start_page` before live
+  reading (20, never 19) and follows the server's `current_page` (34 ← 89 after
+  reaching 34; backward navigation moves it back) while the remaining count
+  excludes the leading current page.
 - **Verification badge sheet:** badge glyph first, title below, then meaning;
   top-corner X has room and `Clip.none` so it is never clipped.
 - **About:** six feature cards (the original four + adhkar + prayer times) in
