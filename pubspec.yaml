@@ -33,7 +33,7 @@ dependencies:
     sdk: flutter
   flutter_cache_manager: ^3.4.1
   flutter_dotenv: ^6.0.2
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^23.2.0
   flutter_localizations:
     sdk: flutter
   # Pinned EXACTLY — no caret on purpose. A patch must be made with the very
