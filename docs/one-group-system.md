@@ -80,13 +80,15 @@ plus the refreshed harness.
   group while in one all use the confirmation; a user with no group joins
   directly.
 - **Groups screen:** original title row with the plus (create) and hash (join
-  by code) icons restored; search bar directly under the title; then
+  by code) icons restored; search bar directly under the title with a compact
+  12px gap to the first section (same with or without a group); then
   «مجموعتي» (name, members, wird progress, tap opens the group; absent with no
   heading when the user has no group), then «مجموعات يمكنك الانضمام إليها»
-  (public cards), then a polished green bottom card with two side-by-side
-  buttons for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group progress
-  percentage is labelled «14% من الختمة» (same label on the statistics group
-  row; existing group-screen/admin labels stay).
+  (public cards), then a polished green bottom card with the short line
+  «للانضمام برمز أو إنشاء مجموعة خاصة» above two side-by-side buttons for
+  «إنشاء مجموعة خاصة» and «الانضمام برمز». The group progress percentage is
+  labelled «14% من الختمة» (same label on the statistics group row; existing
+  group-screen/admin labels stay).
 - **Ranking:** any podium tie of two or more (rank 1, 2 or 3, any
   classification/period) opens the tied-user sheet; rows open profiles.
 - **Adhkar card:** `AdhkarTodayCard` vertical padding reduced to 12 top/bottom

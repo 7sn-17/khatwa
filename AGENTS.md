@@ -390,13 +390,15 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   **no** group-selector pill; it is shorter with a resized arc and shows the
   surah name in gold beside the count (e.g. «البقرة · 70 صفحات»). Groups tab
   restores the original title row with the plus (create) and hash (join by
-  code) icons, the search bar directly under the title, then «مجموعتي» (name/
+  code) icons, the search bar directly under the title with a compact gap to
+  the first section (same with or without a group), then «مجموعتي» (name/
   members/wird progress, absent with no heading when groupless), then
-  «مجموعات يمكنك الانضمام إليها», then a polished green bottom card with two
-  side-by-side buttons for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group
-  card progress percentage is always labelled «14% من الختمة» (and the
-  statistics group row is labelled the same; existing group-screen/admin
-  labels stay). Confirmation modal buttons match the Edit Name dialog buttons
+  «مجموعات يمكنك الانضمام إليها», then a polished green bottom card with the
+  short line «للانضمام برمز أو إنشاء مجموعة خاصة» above two side-by-side
+  buttons for «إنشاء مجموعة خاصة» and «الانضمام برمز». The group card progress
+  percentage is always labelled «14% من الختمة» (and the statistics group row
+  is labelled the same; existing group-screen/admin labels stay).
+  Confirmation modal buttons match the Edit Name dialog buttons
   (soft `TextButton` cancel, emerald `ElevatedButton` confirm, radius 16,
   minHeight 48, 15/w700, maxLines 2); «حسناً» in the refusal matches the same
   button shape. Joining/creating while in a group shows
@@ -538,8 +540,10 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
 - **Admin totals adjustment** (`docs/reports-penalties.md`): `admin_adjust_user_totals` (app admin only, global, reason + audit) adjusts lifetime pages/points up or down; page reductions delete newest credited pages and recompute (optional automatic points or preserve/explicit points), additions/points-only changes are durable `member_adjustments` rows folded into totals/rankings/balance/sources; reset clears them.
 - **Reports** (`docs/reports-penalties.md`): **application-administration
   only** (owner, 2026-12-28). `report_member` and `report_user_global` notify
-  every `profiles.is_app_admin` via `notifications_log` type `report_received`;
-  group admins have no report queue/surface and receive no report notices.
+  every `profiles.is_app_admin` via `notifications_log` type `report_received`
+  (push-enabled inbox+phone notice; tapping the phone notice opens the reports
+  desk); group admins have no report queue/surface and receive no report
+  notices.
   App-admin RPCs `admin_report_list` / `admin_report_resolve` /
   `admin_report_delete` (audited `report_deleted`, unlinks `penalties.report_id`,
   removes that report's `report_received` rows) serve group + global reports.
@@ -551,8 +555,9 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `admin_adjust_user_totals` (legacy empty params resets), `streak_reset`
   zeroes `streaks`/`user_progress`/`group_members`, and penalty notices carry
   type/amount/preset/ends_at. `member_profile_summary` returns `member_group`
-  to self + app admin (profile shows the group); `admin_users_list` orders by
-  auth account creation (join date, never last sign-in). `profiles.
+  only to app admins (the profile Group row is app-admin only, never the
+  member's own profile); `admin_users_list` orders by auth account creation
+  (join date, never last sign-in). `profiles.
   is_app_admin` console-only (grant excludes, BEFORE UPDATE trigger refuses
   non-privileged); every app-admin RPC forbidden guard + append
   `app_admin_actions` (insert-only). Account deletion two steps: RPC removes

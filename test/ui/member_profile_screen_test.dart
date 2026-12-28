@@ -155,6 +155,8 @@ void main() {
     expect(find.text('بطل الأسبوع'), findsOneWidget);
     expect(find.text('×3'), findsOneWidget);
     expect(find.text('الختمة الأولى'), findsOneWidget);
+    // A regular member's profile has no app-admin Group row.
+    expect(find.text(l10n.profileGroupLabel), findsNothing);
     // Locked badges and progress never appear in the profile.
     expect(find.text('ثبات 30'), findsNothing);
     expect(find.text(l10n.encourage), findsNothing);

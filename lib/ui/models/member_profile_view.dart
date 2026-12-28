@@ -131,7 +131,8 @@ class MemberProfileView {
   /// The Damascus day they joined, `yyyy-MM-dd`, or null.
   final String? joinedDay;
 
-  /// The active group this member belongs to, when the server exposes it.
+  /// The active group this member belongs to, when the app-admin server read
+  /// exposes it.
   final MemberSharedGroup? currentGroup;
 
   /// All-time points — a real number the server always sends.

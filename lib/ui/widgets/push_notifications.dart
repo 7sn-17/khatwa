@@ -5,6 +5,7 @@ import 'package:khatwa/core/models/push_message.dart';
 import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
@@ -60,6 +61,15 @@ class _PushNotificationsState extends ConsumerState<PushNotifications> {
     // Opening a push is opening its card: the row is the server's, so its
     // unread state moves with it, and the bell follows in the same breath.
     unawaited(_markRead(message));
+
+    // A new-report notice belongs to the app-admin reports desk, not to a
+    // group's wird (even when the report names a group). It travels as a
+    // value the shell consumes, so a cold start works too.
+    if (message.type == 'report_received') {
+      ref.read(openAdminReportsProvider.notifier).request();
+      ref.read(appRouterProvider).go('/');
+      return;
+    }
 
     // A notice about a suggestion belongs to «رأيك مسموع», not to a group's
     // wird. It travels the way a Today tap does — as a value the shell

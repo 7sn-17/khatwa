@@ -34,8 +34,10 @@ All three end in the same `_open`, so one fix covers every state.
   that names no group still opens Today.
 * **A new-report notice opens the app-admin reports desk**
   (`report_received` → `openAdminReportsProvider` → app-admin dashboard on the
-  reports section). Reports belong to the application administration only; a
-  report notice no longer opens a group.
+  reports section), from the inbox, the foreground banner, the background tap
+  and a cold start alike (`PushNotifications._open` now handles the type before
+  the group fallback). Reports belong to the application administration only;
+  a report notice never opens a group.
 
 ## Still to do
 

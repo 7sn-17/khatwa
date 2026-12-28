@@ -3713,6 +3713,7 @@
   "groupsCanJoinSection": "Groups you can join",
   "createPrivateGroup": "Create a private group",
   "joinWithCode": "Join with a code",
+  "groupActionsHint": "To join with a code or create a private group",
   "joinConfirmTitle": "Join «{group}»",
   "@joinConfirmTitle": {"placeholders":{"group":{"type":"String"}}},
   "createNewGroupTitle": "Create a new group",

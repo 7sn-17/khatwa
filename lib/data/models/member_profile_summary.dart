@@ -143,8 +143,8 @@ class MemberProfileSummary {
   /// The groups the caller and this member share (at most five).
   final List<SharedGroupBrief> sharedGroups;
 
-  /// The active group this member belongs to, when the server exposes it
-  /// (the member themselves and app admins). Null otherwise.
+  /// The active group this member belongs to, only when the caller is an app
+  /// admin. Null for every other caller, including the member themselves.
   final SharedGroupBrief? currentGroup;
 
   static List<MemberWeekDay> _week(Object? value) => <MemberWeekDay>[

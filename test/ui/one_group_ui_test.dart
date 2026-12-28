@@ -22,6 +22,7 @@ import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/groups/groups_screen.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/group_membership_dialogs.dart';
+import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -313,6 +314,7 @@ void main() {
     expect(codeAction, findsOneWidget);
     expect(find.text(l10n.createPrivateGroup), findsOneWidget);
     expect(find.text(l10n.joinWithCode), findsOneWidget);
+    expect(find.text(l10n.groupActionsHint), findsOneWidget);
     expect(find.text('3% ${l10n.khatmahOf}'), findsOneWidget);
     // Header icons + search are above the my-group section; my group is
     // below search and above the joinable list; the green actions card is
@@ -320,6 +322,11 @@ void main() {
     expect(
       tester.getTopLeft(search).dy,
       lessThan(tester.getTopLeft(myHeading).dy),
+    );
+    final searchField = find.byType(KhatwaSearchField);
+    expect(
+      tester.getTopLeft(myHeading).dy - tester.getBottomLeft(searchField).dy,
+      lessThan(16),
     );
     expect(
       tester.getTopLeft(plusIcon).dy,
@@ -367,6 +374,13 @@ void main() {
     expect(find.text(l10n.myGroupSection), findsNothing);
     expect(find.byKey(const ValueKey<String>('myGroupCard')), findsNothing);
     expect(find.text(l10n.groupsCanJoinSection), findsOneWidget);
+    expect(find.text(l10n.groupActionsHint), findsOneWidget);
+    final searchField = find.byType(KhatwaSearchField);
+    final joinHeading = find.text(l10n.groupsCanJoinSection);
+    expect(
+      tester.getTopLeft(joinHeading).dy - tester.getBottomLeft(searchField).dy,
+      lessThan(16),
+    );
     expect(
       find.byKey(const ValueKey<String>('createPrivateGroupAction')),
       findsOneWidget,

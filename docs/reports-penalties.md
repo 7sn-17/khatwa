@@ -286,8 +286,8 @@ Owner device-test round:
   `is_app_admin`; group admins lost the reports entry and receive no
   `report_received` notices. `report_member` and `report_user_global` notify
   every app admin (deduped per report + admin; global retries do not notify
-  twice). The Reports tab in the inbox opens the app-admin dashboard's reports
-  section.
+  twice) with push-enabled inbox+phone notices; tapping the phone notification
+  opens the app-admin reports desk. Group admins and members receive nothing.
 * **Report form and copy.** The classification dropdown was removed (reason +
   details only, server gets `other`); the recipient copy says «إدارة التطبيق».
 * **Redesigned desk.** Clear Reports/Penalties tabs, status filter chips,
@@ -307,11 +307,12 @@ Owner device-test round:
   audits `report_deleted`, nulls linked `penalties.report_id` and removes the
   report's `report_received` notices.
 * **Profile and users ordering.** `member_profile_summary` returns
-  `member_group` (active group brief) to the member themselves and to app
-  admins; the app-admin profile shows the group row. `admin_users_list` now
-  orders by application join date (`auth.users.created_at`, fallback
-  `profiles.created_at`) with an explicit final `order by`, never last sign-in;
-  the users section shows «انضم في …».
+  `member_group` (active group brief) only to app admins; the app-admin
+  profile shows the Group row, and ordinary members (including their own
+  profile) receive no group field, so the row is absent with no leftover gap.
+  `admin_users_list` now orders by application join date
+  (`auth.users.created_at`, fallback `profiles.created_at`) with an explicit
+  final `order by`, never last sign-in; the users section shows «انضم في …».
 * **Warnings and broadcasts (confirmed).** `admin_warn_user` queues one
   `app_warning` row per warning; `send-notifications` pushes it and falls back
   to an inbox row when no device/push fails (subject to `FIREBASE_SERVICE_ACCOUNT`
@@ -328,8 +329,16 @@ Owner device-test round:
   `GridView` padding was removed (`primary: false`, `padding: EdgeInsets.zero`)
   so the icon choices start at the same 6px rhythm under «أيقونة المجموعة» as
   the colour choices under «لون الأيقونة», with no large empty band.
+* **Follow-up device-test fixes (same round).** Report notifications explicitly
+  set `push_enabled = true` and only target app admins; the phone notification
+  tap opens the reports desk. The profile Group row is app-admin only (server
+  returns `member_group` only to `is_app_admin`). The Groups screen adds the
+  short line «للانضمام برمز أو إنشاء مجموعة خاصة» inside the green actions
+  card, and the gap between the search bar and the first section is compact
+  (12px) with or without a group.
 * **Migrations:** `20261228050000_reports_admin_redesign.sql`,
-  `20261228060000_admin_profile_group_and_join_order.sql`. **Edge:** deploy
+  `20261228060000_admin_profile_group_and_join_order.sql`,
+  `20261228070000_report_push_and_admin_group_row.sql`. **Edge:** deploy
   `send-notifications` v30 with `verify_jwt: false`. **Tests:**
-  `reports_admin_redesign.sql` (36 checks) plus updated `batch_8`, `batch_11`,
-  `batch_14`; full isolated harness green (395 checks).
+  `reports_admin_redesign.sql` (38 checks) plus updated `batch_8`, `batch_11`,
+  `batch_14`; full isolated harness green (397 checks).

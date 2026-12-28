@@ -1499,7 +1499,7 @@ in a production database.
 | `tests/batch_8_member_profile_summary.sql` | `member_profile_summary`: group-scoped role/streak/joined/week only for a member of that group, the public-safe app-wide totals otherwise, `capabilities`, and ≤5 `shared_groups` that are never about oneself — with no email, phone, FID, IP or token in the shape |
 | `tests/batch_9_reading_and_undo.sql` | the reading pointer's memory: a new assignment records `start_pointer`, completing raises the pointer and undoing restores exactly it, a bid read beyond the wird is not rewound, yesterday's offline completion still counts after today is undone, undo after midnight refused, a repeat delete changes nothing, the pointer never moves forward, and `recompute_day_points` leaves no residual |
 | `tests/batch_11_report_category_and_history.sql` | batch 11 — the report's category stored **exactly** (`'spam'` in, `'spam'` out, and in the app-admin queue), `'other'` only when the caller omitted it, an unknown category refused; the sanctions history reaching the member, an app admin, or the group's admin and **nobody else**; and an elapsed mute no longer restricting while still recorded as expired |
-| `tests/reports_admin_redesign.sql` | 2026-12-28 reports desk: every group/global report notifies all app admins only (global retry deduped); group admins refused queue/settle/delete; app admin can settle and delete a report (audited `report_deleted`, penalty unlink, notices removed); partial `points_deduction` via durable adjustment, legacy reset, `pages_reset` pointer reset leaving points, `streak_reset`; penalty can settle a global report and its notice carries type/amount/preset/ends_at; warning/broadcast rows; `member_group` visibility; `admin_users_list` join-date order not last sign-in |
+| `tests/reports_admin_redesign.sql` | 2026-12-28 reports desk: every group/global report notifies all app admins only with push-enabled pending rows (global retry deduped); group admins refused queue/settle/delete; app admin can settle and delete a report (audited `report_deleted`, penalty unlink, notices removed); partial `points_deduction` via durable adjustment, legacy reset, `pages_reset` pointer reset leaving points, `streak_reset`; penalty can settle a global report and its notice carries type/amount/preset/ends_at; warning/broadcast rows; `member_group` app-admin-only visibility (withheld from the member's own profile); `admin_users_list` join-date order not last sign-in |
 | `tests/batch_12_sanction_ladder.sql` | batch 12 — a preset becomes a server-computed window and a client `ends_at` is refused by name; a suspension stops every listed write (finishing, bidding, nudging, reporting, suggestions, redeeming, creating/joining, a profile edit) with `account_suspended` and **nothing written**, while the wird view, the group day view and the boards still answer; overlapping mutes/bans are separate rows and lifting one never lifts another; an expired suspension stops restricting but stays recorded with the server's `expired` verdict; the role boundaries are unchanged; and every sanction read carries the server clock (48 checks) |
 | `tests/batch_13_wird_pointer_integrity.sql` | batch 13 — both production reports (the creator's **1→26** instead of 22→26, and an edit to page 20 that changed nothing and called the member «متقدم»), then the whole pointer surface: creation at 1 / 100 / 604 / past the mushaf, joiners, forward and backward edits, page-count edits, a settled day never rewritten, multi-group isolation, undo / bid / khatmah wrap, the role boundary, the shipped two-argument `create_group`, and the repair lifting a parked pointer while never pulling one back that has reading behind it (39 checks) |
 
@@ -1740,7 +1740,8 @@ Four additive migrations (no old migration edited), plus the V3 completion-credi
 | `20261228030000_transfer_advance_bids.sql` | `transfer_advances` + `group_bids` `is_transfer` column: a joiner's already-read pages ahead of the new group appear as completed bidding in the bidders card with no points or page-credit changes; `join_group_core` records them. Tests: `one_group_system.sql` |
 | `20261228040000_pointer_live_and_backlog_points.sql` | Device-test fixes: `daily_assignments.current_page`/`current_page_at` (backfilled from live `shown_at`), `record_reading_page(assignment, page, seen_at)` claims `page_credits` before `page_reads` (no double credit), updates current page both ways by newest `shown_at` and advances the personal pointer monotonically; due-only `recompute_user_day` (backlog/late pages count in pages total but earn no points); `update_group` never lowers a pointer; `admin_reset_user_pages` mirrors into `user_progress`; migration reconciles pointers to the furthest stored page. Tests: `device_test_fixes.sql`, `live_reading_progress.sql` |
 | `20261228050000_reports_admin_redesign.sql` | Reports & penalties owner round: app-admin-only report queue/resolve/delete (`admin_report_delete`, `report_deleted` audit), `report_received` notices to every app admin for group + global reports, penalty fixes (`pages_reset` resets pages, partial `points_deduction` amount via `admin_adjust_user_totals`, `streak_reset` all streak tables, `penalties.report_id` FK dropped), richer `penalty` notice payload. Test: `reports_admin_redesign.sql` + updated batch 8/11/14 |
-| `20261228060000_admin_profile_group_and_join_order.sql` | `member_profile_summary` returns `member_group` to self/app admin; `admin_users_list` returns/orders by auth account creation (join date) with final `order by`, never last sign-in. Test: `reports_admin_redesign.sql` |
+| `20261228060000_admin_profile_group_and_join_order.sql` | `member_profile_summary` returns `member_group` to self/app admin (superseded for self by `20261228070000`); `admin_users_list` returns/orders by auth account creation (join date) with final `order by`, never last sign-in. Test: `reports_admin_redesign.sql` |
+| `20261228070000_report_push_and_admin_group_row.sql` | Follow-up: report notifications explicitly set `push_enabled = true` for every app admin only (phone push alongside inbox; phone tap opens reports desk); `member_profile_summary` returns `member_group` only to app admins, never the member's own profile. Test: `reports_admin_redesign.sql` |
 
 Notes:
 - All new tables have RLS enabled and no client grants; the app only uses the
@@ -1826,16 +1827,19 @@ Notes:
   harness.
 
 - **Reports admin-only + penalty fixes + profile group (2026-12-28):**
-  `20261228050000_reports_admin_redesign` and
-  `20261228060000_admin_profile_group_and_join_order` applied to
+  `20261228050000_reports_admin_redesign`,
+  `20261228060000_admin_profile_group_and_join_order` and
+  `20261228070000_report_push_and_admin_group_row` applied to
   `nauuumdjpdqnqgcdtwkb`. Verified live: `admin_report_delete` exists,
   `penalties_report_id_fkey` dropped, `report_deleted` is in the app-admin
   audit action check, `admin_penalty_apply` calls both
   `admin_reset_user_pages` and `admin_adjust_user_totals`,
-  `member_profile_summary` returns `member_group`, and `admin_users_list` ends
-  with `order by pg.joined_at desc, pg.id`. `send-notifications` redeployed as
+  `report_member`/`report_user_global` set `push_enabled = true` for
+  `report_received`, `member_profile_summary` returns `member_group` only to
+  app admins (not the member's own profile), and `admin_users_list` ends with
+  `order by pg.joined_at desc, pg.id`. `send-notifications` redeployed as
   **v30** with `verify_jwt: false` (app-admin `report_received` group/global
   copy, per-type `penalty` notices with amount/duration, `app_warning` title
-  «تحذير من إدارة التطبيق»). Tests: `reports_admin_redesign.sql` plus updated
-  `batch_8`/`batch_11`/`batch_14`, full isolated harness green (395 checks);
-  `render_test.mjs` 9 tests green.
+  «تحذير من إدارة التطبيق»). Tests: `reports_admin_redesign.sql` (38 checks)
+  plus updated `batch_8`/`batch_11`/`batch_14`, full isolated harness green
+  (397 checks); `render_test.mjs` 9 tests green.

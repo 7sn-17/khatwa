@@ -511,7 +511,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
             child: KhatwaSearchField(
               controller: _searchController,
               hintText: l10n.searchPublicGroupsHint,
@@ -523,7 +523,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             ),
           ),
           if (mine case final myGroup?) ...<Widget>[
-            _SectionHeader(label: l10n.myGroupSection),
+            _SectionHeader(label: l10n.myGroupSection, top: 8),
             _MyGroupCard(
               group: myGroup,
               onTap: () => unawaited(
@@ -535,7 +535,10 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               ),
             ),
           ],
-          _SectionHeader(label: l10n.groupsCanJoinSection),
+          _SectionHeader(
+            label: l10n.groupsCanJoinSection,
+            top: mine == null ? 8 : 18,
+          ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 150),
             transitionBuilder: (child, animation) {
@@ -664,16 +667,17 @@ class _EntranceState extends State<_Entrance>
 
 /// Small section label above «مجموعتي» and the joinable list.
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.label});
+  const _SectionHeader({required this.label, this.top = 18});
 
   final String label;
+  final double top;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+      padding: EdgeInsets.fromLTRB(4, top, 4, 8),
       child: Text(
         label,
         style: TextStyle(
@@ -917,29 +921,49 @@ class _GroupActionsCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(14),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Expanded(
-                    child: _ActionButton(
-                      key: const ValueKey<String>('createPrivateGroupAction'),
-                      icon: LucideIcons.plus,
-                      title: l10n.createPrivateGroup,
-                      onTap: onCreate,
-                    ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  l10n.groupActionsHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.92),
+                    fontFamily: AppTheme.fontFamily,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ActionButton(
-                      key: const ValueKey<String>('joinWithCodeAction'),
-                      icon: LucideIcons.hash,
-                      title: l10n.joinWithCode,
-                      onTap: onJoinByCode,
-                    ),
+                ),
+                const SizedBox(height: 10),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Expanded(
+                        child: _ActionButton(
+                          key: const ValueKey<String>(
+                            'createPrivateGroupAction',
+                          ),
+                          icon: LucideIcons.plus,
+                          title: l10n.createPrivateGroup,
+                          onTap: onCreate,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _ActionButton(
+                          key: const ValueKey<String>('joinWithCodeAction'),
+                          icon: LucideIcons.hash,
+                          title: l10n.joinWithCode,
+                          onTap: onJoinByCode,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],

@@ -14,8 +14,8 @@
 --   * app-admin warnings and broadcasts are queued as expected (warning ->
 --     app_warning row; in-app broadcast -> sent inbox row; push broadcast ->
 --     pending push row);
---   * member_profile_summary exposes the member's current group to an app
---     admin (and self) and not to another regular member;
+--   * member_profile_summary exposes the member's current group only to an app
+--     admin, never to the member themselves or another regular member;
 --   * admin_users_list orders by application join (auth.users.created_at),
 --     never last sign-in.
 
@@ -106,6 +106,14 @@ begin
   values ('group report notifies every app admin', n = 1, n::text);
 
   select count(*) into n from public.notifications_log
+   where user_id in (ua, ub) and type = 'report_received'
+     and data ->> 'report_id' = rep_group::text
+     and push_enabled is true and status = 'pending';
+  insert into public.zz_rep_redesign_check (name, ok, detail)
+  values ('group report notices are push-enabled for app admins',
+    n = 2, n::text);
+
+  select count(*) into n from public.notifications_log
    where user_id in (uo, ug, um, uw) and type = 'report_received';
   insert into public.zz_rep_redesign_check (name, ok, detail)
   values ('group report never notifies group admins or members', n = 0, n::text);
@@ -127,6 +135,14 @@ begin
      and data ->> 'report_id' = r1_id::text;
   insert into public.zz_rep_redesign_check (name, ok, detail)
   values ('global report notifies every app admin', n = 2, n::text);
+
+  select count(*) into n from public.notifications_log
+   where user_id in (ua, ub) and type = 'report_received'
+     and data ->> 'report_id' = r1_id::text
+     and push_enabled is true and status = 'pending';
+  insert into public.zz_rep_redesign_check (name, ok, detail)
+  values ('global report notices are push-enabled for app admins',
+    n = 2, n::text);
 
   select count(*) into n from public.notifications_log
    where user_id in (uo, ug, um, uw) and type = 'report_received'
@@ -342,7 +358,7 @@ begin
   values ('a push broadcast queues one pushable row per member', n = 1, n::text);
 
   -- =======================================================================
-  -- 6. Profile group for app admins/self, not other regular members
+  -- 6. Profile group is app-admin only (never the member's own profile)
   -- =======================================================================
   select public.member_profile_summary(null, uw) into out;
   select (out -> 'member_group') ->> 'name' into got;
@@ -359,10 +375,10 @@ begin
     b, coalesce((out -> 'member_group')::text, 'null'));
 
   select public.member_profile_summary(null, null) into out;
-  select (out -> 'member_group') ->> 'name' into got;
+  select out -> 'member_group' = 'null'::jsonb into b;
   insert into public.zz_rep_redesign_check (name, ok, detail)
-  values ('a member''s own summary includes their active group',
-    got = 'مجموعة الاختبار', coalesce(got,'null'));
+  values ('a member''s own summary withholds the group row',
+    b, coalesce((out -> 'member_group')::text, 'null'));
 
   -- =======================================================================
   -- 7. Admin users list: application join date, never last sign-in

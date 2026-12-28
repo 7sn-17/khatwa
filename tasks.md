@@ -6,6 +6,7 @@
 > - [x] Full backlog join, live backlog start movement both ways, trust completion, backlog pages count in pages ranking with 0 points; admin transfer notifies oldest remaining member; sole member deletes group; idempotent migration report.
 > - [x] App: concise leave-confirm popup with Edit-Name-style buttons, distinct ahead-refusal popup, Groups screen with restored plus/code icons + top search + «مجموعتي» + green side-by-side bottom card, labelled «% من الختمة», Today card without group pill + surah name, two-tie podium sheet for 2+ ties, AdhkarTodayCard shorter vertical padding, verification badge sheet order/X fix, About six cards.
 > - [x] Device-test round: `current_page` both ways + monotonic pointer + credit claim before page_reads (`20261228040000`, applied), `device_test_fixes.sql`, SQL suites green; trial APK only (`test_build=true`), no publish; launch remains an OTA patch on the current official release.
+> - [x] Follow-up (2026-12-28): report phone push explicitly enabled for app admins only and phone tap opens the reports desk; profile Group row app-admin only; Groups green card short hint and compact search-to-section gap (`20261228070000`, applied; SQL harness 397 checks green).
 
 > **What this file is:** the current task list. The previous list described the back end first and simple temporary interfaces. That work is done: the back end is complete server-side, and the final design has been built natively in Flutter and merged into `main` (version 1.2.0+27). This file starts from that point and takes the app from **demo data to real data, then to release and launch**.
 >
@@ -2914,11 +2915,15 @@ Owner's second pass over the invitation work, in the same session.
   deletion (`report_deleted` audit, penalty unlink, notices removed); penalty
   fixes (`pages_reset` resets pages, partial `points_deduction` amount via
   `admin_adjust_user_totals`, `streak_reset` all tables, richer `penalty`
-  payload); `member_profile_summary.member_group` for app-admin profile group;
+  payload); `member_profile_summary.member_group` for app-admin profile group
+  only (`20261228070000`: withheld from the member's own profile);
   `admin_users_list` orders by auth account join date (never last sign-in) and
   shows «انضم في …». Create Group screen has no default privacy and requires an
   explicit choice; icon grid spacing matches the colour row (`GridView` padding
-  zero). `send-notifications` v30 deployed with `verify_jwt: false`;
+  zero). Report phone notifications are explicitly push-enabled for app admins
+  only and a phone tap opens the reports desk; Groups green card adds the short
+  hint «للانضمام برمز أو إنشاء مجموعة خاصة» and a compact search-to-section
+  gap. `send-notifications` v30 deployed with `verify_jwt: false`;
   `reports_admin_redesign.sql` + updated batch 8/11/14 and `render_test.mjs`
   green.
 - [ ] **Reading-log validation** (not started): ordered pages + dwell in
