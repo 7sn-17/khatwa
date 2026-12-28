@@ -247,7 +247,7 @@ class _Card extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: active.withValues(alpha: 0.24)),
                   ),
-                  child: Icon(Lu.waves, size: 17, color: active),
+                  child: Icon(LucideIcons.headphones, size: 17, color: active),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -365,14 +365,21 @@ class _ReciterButton extends StatelessWidget {
             onTap: enabled ? onTap : null,
             borderRadius: BorderRadius.circular(14),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(11, 8, 10, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               child: Row(
                 children: <Widget>[
-                  Icon(Lu.volume2, size: 16, color: color),
+                  Icon(
+                    Lu.volume2,
+                    key: const ValueKey<String>('reciterListenIcon'),
+                    size: 16,
+                    color: color,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       label,
+                      key: const ValueKey<String>('reciterName'),
+                      textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: KhatwaText.rowTitle(
@@ -380,8 +387,13 @@ class _ReciterButton extends StatelessWidget {
                       ).copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Icon(Lu.chevronDown, size: 16, color: color),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Lu.chevronLeft,
+                    key: const ValueKey<String>('reciterChevronIcon'),
+                    size: 16,
+                    color: color,
+                  ),
                 ],
               ),
             ),

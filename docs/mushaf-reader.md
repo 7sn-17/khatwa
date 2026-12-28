@@ -369,10 +369,14 @@ flows with no gap.
   place kept on the device as a fraction of the free space so it survives a
   restart and a rotation. It names the ayah, holds play/pause and one ayah either
   way, carries a hairline of the ayah's progress, and changes the reciter through
-  a **named button of its own** — a pill with the microphone, the name and a
-  chevron — because tapping a sheikh's name was a button nobody could guess. It
-  is drawn above the mazayada strip and keeps the reader's bottom bar clear, so
-  a freshly placed card never lands on the chrome.
+  a **named button of its own** — a pill with the listen icon on the right
+  (RTL), the centered reciter name, and the chevron on the left — because
+  tapping a sheikh's name was a button nobody could guess. The last chosen
+  reciter is persisted on the device (`mushaf.recitation.reciter`) so listening
+  again after a restart opens the same reciter; the reference circle beside the
+  ayah/surah name uses the Lucide headphones icon. It is drawn above the
+  mazayada strip and keeps the reader's bottom bar clear, so a freshly placed
+  card never lands on the chrome.
   The flat theme-tinted card (no backdrop blur) names the reference, the
   reader and the style in one calm header, gives the reciter a full-width
   named pill, and keeps a visible progress track at the bottom. The sheet

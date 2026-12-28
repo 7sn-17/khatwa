@@ -1,12 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
+import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The recitation's data: the document the source publishes, what it means, and
 /// what is kept on the phone.
@@ -238,6 +242,52 @@ void main() {
       expect(baset.label, contains('مجوّد'));
       final afasy = kReciters.firstWhere((reciter) => reciter.id == 7);
       expect(afasy.label, afasy.name);
+    });
+  });
+
+  group('the chosen reciter', () {
+    test(
+      'persists across a fresh controller and keeps the default otherwise',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final prefs = await SharedPreferences.getInstance();
+        final first = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(first.dispose);
+        expect(
+          first.read(recitationControllerProvider).reciter?.id,
+          kDefaultReciterId,
+        );
+
+        final maher = reciterById(159);
+        await first
+            .read(recitationControllerProvider.notifier)
+            .setReciter(maher);
+        expect(first.read(recitationControllerProvider).reciter?.id, 159);
+        expect(prefs.getInt(RecitationController.reciterKey), 159);
+
+        final second = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(second.dispose);
+        expect(second.read(recitationControllerProvider).reciter?.id, 159);
+      },
+    );
+
+    test('an unknown stored id falls back to the default', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        RecitationController.reciterKey: 999,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(container.dispose);
+      expect(
+        container.read(recitationControllerProvider).reciter?.id,
+        kDefaultReciterId,
+      );
     });
   });
 

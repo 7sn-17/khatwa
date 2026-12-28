@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:khatwa/core/media/audio_playback.dart';
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/recitation_audio_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
@@ -116,6 +117,9 @@ class RecitationState {
 /// hears and the controls in the shade/lock screen are always the same player.
 @Riverpod(keepAlive: true)
 class RecitationController extends _$RecitationController {
+  /// Shared-preferences key holding the last reciter the member chose.
+  static const String reciterKey = 'mushaf.recitation.reciter';
+
   KhatwaPlayback get _playback => playback;
   StreamSubscription<KhatwaPlaybackSnapshot>? _stateSub;
   StreamSubscription<String>? _errorSub;
@@ -136,6 +140,9 @@ class RecitationController extends _$RecitationController {
 
   @override
   RecitationState build() {
+    _reciter = reciterById(
+      ref.watch(sharedPreferencesProvider).getInt(reciterKey),
+    );
     final pb = _playback;
     _stateSub = pb.states.listen(_onSnapshot);
     // Previous/next on the shade/lock-screen media card move one whole
@@ -167,7 +174,15 @@ class RecitationController extends _$RecitationController {
       }
       cursor.dispose();
     });
-    return const RecitationState();
+    return RecitationState(reciter: _reciter);
+  }
+
+  Future<void> _rememberReciter(Reciter reciter) async {
+    try {
+      await ref.read(sharedPreferencesProvider).setInt(reciterKey, reciter.id);
+    } on Object {
+      // Keeping the last voice is a convenience; losing it is not a failure.
+    }
   }
 
   /// Opens [location] and starts reciting it.
@@ -180,6 +195,7 @@ class RecitationController extends _$RecitationController {
     if (nameOf != null) _nameOf = nameOf;
     final chosen = reciter ?? _reciter;
     _reciter = chosen;
+    if (reciter != null) await _rememberReciter(reciter);
     _playWanted = true;
     _ownerSeen = false;
     final chapter = int.parse(location.split(':').first);
@@ -264,6 +280,7 @@ class RecitationController extends _$RecitationController {
   Future<void> setReciter(Reciter reciter) async {
     final location = state.location;
     _reciter = reciter;
+    await _rememberReciter(reciter);
     if (location == null) {
       state = state.copyWith(reciter: reciter);
       return;

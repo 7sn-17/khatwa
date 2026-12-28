@@ -193,7 +193,10 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   caching except member downloads). Whole-reciter download resumes `.part` with
   Range and trusts the transfer, not catalog sizes; progress counts surahs.
 - **Recitation card:** floating, draggable, position kept; reciter changed by a
-  named button; page wash listens to `RecitationController.cursor` only.
+  named button (RTL: listen icon right, centered name, chevron left); last
+  chosen reciter persisted in `mushaf.recitation.reciter`; reference circle
+  uses Lucide headphones; page wash listens to `RecitationController.cursor`
+  only.
 - **Reader search:** `parseMushafQuery` handles words, surah name/number, ayah
   references (folded Arabic/Latin digits, hamza/ta marbuta), juz, page; one
   direct-result card. Search field lives in the tab; `الأجزاء` is the only road
