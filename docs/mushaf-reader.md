@@ -33,12 +33,15 @@ viewer. Adding a feature that opens a page means calling this function.
 
 `wirdPages` is what the download sweep fetches right after the page on screen,
 and it is what makes «إنهاء الورد» appear in the overlay once its last page is
-reached. **Reaching the last page is not finishing the wird**: the overlay's
-manual button finishes it there, and the congratulation card is raised only when
-the member turns the page **past** it (`WirdReading.completionDue`, owner
-2026-12-13). `onFinishWird` is the calling screen's own finish action, so
-finishing stays part of the wird flow and is **never** triggered by merely
-reading pages from the Mushaf tab.
+reached. A wird session always opens on the caller's server page (the member's
+current/backlog page); the account-wide saved Mushaf position is ignored for
+wird openings, so a stale page from another group cannot jump inside a wide
+backlog and erase it (owner, 2026-12-29). **Reaching the last page is not
+finishing the wird**: the overlay's manual button finishes it there, and the
+congratulation card is raised only when the member turns the page **past** it
+(`WirdReading.completionDue`, owner 2026-12-13). `onFinishWird` is the calling
+screen's own finish action, so finishing stays part of the wird flow and is
+**never** triggered by merely reading pages from the Mushaf tab.
 
 `highlightLocation` is how a search hit or a saved ayah opens "already there":
 the reader hands the same location to every page and only the page that prints it
@@ -724,7 +727,8 @@ any page beyond the daily portion:
   sequential rule and, because the opening page was never counted, appeared on
   the first ordinary turn and replaced the card;
 * opening outside the wird still clamps the session to the wird's own first
-  page; the saved account position is never evidence for the run.
+  page (or the server's current page when it is inside the range); the saved
+  account position is never used to open or seed a wird.
 
 ## 1.3.10 — قرّاء جدد، صور، أزرار السورة، وشريط التقدم (2026-12-20)
 

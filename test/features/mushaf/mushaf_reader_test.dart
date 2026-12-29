@@ -30,6 +30,22 @@ class _NoopPositionRepository implements ReadingPositionRepository {
   }) async => AccountReadingPosition(page: page, updatedAt: at);
 }
 
+class _FixedPositionRepository implements ReadingPositionRepository {
+  _FixedPositionRepository(this.position);
+
+  final AccountReadingPosition position;
+
+  @override
+  Future<AccountReadingPosition?> fetch() async => position;
+
+  @override
+  Future<AccountReadingPosition?> save({
+    required int page,
+    required DateTime at,
+    String? idempotencyKey,
+  }) async => position;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -290,7 +306,7 @@ void main() {
     await settleOverlay(tester);
   });
 
-  testWidgets('a wird resumes at a saved page inside its range', (
+  testWidgets('a wird opens at the server page, not a stale saved page', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -307,7 +323,7 @@ void main() {
     })!;
     await MushafPrefsStore(preferences).writePosition(
       userId,
-      StoredReadingPosition(page: 34, updatedAt: DateTime(2026, 12, 26, 10)),
+      StoredReadingPosition(page: 89, updatedAt: DateTime(2026, 12, 26, 10)),
     );
     final container = ProviderContainer(
       overrides: [
@@ -322,9 +338,9 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
-          locale: Locale('ar'),
-          localizationsDelegates: [
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: const [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
@@ -332,32 +348,70 @@ void main() {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           home: MushafReaderScreen(
-            initialPage: 20,
-            wirdPages: <int>[
-              20,
-              21,
-              22,
-              23,
-              24,
-              25,
-              26,
-              27,
-              28,
-              29,
-              30,
-              31,
-              32,
-              33,
-              34,
-              35,
-              36,
-            ],
-            wirdStart: 20,
+            initialPage: 34,
+            wirdPages: <int>[for (var page = 34; page <= 94; page++) page],
+            wirdStart: 34,
           ),
         ),
       ),
     );
     await tester.pump();
+    expect(currentPage(tester), 34);
+    await settleOverlay(tester);
+  });
+
+  testWidgets('a wird does not follow a stale account position', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    preferences = await SharedPreferences.getInstance();
+    const userId = 'account-follow';
+    final user = User.fromJson(<String, dynamic>{
+      'id': userId,
+      'aud': 'authenticated',
+      'role': 'authenticated',
+      'email': 'follow@khatwa.test',
+      'app_metadata': <String, dynamic>{'provider': 'google'},
+      'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
+      'created_at': '2026-12-26T08:00:00.000Z',
+    })!;
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        currentUserProvider.overrideWithValue(user),
+        readingPositionRepositoryProvider.overrideWithValue(
+          _FixedPositionRepository(
+            AccountReadingPosition(
+              page: 89,
+              updatedAt: DateTime(2026, 12, 28, 10),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MushafReaderScreen(
+            initialPage: 34,
+            wirdPages: <int>[for (var page = 34; page <= 94; page++) page],
+            wirdStart: 34,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(currentPage(tester), 34);
     await settleOverlay(tester);
   });

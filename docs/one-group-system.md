@@ -49,7 +49,12 @@ plus the refreshed harness.
   backward moves the displayed start back. The personal pointer
   (`user_progress.page_pointer` / `group_members.personal_page_pointer`) is the
   furthest legitimately reached page and never regresses on sync, migration or
-  group edits; `record_reading_page` claims `page_credits` before inserting
+  group edits. Next day's assignment (batch, lazy Today, join, admin refresh)
+  starts from the last stopped page — a prior pending/missed/frozen row's
+  `current_page`, else its `start_page - 1`; a completed day keeps the trusted
+  pointer — via `member_progress_base`, so an opened page that advanced the
+  pointer cannot wipe the backlog (`20261229090000_reader_backlog_carry.sql`,
+  one-time repair included); `record_reading_page` claims `page_credits` before inserting
   `page_reads`, so no page is double-counted in a cycle across re-reads,
   re-syncs, transfers or bidder exceptions. «أنهيت وردي» still credits the whole
   assignment without requiring in-app reading, and reading past the wird end

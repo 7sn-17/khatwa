@@ -639,7 +639,12 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   overwrites newer); the personal pointer (`user_progress.page_pointer` /
   `group_members.personal_page_pointer`) is the furthest legitimately reached
   page and never regresses on sync, migration or group edits (admin reset,
-  undo and new-cycle restart are explicit exceptions). Every settled page turn
+  undo and new-cycle restart are explicit exceptions). The next day's
+  assignment starts from the last stopped page (a prior pending/missed/frozen
+  row's `current_page`, else `start_page - 1`; a completed day keeps the
+  trusted pointer), and a wird reader opens the server's page, never a stale
+  saved/account Mushaf position — so a page merely opened can never erase the
+  backlog. Every settled page turn
   records live immediately (the opening page still waits 5s) and invalidates
   Today/group surfaces through the event's group id. `page_reads`/
   `page_credits` are cycle-keyed and claimed before page_reads: no double
