@@ -177,6 +177,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(fake.initCalls, 1);
     expect(fake.resetCalls, 0);
-    expect(fake.cancelCalls, 0);
+    expect(fake.cancelCalls, 1);
   });
 }

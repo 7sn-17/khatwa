@@ -56,8 +56,12 @@ class _ReturnReminderGateState extends ConsumerState<ReturnReminderGate>
 
   Future<void> _scheduleIfSignedIn() async {
     if (!mounted) return;
-    if (ref.read(accountUserProvider) == null) return;
-    await ref.read(returnReminderServiceProvider).resetAndSchedule();
+    final service = ref.read(returnReminderServiceProvider);
+    if (ref.read(accountUserProvider) == null) {
+      await service.cancelAll();
+      return;
+    }
+    await service.resetAndSchedule();
   }
 
   void _openHome() {
