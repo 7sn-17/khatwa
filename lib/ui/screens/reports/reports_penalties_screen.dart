@@ -343,60 +343,56 @@ Future<void> _openReportedMember(
   context,
   userId: userId,
   groupId: groupId,
-  onReset: () => unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => AdminResetMemberScreen(
-          userId: userId,
-          memberName: name,
-          groupId: groupId,
-          onDone: () {
-            ref
-              ..invalidate(
-                adminReportListProvider((groupId: groupId, status: null)),
-              )
-              ..invalidate(
-                adminPenaltyListProvider((
-                  groupId: groupId,
-                  userId: null,
-                  activeOnly: true,
-                )),
-              )
-              ..invalidate(
-                memberProfileProvider((userId: userId, groupId: groupId)),
-              );
-          },
-        ),
+  onReset: () => Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => AdminResetMemberScreen(
+        userId: userId,
+        memberName: name,
+        groupId: groupId,
+        onDone: () {
+          ref
+            ..invalidate(
+              adminReportListProvider((groupId: groupId, status: null)),
+            )
+            ..invalidate(
+              adminPenaltyListProvider((
+                groupId: groupId,
+                userId: null,
+                activeOnly: true,
+              )),
+            )
+            ..invalidate(
+              memberProfileProvider((userId: userId, groupId: groupId)),
+            );
+        },
       ),
     ),
   ),
-  onAdjust: (points, pages, streak) => unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => AdminAdjustMemberScreen(
-          userId: userId,
-          memberName: name,
-          currentPoints: points,
-          currentPages: pages,
-          currentStreak: streak ?? 0,
-          groupId: groupId,
-          onDone: () {
-            ref
-              ..invalidate(
-                adminReportListProvider((groupId: groupId, status: null)),
-              )
-              ..invalidate(
-                adminPenaltyListProvider((
-                  groupId: groupId,
-                  userId: null,
-                  activeOnly: true,
-                )),
-              )
-              ..invalidate(
-                memberProfileProvider((userId: userId, groupId: groupId)),
-              );
-          },
-        ),
+  onAdjust: (points, pages, streak) => Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => AdminAdjustMemberScreen(
+        userId: userId,
+        memberName: name,
+        currentPoints: points,
+        currentPages: pages,
+        currentStreak: streak ?? 0,
+        groupId: groupId,
+        onDone: () {
+          ref
+            ..invalidate(
+              adminReportListProvider((groupId: groupId, status: null)),
+            )
+            ..invalidate(
+              adminPenaltyListProvider((
+                groupId: groupId,
+                userId: null,
+                activeOnly: true,
+              )),
+            )
+            ..invalidate(
+              memberProfileProvider((userId: userId, groupId: groupId)),
+            );
+        },
       ),
     ),
   ),

@@ -32,7 +32,7 @@ class AdminResetMemberScreen extends ConsumerStatefulWidget {
   final String memberName;
   final String? groupId;
 
-  /// Optional injected write; null uses [ReportsRepository].
+  /// Optional injected write; null uses the reports repository.
   final AdminResetAllWrite? onSubmit;
 
   /// Extra caller invalidation after an accepted write.

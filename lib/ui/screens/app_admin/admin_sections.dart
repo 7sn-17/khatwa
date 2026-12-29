@@ -1100,14 +1100,12 @@ void _runMemberReset(
   required String name,
   String? groupId,
 }) {
-  unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => AdminResetMemberScreen(
-          userId: userId,
-          memberName: name,
-          groupId: groupId,
-        ),
+  Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => AdminResetMemberScreen(
+        userId: userId,
+        memberName: name,
+        groupId: groupId,
       ),
     ),
   );
@@ -1124,17 +1122,15 @@ void _runMemberAdjust(
   int? currentStreak,
   String? groupId,
 }) {
-  unawaited(
-    Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => AdminAdjustMemberScreen(
-          userId: userId,
-          memberName: name,
-          currentPoints: currentPoints,
-          currentPages: currentPages,
-          currentStreak: currentStreak ?? 0,
-          groupId: groupId,
-        ),
+  Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => AdminAdjustMemberScreen(
+        userId: userId,
+        memberName: name,
+        currentPoints: currentPoints,
+        currentPages: currentPages,
+        currentStreak: currentStreak ?? 0,
+        groupId: groupId,
       ),
     ),
   );

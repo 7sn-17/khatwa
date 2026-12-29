@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -75,11 +76,11 @@ class _LoginScreenState extends State<LoginScreen>
     super.initState();
     _termsTap = TapGestureRecognizer()
       ..onTap = () {
-        if (mounted) _openLegal(privacy: false);
+        if (mounted) unawaited(_openLegal(privacy: false));
       };
     _privacyTap = TapGestureRecognizer()
       ..onTap = () {
-        if (mounted) _openLegal(privacy: true);
+        if (mounted) unawaited(_openLegal(privacy: true));
       };
     _intro = AnimationController(
       vsync: this,

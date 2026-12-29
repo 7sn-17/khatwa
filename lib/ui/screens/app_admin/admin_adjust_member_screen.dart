@@ -48,7 +48,7 @@ class AdminAdjustMemberScreen extends ConsumerStatefulWidget {
   final int? currentPointer;
   final String? groupId;
 
-  /// Optional injected write; null uses [ReportsRepository].
+  /// Optional injected write; null uses the reports repository.
   final AdminAdjustWrite? onSubmit;
 
   /// Extra caller invalidation after an accepted write.
