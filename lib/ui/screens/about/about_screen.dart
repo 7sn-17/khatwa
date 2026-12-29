@@ -320,6 +320,97 @@ class AboutScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              _SectionLabel(label: l10n.aboutLegalTitle),
+              Container(
+                decoration: BoxDecoration(
+                  color: card,
+                  border: Border.all(color: line),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: <Widget>[
+                    _LegalRow(
+                      icon: LucideIcons.shieldCheck,
+                      title: l10n.aboutPrivacyPolicy,
+                      onTap: () => _openLegal(context, privacy: true),
+                    ),
+                    Divider(height: 1, color: line),
+                    _LegalRow(
+                      icon: LucideIcons.fileText,
+                      title: l10n.aboutTermsOfUse,
+                      onTap: () => _openLegal(context, privacy: false),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openLegal(BuildContext context, {required bool privacy}) async {
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    final url = privacy
+        ? AppConstants.privacyPolicyUrl(english: english)
+        : AppConstants.termsOfUseUrl(english: english);
+    await _openLink(url);
+  }
+}
+
+/// One legal link row on the About screen.
+class _LegalRow extends StatelessWidget {
+  const _LegalRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF123F36)
+                      : const Color(0xFFE7F4EF),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 20, color: pri),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+              Icon(LucideIcons.chevronLeft, size: 18, color: muted),
             ],
           ),
         ),

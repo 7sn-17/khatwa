@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Login screen: Google sign-in only.
 ///
@@ -57,6 +61,9 @@ class _LoginScreenState extends State<LoginScreen>
   late final Animation<double> _button = _span(0.72, 0.92, Curves.easeOutCubic);
   late final Animation<double> _note = _span(0.80, 1, Curves.easeOutCubic);
 
+  late final TapGestureRecognizer _termsTap;
+  late final TapGestureRecognizer _privacyTap;
+
   Animation<double> _span(double begin, double end, Curve curve) {
     return CurvedAnimation(
       parent: _intro,
@@ -67,6 +74,14 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    _termsTap = TapGestureRecognizer()
+      ..onTap = () {
+        if (mounted) unawaited(_openLegal(privacy: false));
+      };
+    _privacyTap = TapGestureRecognizer()
+      ..onTap = () {
+        if (mounted) unawaited(_openLegal(privacy: true));
+      };
     _intro = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2400),
@@ -92,9 +107,19 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   void dispose() {
+    _termsTap.dispose();
+    _privacyTap.dispose();
     _intro.dispose();
     _loop.dispose();
     super.dispose();
+  }
+
+  Future<void> _openLegal({required bool privacy}) async {
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    final url = privacy
+        ? AppConstants.privacyPolicyUrl(english: english)
+        : AppConstants.termsOfUseUrl(english: english);
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
   /// Fade + short rise driven by [animation].
@@ -360,7 +385,6 @@ class _LoginScreenState extends State<LoginScreen>
   ) {
     final ink = dark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final muted = dark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final pri = dark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
 
     return SlideTransition(
       position: Tween<Offset>(
@@ -415,23 +439,49 @@ class _LoginScreenState extends State<LoginScreen>
             SizedBox(height: 16.h),
             _rise(
               _note,
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Icon(LucideIcons.smartphone, size: 17.w, color: pri),
-                  SizedBox(width: 6.w),
-                  Flexible(
-                    child: Text(
-                      l10n.loginSavedNote,
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12.5.sp,
-                        color: muted,
-                        height: 1.6,
-                      ),
-                    ),
+              Text.rich(
+                TextSpan(
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 12.5.sp,
+                    color: muted,
+                    height: 1.7,
                   ),
-                ],
+                  children: <InlineSpan>[
+                    TextSpan(text: l10n.loginAgreePrefix),
+                    TextSpan(
+                      text: l10n.loginTermsOfUse,
+                      style: TextStyle(
+                        color: dark
+                            ? const Color(0xFF7CC4FF)
+                            : const Color(0xFF1A66C2),
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                        decorationColor: dark
+                            ? const Color(0xFF7CC4FF)
+                            : const Color(0xFF1A66C2),
+                      ),
+                      recognizer: _termsTap,
+                    ),
+                    TextSpan(text: l10n.loginAgreeAnd),
+                    TextSpan(
+                      text: l10n.loginPrivacyPolicy,
+                      style: TextStyle(
+                        color: dark
+                            ? const Color(0xFF7CC4FF)
+                            : const Color(0xFF1A66C2),
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                        decorationColor: dark
+                            ? const Color(0xFF7CC4FF)
+                            : const Color(0xFF1A66C2),
+                      ),
+                      recognizer: _privacyTap,
+                    ),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
+                textAlign: TextAlign.center,
               ),
             ),
           ],

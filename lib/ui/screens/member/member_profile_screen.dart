@@ -87,7 +87,7 @@ Future<void> openMemberProfile(
   Future<void> Function(String groupId)? onReport,
   VoidCallback? onReportAnywhere,
   VoidCallback? onReset,
-  void Function(int points, int pages)? onAdjust,
+  void Function(int points, int pages, int? streak)? onAdjust,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
     builder: (_) => MemberProfileScreen(
@@ -125,7 +125,7 @@ class MemberProfileScreen extends ConsumerStatefulWidget {
   final Future<void> Function(String groupId)? onReport;
   final VoidCallback? onReportAnywhere;
   final VoidCallback? onReset;
-  final void Function(int points, int pages)? onAdjust;
+  final void Function(int points, int pages, int? streak)? onAdjust;
 
   @override
   ConsumerState<MemberProfileScreen> createState() =>
@@ -190,7 +190,7 @@ class _Content extends StatelessWidget {
   final Future<void> Function(String groupId)? onReport;
   final VoidCallback? onReportAnywhere;
   final VoidCallback? onReset;
-  final void Function(int points, int pages)? onAdjust;
+  final void Function(int points, int pages, int? streak)? onAdjust;
   final void Function(String groupId)? onSelectGroup;
 
   @override
@@ -332,7 +332,8 @@ class _Content extends StatelessWidget {
                     icon: Lu.slidersHorizontal,
                     title: l10n.memberAdjustPointsAndPages,
                     showChevron: true,
-                    onTap: () => onAdjust!(view.points, view.pages),
+                    onTap: () =>
+                        onAdjust!(view.points, view.pages, view.streak),
                   ),
               ],
             ),

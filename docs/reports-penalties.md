@@ -343,3 +343,45 @@ Owner device-test round:
   `send-notifications` v30 with `verify_jwt: false`. **Tests:**
   `reports_admin_redesign.sql` (38 checks) plus updated `batch_8`, `batch_11`,
   `batch_14`; full isolated harness green (397 checks).
+
+## 2026-12-29 — historical adjustments, multi-day increase, full reset, admin screens
+
+- **Adjustments correct the affected days.** `admin_adjust_user_totals` still
+  removes newest `page_reads` first, then distributes any residual pages/points
+  from newest to oldest over the member's dated `adjusted_global_points_days`
+  balances, never making a day negative and preferring past days over the
+  execution day. Each affected day gets its own dated `member_adjustments` row
+  with the same reason. Pages and points are independent; `auto_points` follows
+  the removed/reduced pages.
+- **Reading progress follows page changes.** Decreasing pages moves
+  `user_progress.page_pointer` and `group_members.personal_page_pointer` to the
+  page matching the target, clears page credits above the target, reopens
+  today's wird from the next page and keeps its range so retained pages remain
+  counted; increasing pages moves the pointer and open-day range forward
+  without creating completed days. Points-only changes never move the pointer.
+  The legacy negative adjustment for Wajed Shaker was repaired generically by
+  moving execution-day negative rows to historical days before that week.
+- **Flexible increase:** `admin_adjust_member_days(p_user, p_reason, p_days)`
+  accepts one or more past/today days with independent pages/points; future
+  days are refused (`future_day_not_allowed`), duplicates/negative values are
+  refused, and the dated distribution is audited on `user_totals_adjusted`.
+- **Full reset:** `admin_reset_user_all(p_user, p_reason)` clears points, pages,
+  personal streak, reading/mushaf position, assignments/tasks, completed
+  khatmahs, badges/achievements, adhkar stats, freeze progress and related
+  records, writes global `member_resets` markers so recomputes cannot resurrect
+  old data, and audits `user_full_reset`. Account, group membership/roles,
+  settings, bookmarks, verification badges and admin roles are preserved.
+- **Independent admin screens:** `AdminAdjustMemberScreen` (decrease with
+  historical preview/auto-points; increase with past/today day chips/date
+  picker, equal distribution, per-day pages/points, live sums and totals match)
+  and `AdminResetMemberScreen` (clear/keep summary, mandatory reason, final
+  `showKhatwaConfirm`, busy guard) replace the bottom sheets in the app-admin
+  dashboard/reports flows and invalidate affected providers after success.
+- **Group profile access:** `member_profile_summary` allows an app admin
+  non-member to read group context (`role`, `in_group`, `group_streak`,
+  penalties capability) with null-safe `mine` capabilities; ordinary
+  non-members still get `forbidden`.
+- **Migration/tests:** `20261229160000_admin_adjust_ranking_full_reset.sql`,
+  `supabase/tests/admin_adjust_ranking_fixes.sql`; Dart tests
+  `admin_adjust_member_screen_test.dart`,
+  `admin_reset_member_screen_test.dart`, `admin_group_profile_test.dart`.

@@ -365,6 +365,9 @@
     }
   },
   "aboutApp": "حول التطبيق",
+  "aboutLegalTitle": "Policies & terms",
+  "aboutPrivacyPolicy": "Privacy Policy",
+  "aboutTermsOfUse": "Terms of Use",
   "aboutDescription": "خطوة — وردك اليومي من القرآن مع أصحابك، تقرؤون معاً كل يوم، وتشجعون بعضكم حتى الختمة.",
   "activityToday": "Today's activity",
   "addGroupPicture": "إضافة صورة للمجموعة",
@@ -2832,6 +2835,10 @@
   "remindersNotifOpenFailed": "تعذّر فتح إعدادات الإشعارات من هنا.",
   "loginSmallStep": "خطوة صغيرة.. تبني عادة عظيمة",
   "loginSavedNote": "لا يضيع وردك حتى لو بدّلت هاتفك",
+  "loginAgreePrefix": "By continuing, you agree to our ",
+  "loginAgreeAnd": " and ",
+  "loginTermsOfUse": "Terms of Use",
+  "loginPrivacyPolicy": "Privacy Policy",
   "onboardingSkip": "تخطّي",
   "onboardingNext": "التالي",
   "onboardingStart": "ابدأ رحلتك",
@@ -3384,6 +3391,103 @@
   "memberAdminActions": "Admin actions",
   "memberResetPointsAndPages": "Reset points and pages",
   "memberAdjustPointsAndPages": "Adjust points and pages",
+  "adminAdjustScreenTitle": "Adjust member: {name}",
+  "@adminAdjustScreenTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAdjustSummaryTitle": "Current state",
+  "adminAdjustCurrentPoints": "Points",
+  "adminAdjustCurrentPages": "Pages",
+  "adminAdjustCurrentStreak": "Streak",
+  "adminAdjustCurrentPointer": "Reading position",
+  "adminAdjustDecrease": "Decrease",
+  "adminAdjustIncrease": "Increase",
+  "adminAdjustDecreaseHint": "The deduction is distributed across historical days from newest to oldest, never making a day negative.",
+  "adminAdjustPreviewTitle": "Affected days",
+  "adminAdjustPreviewAuto": "The deduction will be distributed automatically across past days, newest first.",
+  "adminAdjustPreviewPages": "Decrease {count} pages",
+  "@adminAdjustPreviewPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAdjustPreviewPoints": "Decrease {count} points",
+  "@adminAdjustPreviewPoints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAdjustIncreaseHint": "Pick one or more past days or today, then enter pages and points for each day.",
+  "adminAdjustPickDay": "Add day",
+  "adminAdjustPickDayTitle": "Pick a day (today or earlier)",
+  "adminAdjustSelectedDays": "Selected days",
+  "adminAdjustNoDays": "No day selected yet.",
+  "adminAdjustDayPages": "Pages",
+  "adminAdjustDayPoints": "Points",
+  "adminAdjustTotalPages": "Total pages",
+  "adminAdjustTotalPoints": "Total points",
+  "adminAdjustDistributeEqual": "Distribute equally",
+  "adminAdjustEqualNeedsDays": "Select at least one day first.",
+  "adminAdjustEqualNeedsTotal": "Enter a pages or points total first.",
+  "adminAdjustPerDaySum": "Entered sum: {pages} pages · {points} points",
+  "@adminAdjustPerDaySum": {
+    "placeholders": {
+      "pages": {
+        "type": "int"
+      },
+      "points": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAdjustTotalsMismatch": "The days' sum does not match the required total.",
+  "adminAdjustNoDaysTotal": "Enter pages or points for at least one day.",
+  "adminAdjustFutureNotAllowed": "Future days are not allowed.",
+  "adminResetAllTitle": "Reset member: {name}",
+  "@adminResetAllTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminResetAllIntro": "The member returns to a complete beginner state. This cannot be undone.",
+  "adminResetWillClear": "Will be reset",
+  "adminResetWillKeep": "Will be kept",
+  "adminResetClearPoints": "Points",
+  "adminResetClearPages": "Pages",
+  "adminResetClearStreak": "Personal streak",
+  "adminResetClearPosition": "Reading and mushaf position",
+  "adminResetClearWird": "Today's wird and tasks",
+  "adminResetClearKhatmahs": "Completed khatmahs",
+  "adminResetClearBadges": "Achievements and earned badges",
+  "adminResetClearAdhkar": "Adhkar statistics",
+  "adminResetClearProgress": "All related progress records",
+  "adminResetKeepAccount": "Account",
+  "adminResetKeepGroup": "Group membership",
+  "adminResetKeepSettings": "App settings (theme and font)",
+  "adminResetKeepBookmarks": "Mushaf bookmarks",
+  "adminResetKeepBadges": "Verification badges (gold/gray/blue)",
+  "adminResetKeepRoles": "Admin roles",
+  "adminResetConfirmTitle": "Confirm full reset",
+  "adminResetConfirmBody": "All progress for {name} will be reset app-wide. Are you sure?",
+  "@adminResetConfirmBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminResetConfirmAction": "Reset now",
+  "adminResetSaved": "Member reset.",
   "adjustMemberTitle": "Adjust {name}'s points and pages",
   "@adjustMemberTitle": {
     "placeholders": {
