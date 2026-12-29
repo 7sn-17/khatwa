@@ -7,21 +7,40 @@ class ProfileRepository {
   // Explicit columns only — no `SELECT *` (PRD §3.2).
   static const _columns = 'id, display_name, avatar_url, total_points_lifetime';
 
-  /// Every member carrying a verification badge, keyed by member id.
+  /// Every member carrying verification badges, keyed by member id.
   ///
-  /// The server resolves precedence (gold owner takes precedence over any
-  /// manual flag) and returns only ids and tiers.
-  Future<Map<String, VerificationBadgeTier>> fetchVerificationBadges() async {
+  /// The server resolves the effective set (gold owner, manual gray/blue, and
+  /// automatic blue for the all-time leader) and returns only ids and tiers.
+  /// A member may have more than one badge (for example gold plus blue).
+  Future<Map<String, List<VerificationBadgeTier>>>
+  fetchVerificationBadges() async {
     final data = await SupabaseService.client.rpc<Object?>('verified_badges');
-    if (data is! List) return const <String, VerificationBadgeTier>{};
-    final result = <String, VerificationBadgeTier>{};
+    if (data is! List) return const <String, List<VerificationBadgeTier>>{};
+    final result = <String, List<VerificationBadgeTier>>{};
     for (final row in data) {
       if (row is! Map) continue;
       final id = row['user_id'];
       final tier = VerificationBadgeTier.tryParse(row['badge']);
-      if (id is String && tier != null) result[id] = tier;
+      if (id is String && tier != null) {
+        final list = result.putIfAbsent(id, () => <VerificationBadgeTier>[]);
+        if (!list.contains(tier)) list.add(tier);
+      }
+    }
+    for (final list in result.values) {
+      list.sort((a, b) => a.index.compareTo(b.index));
     }
     return result;
+  }
+
+  /// The live copy and automatic-blue switch for the verification badges.
+  Future<VerificationBadgeConfig?> fetchVerificationBadgeConfig() async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'get_verification_badge_config',
+    );
+    if (data is! List || data.isEmpty) return null;
+    final row = data.first;
+    if (row is! Map) return null;
+    return VerificationBadgeConfig.fromJson(Map<String, Object?>.from(row));
   }
 
   /// Loads a profile by id, or null if it does not exist.

@@ -31,8 +31,9 @@ class _FakeProfileRepository extends ProfileRepository {
       Profile(id: userId, displayName: name);
 
   @override
-  Future<Map<String, VerificationBadgeTier>> fetchVerificationBadges() async =>
-      const <String, VerificationBadgeTier>{};
+  Future<Map<String, List<VerificationBadgeTier>>>
+  fetchVerificationBadges() async =>
+      const <String, List<VerificationBadgeTier>>{};
 }
 
 class _FakeRankingRepository extends RankingRepository {

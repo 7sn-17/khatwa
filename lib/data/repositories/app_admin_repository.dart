@@ -1,6 +1,7 @@
 import 'package:khatwa/core/errors/group_exception.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/admin_limit_request.dart';
+import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -109,6 +110,31 @@ class AppAdminRepository {
       'p_user': userId,
       'p_badge': badge,
     });
+  }
+
+  /// Updates one verification badge's copy or the automatic-blue switch.
+  ///
+  /// The server enforces the app-admin guard, the allowed tier, the copy
+  /// limits and the audit row, and returns the settled config row.
+  Future<VerificationBadgeConfig?> updateVerificationBadgeConfig({
+    String? badge,
+    String? name,
+    String? description,
+    bool? autoBlueEnabled,
+  }) async {
+    final data = await _rpc(
+      'admin_update_verification_badge_config',
+      <String, Object?>{
+        'p_badge': badge,
+        'p_name': name,
+        'p_description': description,
+        'p_auto_blue_enabled': autoBlueEnabled,
+      },
+    );
+    if (data is! List<dynamic> || data.isEmpty) return null;
+    final row = data.first;
+    if (row is! Map) return null;
+    return VerificationBadgeConfig.fromJson(Map<String, Object?>.from(row));
   }
 
   /// Bans the person and every address they were seen at, as one action.

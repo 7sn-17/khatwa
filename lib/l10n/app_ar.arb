@@ -3624,6 +3624,32 @@
   "adminDashBadgeNone": "بلا شارة توثيق",
   "adminDashBadgeSaved": "حُدّثت شارة التوثيق.",
   "adminDashBadgeFailed": "تعذّر تحديث شارة التوثيق.",
+  "adminDashBadges": "شارات التوثيق",
+  "adminBadgesSummary": "عدّل اسم ووصف كل شارة، وتحكّم بمنح الشارة الزرقاء تلقائياً للمتصدر.",
+  "adminBadgesAutoBlueTitle": "الشارة الزرقاء تلقائياً للمتصدر",
+  "adminBadgesAutoBlueBody": "تُمنح لصاحب المركز الأول في النقاط، وتنتقل تلقائياً عند تغيّر المتصدر. يمكن أن تظهر مع الشارة الذهبية أو الرمادية.",
+  "adminBadgesAutoBlueEnabledToast": "تم تفعيل منح الشارة الزرقاء للمتصدر.",
+  "adminBadgesAutoBlueDisabledToast": "تم إيقاف منح الشارة الزرقاء تلقائياً.",
+  "adminBadgesEdit": "تعديل",
+  "adminBadgesEditTitle": "تعديل «⁨{badge}⁩»",
+  "@adminBadgesEditTitle": {
+    "placeholders": {
+      "badge": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminBadgesNameLabel": "الاسم",
+  "adminBadgesNameHint": "اسم الشارة كما يراه المستخدمون",
+  "adminBadgesDescriptionLabel": "الوصف",
+  "adminBadgesDescriptionHint": "وصف قصير يظهر عند الضغط على الشارة",
+  "adminBadgesSave": "حفظ",
+  "adminBadgesSaving": "جارٍ الحفظ…",
+  "adminBadgesSaved": "حُدّثت الشارة.",
+  "adminBadgesNameRequired": "اكتب اسمًا للشارة.",
+  "adminBadgesDescriptionRequired": "اكتب وصفًا للشارة.",
+  "adminBadgesNameTooLong": "الاسم أطول من الحد المسموح.",
+  "adminBadgesDescriptionTooLong": "الوصف أطول من الحد المسموح.",
   "tafsirShareHeader": "سورة {surah}، الآية {ayah}",
   "@tafsirShareHeader": {"placeholders":{"surah":{"type":"String"},"ayah":{"type":"String"}}},
   "tafsirShareBook": "التفسير {book}:",

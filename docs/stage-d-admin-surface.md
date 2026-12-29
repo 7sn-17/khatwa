@@ -310,3 +310,17 @@ The «المستخدمون» expanded row adds gray (admin/moderator) and blue
 selected badge clears it (`none`); the owner row shows gold and is not toggled.
 Writes call `admin_set_verification_badge`, update the row in place, and
 invalidate the shared server badge map. See `docs/owner-verification-badge.md`.
+
+## 2026-12-29 — badge settings and automatic leader blue
+
+The menu gains a seventh section, «شارات التوثيق». It lists the gold, gray and
+blue verification badges with their live server names/descriptions and an edit
+sheet for each (name max 60, description max 240), plus a switch that enables
+or disables the automatic blue badge for the all-time points leader
+(`khatwa_leader`). Saving updates the server-owned `verification_badge_config`
+row through `admin_update_verification_badge_config` (audited as
+`verification_badge_config_updated`), invalidates the live config and shared
+badge map, and keeps the new row in place while the refresh runs. The badge
+explanation sheet reads the same live copy on open, so edits reach every member
+without an app update; multiple badges (gold/gray plus blue) render side by
+side. See `docs/owner-verification-badge.md`.

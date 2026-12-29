@@ -17,13 +17,18 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeProfileRepository extends ProfileRepository {
-  _FakeProfileRepository(this.badges);
+  _FakeProfileRepository(this.badges, {this.config});
 
-  final Map<String, VerificationBadgeTier> badges;
+  final Map<String, List<VerificationBadgeTier>> badges;
+  final VerificationBadgeConfig? config;
 
   @override
-  Future<Map<String, VerificationBadgeTier>> fetchVerificationBadges() async =>
-      badges;
+  Future<Map<String, List<VerificationBadgeTier>>>
+  fetchVerificationBadges() async => badges;
+
+  @override
+  Future<VerificationBadgeConfig?> fetchVerificationBadgeConfig() async =>
+      config;
 }
 
 void main() {
@@ -64,16 +69,28 @@ void main() {
     Widget child, {
     bool dark = false,
     double scale = 1,
+    Map<String, List<VerificationBadgeTier>>? badges,
+    VerificationBadgeConfig? config,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           profileRepositoryProvider.overrideWithValue(
-            _FakeProfileRepository(<String, VerificationBadgeTier>{
-              ownerId: VerificationBadgeTier.gold,
-              grayId: VerificationBadgeTier.gray,
-              blueId: VerificationBadgeTier.blue,
-            }),
+            _FakeProfileRepository(
+              badges ??
+                  <String, List<VerificationBadgeTier>>{
+                    ownerId: const <VerificationBadgeTier>[
+                      VerificationBadgeTier.gold,
+                    ],
+                    grayId: const <VerificationBadgeTier>[
+                      VerificationBadgeTier.gray,
+                    ],
+                    blueId: const <VerificationBadgeTier>[
+                      VerificationBadgeTier.blue,
+                    ],
+                  },
+              config: config,
+            ),
           ),
         ],
         child: app(child, dark: dark, scale: scale),
@@ -224,5 +241,82 @@ void main() {
     await tester.pumpWidget(app(const VerificationBadge(userId: ownerId)));
     await tester.pumpAndSettle();
     expect(find.byType(VerificationBadgeButton), findsNothing);
+  });
+
+  testWidgets('a member can show more than one badge side by side', (
+    tester,
+  ) async {
+    await pumpBadge(
+      tester,
+      const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          VerificationBadge(userId: ownerId),
+          VerificationBadge(userId: grayId),
+        ],
+      ),
+      badges: <String, List<VerificationBadgeTier>>{
+        ownerId: const <VerificationBadgeTier>[
+          VerificationBadgeTier.gold,
+          VerificationBadgeTier.blue,
+        ],
+        grayId: const <VerificationBadgeTier>[
+          VerificationBadgeTier.gray,
+          VerificationBadgeTier.blue,
+        ],
+      },
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(VerificationBadgeButton), findsNWidgets(4));
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is VerificationBadgeButton &&
+            w.tier == VerificationBadgeTier.gold,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is VerificationBadgeButton &&
+            w.tier == VerificationBadgeTier.gray,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is VerificationBadgeButton &&
+            w.tier == VerificationBadgeTier.blue,
+      ),
+      findsNWidgets(2),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the explanation sheet shows the live server copy', (
+    tester,
+  ) async {
+    const config = VerificationBadgeConfig(
+      autoBlueEnabled: true,
+      goldName: 'اسم ذهبي مخصص',
+      goldDescription: 'وصف ذهبي مخصص',
+      grayName: 'فريق الإدارة',
+      grayDescription: 'وصف رمادي',
+      blueName: 'شارة توثيق',
+      blueDescription: 'وصف زرقاء',
+    );
+    await pumpBadge(
+      tester,
+      const VerificationBadgeButton(tier: VerificationBadgeTier.gold),
+      config: config,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(VerificationBadgeGlyph));
+    await tester.pumpAndSettle();
+    expect(find.text('اسم ذهبي مخصص'), findsOneWidget);
+    expect(find.text('وصف ذهبي مخصص'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
