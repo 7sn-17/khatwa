@@ -780,10 +780,10 @@ class _ProfileCard extends StatelessWidget {
     required this.email,
     required this.streak,
     required this.streakLabel,
-    this.streakFrozen = false,
     required this.uploading,
     required this.onTap,
     required this.onAvatarTap,
+    this.streakFrozen = false,
     this.userId,
     this.avatarUrl,
   });
