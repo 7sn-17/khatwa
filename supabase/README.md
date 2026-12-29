@@ -1844,3 +1844,13 @@ Notes:
   «تحذير من إدارة التطبيق»). Tests: `reports_admin_redesign.sql` (38 checks)
   plus updated `batch_8`/`batch_11`/`batch_14`, full isolated harness green
   (397 checks); `render_test.mjs` 9 tests green.
+
+- **Reader backlog carry (2026-12-29):**
+  `20261229090000_reader_backlog_carry` applied to
+  `nauuumdjpdqnqgcdtwkb`. Verified live: `member_progress_base` and
+  `repair_reader_backlog_carry` exist, `distribute_daily_wird`,
+  `my_today_assignment`, `join_group_core` and `refresh_today_assignments`
+  use the last-stopped-page carry, and the one-time repair fixed the single
+  affected pending row (pointer 89→37, assignment 90–94→38–94); trusted
+  `complete_wird` remains unchanged. Tests: `reader_backlog_carry.sql` (6
+  checks), full isolated harness green (403 checks).
