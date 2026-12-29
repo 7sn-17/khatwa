@@ -136,9 +136,13 @@ jobs:
           set -euo pipefail
           code="${INPUT_CODE:-}"
           if [ -z "$code" ]; then
+            # An arm32-only catalog may share a version name with the official
+            # 1.3.5 release while carrying a newer build number for 32-bit
+            # delivery. The patchable arm64 host's own build is recorded in
+            # `otaHostVersionCode`; normal releases fall back to versionCode.
             code="$(curl -fsSL \
               "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/update.json" \
-              | jq -r '.versionCode')"
+              | jq -r '.otaHostVersionCode // .versionCode')"
           fi
           echo "version_code=$code" >> "$GITHUB_OUTPUT"
           echo "Patching host build ${code}."
