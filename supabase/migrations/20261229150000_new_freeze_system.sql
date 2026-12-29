@@ -123,7 +123,7 @@ begin
     set freeze_cycle_earned = n,
         freeze_available = n + coalesce(old_active, 0),
         freeze_earned_total = n + coalesce(old_all, 0),
-        streak_frozen = (latest = 'frozen')
+        streak_frozen = coalesce(latest = 'frozen', false)
     where user_id = r.user_id;
   end loop;
 end;
