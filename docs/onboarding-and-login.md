@@ -257,3 +257,13 @@ data.group_id = row.group_id`), and `PushMessage.groupId` reads it back. A
 notification with **no** group — a personal milestone, the weekly summary —
 opens Today without changing which group is shown: a tap always takes the member
 into the app.
+
+## 2026-12-29 — legal links on login and About
+
+- The login sheet replaces the old "progress is saved" note with «بالمتابعة،
+  فإنك توافق على شروط الاستخدام وسياسة الخصوصية»; both phrases are blue,
+  underlined, tappable links.
+- About now has a «السياسات والشروط» section with «سياسة الخصوصية» and «شروط
+  الاستخدام» rows. Both login and About open the public landing pages in the
+  device/app language: `https://7sn-17.github.io/privacy` and `/terms` (Arabic)
+  or `/en/privacy` and `/en/terms` (English), via `AppConstants`.

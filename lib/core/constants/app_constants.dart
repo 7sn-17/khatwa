@@ -16,6 +16,14 @@ class AppConstants {
   /// The public website every share message and shared QR points to.
   static const String websiteUrl = 'https://7sn-17.github.io';
 
+  /// Public legal pages on the landing site, in the device language.
+  static String privacyPolicyUrl({required bool english}) =>
+      english ? '$websiteUrl/en/privacy' : '$websiteUrl/privacy';
+
+  /// Public terms page on the landing site, in the device language.
+  static String termsOfUseUrl({required bool english}) =>
+      english ? '$websiteUrl/en/terms' : '$websiteUrl/terms';
+
   /// Direct APK download of the latest release.
   ///
   /// Kept for the update flows; public share messages link the website so a

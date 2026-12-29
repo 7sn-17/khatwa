@@ -13,10 +13,10 @@ import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
-import 'package:khatwa/logic/providers/member_profile_provider.dart';
-import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/verification_badge_provider.dart';
 import 'package:khatwa/ui/models/group_look.dart';
+import 'package:khatwa/ui/screens/app_admin/admin_adjust_member_screen.dart';
+import 'package:khatwa/ui/screens/app_admin/admin_reset_member_screen.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/fit_name.dart';
@@ -25,8 +25,6 @@ import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
-import 'package:khatwa/ui/widgets/member_adjust_sheet.dart';
-import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1103,34 +1101,14 @@ void _runMemberReset(
   String? groupId,
 }) {
   unawaited(
-    resetMember(
-      context,
-      memberName: name,
-      allowGlobal: true,
-      groupId: groupId,
-      write: ({required groupId, required scope, required reason}) async {
-        final repo = ref.read(reportsRepositoryProvider);
-        await repo.resetMemberPoints(
-          groupId: groupId,
+    Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => AdminResetMemberScreen(
           userId: userId,
-          scope: scope,
-          reason: reason,
-        );
-        await repo.resetMemberPages(
+          memberName: name,
           groupId: groupId,
-          userId: userId,
-          scope: scope,
-          reason: reason,
-        );
-      },
-      onDone: () {
-        ref
-          ..invalidate(appAdminUsersProvider)
-          ..invalidate(appAdminStatsProvider);
-        if (groupId != null) {
-          ref.invalidate(appAdminGroupMembersProvider(groupId));
-        }
-      },
+        ),
+      ),
     ),
   );
 }
@@ -1143,42 +1121,21 @@ void _runMemberAdjust(
   required String name,
   required int currentPoints,
   required int currentPages,
+  int? currentStreak,
   String? groupId,
 }) {
   unawaited(
-    adjustMember(
-      context,
-      memberName: name,
-      currentPoints: currentPoints,
-      currentPages: currentPages,
-      write:
-          ({
-            required pagesTarget,
-            required pointsTarget,
-            required autoPoints,
-            required reason,
-          }) async {
-            await ref
-                .read(reportsRepositoryProvider)
-                .adjustMemberTotals(
-                  userId: userId,
-                  pagesTarget: pagesTarget,
-                  pointsTarget: pointsTarget,
-                  autoPoints: autoPoints,
-                  reason: reason,
-                );
-          },
-      onDone: () {
-        ref
-          ..invalidate(appAdminUsersProvider)
-          ..invalidate(appAdminStatsProvider)
-          ..invalidate(
-            memberProfileProvider((userId: userId, groupId: groupId)),
-          );
-        if (groupId != null) {
-          ref.invalidate(appAdminGroupMembersProvider(groupId));
-        }
-      },
+    Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => AdminAdjustMemberScreen(
+          userId: userId,
+          memberName: name,
+          currentPoints: currentPoints,
+          currentPages: currentPages,
+          currentStreak: currentStreak ?? 0,
+          groupId: groupId,
+        ),
+      ),
     ),
   );
 }
@@ -1202,13 +1159,14 @@ Future<void> _openAdminMemberProfile(
     name: name,
     groupId: groupId,
   ),
-  onAdjust: (points, pages) => _runMemberAdjust(
+  onAdjust: (points, pages, streak) => _runMemberAdjust(
     context,
     ref,
     userId: userId,
     name: name,
     currentPoints: points,
     currentPages: pages,
+    currentStreak: streak,
     groupId: groupId,
   ),
 );
@@ -1363,13 +1321,14 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
               ),
         onAdjust: isMe
             ? null
-            : (points, pages) => _runMemberAdjust(
+            : (points, pages, streak) => _runMemberAdjust(
                 context,
                 ref,
                 userId: user.id,
                 name: user.displayName,
                 currentPoints: points,
                 currentPages: pages,
+                currentStreak: streak,
               ),
       );
 

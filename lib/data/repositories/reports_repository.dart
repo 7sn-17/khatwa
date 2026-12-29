@@ -206,6 +206,30 @@ class ReportsRepository {
     'p_auto_points': autoPoints,
   });
 
+  /// Increases a member's pages/points distributed over chosen past/today days.
+  ///
+  /// Each entry is `{day: 'yyyy-MM-dd', pages: int, points: int}`. Future days
+  /// are refused by the server; pages and points are independent.
+  Future<void> adjustMemberDays({
+    required String userId,
+    required String reason,
+    required List<Map<String, Object?>> days,
+  }) => _rpc('admin_adjust_member_days', <String, Object?>{
+    'p_user': userId,
+    'p_reason': reason,
+    'p_days': days,
+  });
+
+  /// Resets the member's whole progress account-wide while preserving the
+  /// account, group membership/roles, settings, bookmarks and badges.
+  Future<void> resetMemberAll({
+    required String userId,
+    required String reason,
+  }) => _rpc('admin_reset_user_all', <String, Object?>{
+    'p_user': userId,
+    'p_reason': reason,
+  });
+
   Future<Object?> _rpc(String function, Map<String, Object?> params) =>
       SupabaseService.client.rpc(function, params: params);
 

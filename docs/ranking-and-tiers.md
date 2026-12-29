@@ -291,3 +291,16 @@ tied avatar opens the tied-member sheet for any tie of 2+ (2 included).
 The ranking opens on **كل الأوقات** (general) by default for every
 classification (streak remains all-time only), and the period switch order is
 كل الأوقات، شهري، أسبوعي.
+
+## 2026-12-29 — historical ranking values, unified season standings and snapshot rebuild
+
+- `ranking_values` now computes historical `weekly`/`monthly` values inside the
+  requested day's `season_bounds`; only historical `all_time` accumulates
+  through that day. A zero real value is still the only reason a member is
+  hidden.
+- `season_standings` uses `adjusted_global_points_days` and `dense_rank()`
+  with the same ordering as `get_ranking_board`, so `close_season` badges match
+  the displayed board. Previously closed seasons and already-granted badges
+  are not revoked.
+- `ranking_places` was rebuilt from launch (`2026-12-25`) through today with
+  the corrected values; `snapshot_ranking_places` uses dense ranks.

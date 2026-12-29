@@ -8,6 +8,8 @@ import 'package:khatwa/data/models/admin_report.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
+import 'package:khatwa/ui/screens/app_admin/admin_adjust_member_screen.dart';
+import 'package:khatwa/ui/screens/app_admin/admin_reset_member_screen.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
@@ -17,8 +19,6 @@ import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/horizontal_swipe_guard.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
-import 'package:khatwa/ui/widgets/member_adjust_sheet.dart';
-import 'package:khatwa/ui/widgets/member_reset_sheet.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -344,84 +344,62 @@ Future<void> _openReportedMember(
   userId: userId,
   groupId: groupId,
   onReset: () => unawaited(
-    resetMember(
-      context,
-      memberName: name,
-      allowGlobal: groupId == null,
-      groupId: groupId,
-      write: ({required groupId, required scope, required reason}) async {
-        final repo = ref.read(reportsRepositoryProvider);
-        await repo.resetMemberPoints(
-          groupId: groupId,
+    Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => AdminResetMemberScreen(
           userId: userId,
-          scope: scope,
-          reason: reason,
-        );
-        await repo.resetMemberPages(
+          memberName: name,
           groupId: groupId,
-          userId: userId,
-          scope: scope,
-          reason: reason,
-        );
-      },
-      onDone: () {
-        ref
-          ..invalidate(
-            adminReportListProvider((groupId: groupId, status: null)),
-          )
-          ..invalidate(
-            adminPenaltyListProvider((
-              groupId: groupId,
-              userId: null,
-              activeOnly: true,
-            )),
-          );
-      },
+          onDone: () {
+            ref
+              ..invalidate(
+                adminReportListProvider((groupId: groupId, status: null)),
+              )
+              ..invalidate(
+                adminPenaltyListProvider((
+                  groupId: groupId,
+                  userId: null,
+                  activeOnly: true,
+                )),
+              )
+              ..invalidate(
+                memberProfileProvider((userId: userId, groupId: groupId)),
+              );
+          },
+        ),
+      ),
     ),
   ),
-  onAdjust: groupId != null
-      ? null
-      : (points, pages) => unawaited(
-          adjustMember(
-            context,
-            memberName: name,
-            currentPoints: points,
-            currentPages: pages,
-            write:
-                ({
-                  required pagesTarget,
-                  required pointsTarget,
-                  required autoPoints,
-                  required reason,
-                }) async {
-                  await ref
-                      .read(reportsRepositoryProvider)
-                      .adjustMemberTotals(
-                        userId: userId,
-                        pagesTarget: pagesTarget,
-                        pointsTarget: pointsTarget,
-                        autoPoints: autoPoints,
-                        reason: reason,
-                      );
-                },
-            onDone: () {
-              ref
-                ..invalidate(
-                  adminReportListProvider((groupId: null, status: null)),
-                )
-                ..invalidate(
-                  adminPenaltyListProvider((
-                    groupId: null,
-                    userId: null,
-                    activeOnly: true,
-                  )),
-                )
-                ..invalidate(
-                  memberProfileProvider((userId: userId, groupId: null)),
-                );
-            },
-          ),
+  onAdjust: (points, pages, streak) => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => AdminAdjustMemberScreen(
+          userId: userId,
+          memberName: name,
+          currentPoints: points,
+          currentPages: pages,
+          currentStreak: streak ?? 0,
+          groupId: groupId,
+          onDone: () {
+            ref
+              ..invalidate(
+                adminReportListProvider((groupId: groupId, status: null)),
+              )
+              ..invalidate(
+                adminPenaltyListProvider((
+                  groupId: groupId,
+                  userId: null,
+                  activeOnly: true,
+                )),
+              )
+              ..invalidate(
+                memberProfileProvider((userId: userId, groupId: groupId)),
+              );
+          },
         ),
+      ),
+    ),
+  ),
 );
 
 class _ReportCard extends ConsumerStatefulWidget {
