@@ -481,8 +481,16 @@ a reinstall and without changing the Android version code**.
 
 1. Commit the fix to `main`. **Do not bump `version` in `pubspec.yaml`** — a
    patch finds its host by build number.
+   **Cumulative rule (owner, 2026-12-29):** the patch must come from the latest
+   `main` and carry every change from every previous patch, never only the
+   current file edits against the official release. Before publishing, verify
+   explicitly and write down the previous patches included in this cumulative
+   batch (the existing catalog entry for the host's build number plus the
+   earlier patch history already merged into `main`), so a new batch can never
+   drop an earlier fix.
 2. Optionally edit `release_notes/patch_ar.txt` (the notes the "what's new" card
-   shows), or pass them in the workflow.
+   shows), or pass them in the workflow. **Owner approves notes before any
+   publication.**
 3. Run the **OTA patch** workflow:
 
    ```bash

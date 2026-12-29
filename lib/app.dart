@@ -19,6 +19,7 @@ import 'package:khatwa/logic/providers/theme_mode_controller.dart';
 import 'package:khatwa/ui/widgets/device_registrar.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/push_notifications.dart';
+import 'package:khatwa/ui/widgets/return_reminder_gate.dart';
 import 'package:khatwa/ui/widgets/theme_transition.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -138,8 +139,10 @@ class KhatwaApp extends ConsumerWidget {
                     navigatorKey: rootNavigatorKey,
                     child: DeviceRegistrar(
                       child: PushNotifications(
-                        child: UpdateGate(
-                          child: child ?? const SizedBox.shrink(),
+                        child: ReturnReminderGate(
+                          child: UpdateGate(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),

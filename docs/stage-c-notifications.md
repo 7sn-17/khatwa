@@ -182,9 +182,21 @@ on purpose.
   `1.3.4+35` host adds the manifest default-channel meta-data naming
   `khatwa_activity_v2` so even a payload without `channel_id` lands on it (an
   OTA patch cannot change `AndroidManifest.xml`). Local alerts use their own fresh
-  MAX channels: `wird_reminders_v2` (wird), `prayer_notifications_v2` (prayer)
-  and `adhkar_reminders_v1` (the three adhkar reminders). The foreground in-app
-  banner is unchanged.
+  MAX channels: `wird_reminders_v2` (wird), `prayer_notifications_v2` (prayer),
+  `adhkar_reminders_v1` (the three adhkar reminders) and `return_reminders_v1`
+  (the return reminder, named «تذكير بالعودة» in Android's system settings only).
+  The foreground in-app banner is unchanged.
+- **Return reminder (device-local, 2026-12-29).** `ReturnReminderService` arms
+  a 30-reminder batch on every app open and on every resume while signed in:
+  first after 2 calendar days at 6:00 PM device local time, then every 3
+  calendar days, cycling the three fixed Arabic texts from the first. Every
+  open cancels the previous reserved ids, resets the rotation and schedules a
+  fresh batch (≈3 months; a later open restarts it before it can end). It uses
+  the existing `ic_notification` icon, default sound, reboot receivers and
+  permission state — no new prompt and no app settings switch or mention
+  (channel visible only in Android's system notification settings). Tapping a
+  reminder opens Today. Channel: `return_reminders_v1`, `Importance.max`,
+  created at runtime. Tests: `test/logic/return_reminder_plan_test.dart`.
 - **While the app is open** the system shows nothing, so the message is shown as
   the app's own banner (`KhatwaToast`, using the same icon the bell will show,
   with «عرض» to open that group's wird) — not a bare `SnackBar`, which is how a

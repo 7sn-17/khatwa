@@ -9,6 +9,7 @@ import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
+import 'package:khatwa/logic/providers/return_reminder_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -153,6 +154,7 @@ class ProfileController extends _$ProfileController {
   Future<void> _clearReminders() async {
     await ref.read(reminderServiceProvider).cancelAll();
     await ref.read(adhkarReminderServiceProvider).cancelAll();
+    await ref.read(returnReminderServiceProvider).cancelAll();
     await ref.read(reminderPrefsStoreProvider).clearAll();
   }
 }

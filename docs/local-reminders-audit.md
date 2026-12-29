@@ -13,6 +13,7 @@ Status: **audit only. Nothing here is built.** The release is on hold.
 | The manifest side | `tool/patch_android_release.py` (`android/` is generated, not committed) |
 | Channel | `wird_reminders_v2` / «تذكيرات الورد», `Importance.max` (fresh identity for existing installs), created in `init()` |
 | Adhkar reminders | `AdhkarReminderService` / `adhkar_reminder_plan.dart`, one persisted «تذكير الأذكار» switch (default on), morning 07:00 / evening 17:00 / sleep 21:30 Damascus, channel `adhkar_reminders_v1` (`Importance.max`); tap opens that adhkar section via `OpenAdhkar` |
+| Return reminder | `ReturnReminderService` / `return_reminder_plan.dart` / `return_reminder_provider.dart`, `ReturnReminderGate` at the app root; 30 one-shots per open (first +2 days at 18:00 device local time, then +3 days), three cycling fixed texts, reserved ids `0x7FFD0000…`, channel `return_reminders_v1` «تذكير بالعودة» created at runtime (system settings only, no app switch), tap opens Today; cancelled on sign-out |
 
 Slots (`ReminderSlot`, Damascus wall-clock, 12-hour UI):
 

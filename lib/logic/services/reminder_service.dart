@@ -100,7 +100,8 @@ class ReminderService {
           final payload = response.payload;
           if (payload == null ||
               isPrayerPayload(payload) ||
-              isAdhkarPayload(payload)) {
+              isAdhkarPayload(payload) ||
+              isReturnPayload(payload)) {
             return;
           }
           onReminderTapped?.call(payload.isEmpty ? null : payload);
@@ -118,7 +119,8 @@ class ReminderService {
       if ((launch?.didNotificationLaunchApp ?? false) &&
           launched != null &&
           !isPrayerPayload(launched) &&
-          !isAdhkarPayload(launched)) {
+          !isAdhkarPayload(launched) &&
+          !isReturnPayload(launched)) {
         onReminderTapped?.call(launched.isEmpty ? null : launched);
       }
     } on Object {
