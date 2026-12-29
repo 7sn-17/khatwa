@@ -39,17 +39,15 @@ class _FreezeCardState extends State<FreezeCard>
     if (!_started) {
       _started = true;
       if (_reduceMotion) {
-        _ambient.value = 0.35;
+        _ambient.value = 1;
       } else {
-        _ambient.repeat();
+        _ambient.forward();
       }
     }
     if (_reduceMotion) {
       _ambient
         ..stop()
-        ..value = 0.35;
-    } else if (!_ambient.isAnimating) {
-      _ambient.repeat();
+        ..value = 1;
     }
   }
 
