@@ -1,6 +1,6 @@
 {
   "versionName": "1.3.5",
-  "versionCode": 1038,
+  "versionCode": 38,
   "pubspecVersionCode": 38,
   "notes": "انتقل بين المجموعات دون أن تفقد تقدّمك، وتابع وردك وصفحاتك بدقة أكبر، مع ترتيب ومجموعات أوضح.\nوصار في تذكير لطيف يرجعك لوردك إذا غبت يومين، وتراكم وردك محفوظ من آخر صفحة وقفت عندها.\nالتجميد صار يُكتسب من التزامك اليومي بدل النقاط، ويحمي سلسلتك تلقائياً عند الغياب، ويخبرك حين تحصل على تجميد جديد أو يُستخدم تجميدك، وتبقى سلسلة مجموعتك مستمرة إذا أنجز سبعون بالمئة من أعضائها وردهم.\nلتبقى تجربة خطوة أهدأ وأسهل.",
   "apkUrl": "https://github.com/7sn-17/khatwa/releases/download/v1.3.5/Khatwa.apk",
@@ -8,7 +8,6 @@
     "armeabi-v7a": "https://github.com/7sn-17/khatwa/releases/download/v1.3.5/Khatwa-armeabi-v7a.apk"
   },
   "pageUrl": "https://github.com/7sn-17/khatwa/releases/tag/v1.3.5",
-  "ota": true,
-  "publishedAt": "2026-12-29T22:03:25Z",
-  "otaHostVersionCode": 36
+  "ota": false,
+  "publishedAt": "2026-12-29T23:07:11Z"
 }
