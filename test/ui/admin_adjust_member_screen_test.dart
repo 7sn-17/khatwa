@@ -233,4 +233,33 @@ void main() {
     expect(find.text('لا توجد صفحات كافية للخصم.'), findsOneWidget);
     expect(find.byType(AdminAdjustMemberScreen), findsOneWidget);
   });
+
+  testWidgets('reading pointer shows the real page instead of a dash', (
+    tester,
+  ) async {
+    phone(tester);
+    await tester.pumpWidget(
+      app(
+        AdminAdjustMemberScreen(
+          userId: 'u1',
+          memberName: 'عضو',
+          currentPoints: 20,
+          currentPages: 10,
+          currentStreak: 3,
+          currentPointer: 42,
+          onSubmit: ({
+            required increase,
+            required pagesTarget,
+            required pointsTarget,
+            required autoPoints,
+            required days,
+            required reason,
+          }) async => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('42'), findsOneWidget);
+    expect(find.text('—'), findsNothing);
+  });
 }

@@ -7,7 +7,6 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/verification_badge_provider.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -188,8 +187,8 @@ String verificationBadgeDetail(
   VerificationBadgeTier tier, [
   VerificationBadgeConfig? config,
 ]) {
-  final custom = config?.descriptionFor(tier).trim() ?? '';
-  return custom.isEmpty ? _detail(l10n, tier) : custom;
+  if (config == null) return _detail(l10n, tier);
+  return config.descriptionFor(tier).trim();
 }
 
 /// Opens the short explanation sheet for a verification badge from the
@@ -215,6 +214,7 @@ class _VerificationBadgeNote extends StatefulWidget {
 class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
   VerificationBadgeConfig? _config;
   bool _requested = false;
+  bool _loading = false;
 
   @override
   void didChangeDependencies() {
@@ -228,15 +228,34 @@ class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
   /// reflected automatically for every member without an app update. Without a
   /// provider scope (plain widget test) the localized fallback stays.
   Future<void> _load() async {
+    ProviderContainer? container;
     try {
-      final container = ProviderScope.containerOf(context, listen: false);
-      final config = await container
-          .read(profileRepositoryProvider)
-          .fetchVerificationBadgeConfig();
-      if (!mounted) return;
-      setState(() => _config = config);
+      container = ProviderScope.containerOf(context, listen: false);
     } on Object {
-      // Fall back to the localized copy; the sheet always shows something.
+      container = null;
+    }
+    if (container == null) return;
+    final current = container.read(verificationBadgeConfigProvider);
+    if (!current.isLoading) {
+      _config = current.value;
+      return;
+    }
+    _loading = true;
+    try {
+      final config = await container.read(
+        verificationBadgeConfigProvider.future,
+      );
+      if (!mounted) return;
+      setState(() {
+        _config = config;
+        _loading = false;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _config = null;
+        _loading = false;
+      });
     }
   }
 
@@ -259,27 +278,43 @@ class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
               Center(
                 child: VerificationBadgeGlyph(tier: widget.tier, size: 88),
               ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 18.5,
-                    fontWeight: FontWeight.w800,
-                    color: t.ink,
-                    height: 1.35,
-                    fontFamily: AppTheme.fontFamily,
+              if (_loading) ...<Widget>[
+                const SizedBox(height: 20),
+                Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: t.pri,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                detail,
-                textAlign: TextAlign.center,
-                style: KhatwaText.body(t.muted),
-              ),
+              ] else ...<Widget>[
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18.5,
+                      fontWeight: FontWeight.w800,
+                      color: t.ink,
+                      height: 1.35,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
+                ),
+                if (detail.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    detail,
+                    textAlign: TextAlign.center,
+                    style: KhatwaText.body(t.muted),
+                  ),
+                ],
+              ],
             ],
           ),
           PositionedDirectional(

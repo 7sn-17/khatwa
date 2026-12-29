@@ -385,3 +385,15 @@ Owner device-test round:
   `supabase/tests/admin_adjust_ranking_fixes.sql`; Dart tests
   `admin_adjust_member_screen_test.dart`,
   `admin_reset_member_screen_test.dart`, `admin_group_profile_test.dart`.
+
+## 2026-12-30 — admin screen UX, reading pointer and kick wording
+
+- `member_profile_summary` now returns `reading_page` (the member's personal
+  `user_progress.page_pointer`); the admin adjust screen receives it through
+  `openMemberProfile`/`onAdjust` and shows the real page instead of «—».
+- `AdminAdjustMemberScreen` is regrouped into clear cards: member summary in a
+  2×2 stat grid, mode switch with hint, separate targets/totals/reason cards,
+  tidy day cards with remove action, live total bar and a fixed bottom summary
+  + execute bar. All existing controls/keys and server calls are preserved.
+- Member-facing group notifications now say «المشرف» instead of «المدير» when a
+  member is kicked, banned, approved, or told to rejoin by code.

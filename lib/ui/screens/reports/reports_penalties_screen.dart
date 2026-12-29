@@ -368,7 +368,7 @@ Future<void> _openReportedMember(
       ),
     ),
   ),
-  onAdjust: (points, pages, streak) => Navigator.of(context).push(
+  onAdjust: (points, pages, streak, readingPage) => Navigator.of(context).push(
     MaterialPageRoute<bool>(
       builder: (_) => AdminAdjustMemberScreen(
         userId: userId,
@@ -376,6 +376,7 @@ Future<void> _openReportedMember(
         currentPoints: points,
         currentPages: pages,
         currentStreak: streak ?? 0,
+        currentPointer: readingPage,
         groupId: groupId,
         onDone: () {
           ref

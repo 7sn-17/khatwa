@@ -398,12 +398,79 @@ class _AdminAdjustMemberScreenState
     return l10n.actionFailed;
   }
 
+  InputDecoration _fieldDecoration(
+    KhatwaTokens t, {
+    String? label,
+    String? helper,
+    bool dense = false,
+  }) => InputDecoration(
+    labelText: label,
+    helperText: helper,
+    helperMaxLines: 2,
+    counterText: '',
+    isDense: dense,
+    filled: true,
+    fillColor: t.soft.withValues(alpha: 0.55),
+    contentPadding: EdgeInsets.symmetric(
+      horizontal: 14,
+      vertical: dense ? 12 : 15,
+    ),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: t.line),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: t.line),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: t.pri, width: 1.5),
+    ),
+    disabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: t.line.withValues(alpha: 0.6)),
+    ),
+  );
+
+  Widget _sectionHeader(
+    KhatwaTokens t,
+    String title, {
+    required IconData icon,
+  }) => Row(
+    children: <Widget>[
+      Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: t.soft,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: 17, color: t.pri),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Text(
+          title,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: t.ink,
+          ),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     return Scaffold(
       key: const ValueKey('admin-adjust-member-screen'),
+      backgroundColor: t.bg,
       appBar: AppBar(
         title: Text(l10n.adminAdjustScreenTitle(widget.memberName)),
         centerTitle: false,
@@ -418,7 +485,7 @@ class _AdminAdjustMemberScreenState
           children: <Widget>[
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Column(
@@ -426,35 +493,17 @@ class _AdminAdjustMemberScreenState
                   children: <Widget>[
                     _summaryCard(l10n, t),
                     const SizedBox(height: 14),
-                    SegTabs(
-                      labels: <String>[
-                        l10n.adminAdjustDecrease,
-                        l10n.adminAdjustIncrease,
-                      ],
-                      index: _mode == _AdjustMode.decrease ? 0 : 1,
-                      onChanged: (i) => _selectMode(
-                        i == 0 ? _AdjustMode.decrease : _AdjustMode.increase,
-                      ),
-                      minHeight: 44,
-                    ),
-                    const SizedBox(height: 12),
+                    _modeSelector(l10n, t),
+                    const SizedBox(height: 14),
                     if (_mode == _AdjustMode.decrease)
                       _decreaseForm(l10n, t)
                     else
                       _increaseForm(l10n, t),
-                    const SizedBox(height: 12),
-                    _reasonField(l10n, t),
+                    const SizedBox(height: 14),
+                    _reasonCard(l10n, t),
                     if (_error != null) ...<Widget>[
-                      const SizedBox(height: 10),
-                      Text(
-                        _error!,
-                        key: const ValueKey('adjust-error'),
-                        style: TextStyle(
-                          fontFamily: AppTheme.fontFamily,
-                          fontSize: 13,
-                          color: t.danger,
-                        ),
-                      ),
+                      const SizedBox(height: 12),
+                      _errorBanner(t, _error!),
                     ],
                   ],
                 ),
@@ -472,41 +521,88 @@ class _AdminAdjustMemberScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            l10n.adminAdjustSummaryTitle,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: t.pri,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: <Widget>[
-              _statPill(
-                t,
-                l10n.adminAdjustCurrentPoints,
-                '${widget.currentPoints}',
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: t.soft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Icon(Lu.users, size: 20, color: t.pri),
               ),
-              _statPill(
-                t,
-                l10n.adminAdjustCurrentPages,
-                '${widget.currentPages}',
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      l10n.adminAdjustSummaryTitle,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: t.pri,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.memberName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: t.ink,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              _statPill(
-                t,
-                l10n.adminAdjustCurrentStreak,
-                '${widget.currentStreak}',
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _statTile(
+                  t,
+                  l10n.adminAdjustCurrentPoints,
+                  '${widget.currentPoints}',
+                ),
               ),
-              _statPill(
-                t,
-                l10n.adminAdjustCurrentPointer,
-                widget.currentPointer == null
-                    ? '—'
-                    : '${widget.currentPointer}',
+              const SizedBox(width: 8),
+              Expanded(
+                child: _statTile(
+                  t,
+                  l10n.adminAdjustCurrentPages,
+                  '${widget.currentPages}',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _statTile(
+                  t,
+                  l10n.adminAdjustCurrentStreak,
+                  '${widget.currentStreak}',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _statTile(
+                  t,
+                  l10n.adminAdjustCurrentPointer,
+                  widget.currentPointer == null
+                      ? '—'
+                      : '${widget.currentPointer}',
+                ),
               ),
             ],
           ),
@@ -515,36 +611,82 @@ class _AdminAdjustMemberScreenState
     );
   }
 
-  Widget _statPill(KhatwaTokens t, String label, String value) {
+  Widget _statTile(KhatwaTokens t, String label, String value) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: t.soft,
-        borderRadius: BorderRadius.circular(12),
+        color: t.soft.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           Text(
-            value,
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              fontSize: 15,
+              fontSize: 11.5,
+              color: t.muted,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 17,
               fontWeight: FontWeight.w800,
               color: t.ink,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 11,
-              color: t.muted,
-            ),
-          ),
         ],
       ),
+    );
+  }
+
+  Widget _modeSelector(AppLocalizations l10n, KhatwaTokens t) {
+    final hint = _mode == _AdjustMode.decrease
+        ? l10n.adminAdjustDecreaseHint
+        : l10n.adminAdjustIncreaseHint;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SegTabs(
+          labels: <String>[l10n.adminAdjustDecrease, l10n.adminAdjustIncrease],
+          index: _mode == _AdjustMode.decrease ? 0 : 1,
+          onChanged: (i) =>
+              _selectMode(i == 0 ? _AdjustMode.decrease : _AdjustMode.increase),
+          minHeight: 46,
+        ),
+        const SizedBox(height: 9),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(Lu.circleAlert, size: 15, color: t.muted),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                hint,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12.5,
+                  height: 1.7,
+                  color: t.muted,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -561,98 +703,131 @@ class _AdminAdjustMemberScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          l10n.adminAdjustDecreaseHint,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12.5,
-            height: 1.7,
-            color: t.muted,
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('adjust-pages-field'),
-          controller: _pages,
-          maxLength: 9,
-          enabled: !_busy,
-          keyboardType: TextInputType.number,
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.digitsOnly,
-          ],
-          decoration: InputDecoration(
-            labelText: l10n.adjustPagesLabel,
-            counterText: '',
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const ValueKey('adjust-points-field'),
-          controller: _points,
-          maxLength: 9,
-          enabled: !_busy && !_autoActive,
-          keyboardType: TextInputType.number,
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.digitsOnly,
-          ],
-          decoration: InputDecoration(
-            labelText: l10n.adjustPointsLabel,
-            helperText: _autoActive ? l10n.adjustPointsAutoHint : null,
-            helperMaxLines: 3,
-            counterText: '',
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        SwitchListTile.adaptive(
-          key: const ValueKey('adjust-auto-points'),
-          contentPadding: EdgeInsets.zero,
-          value: _autoActive,
-          onChanged: _pagesReduction && !_busy
-              ? (v) => setState(() => _autoPoints = v)
-              : null,
-          title: Text(
-            l10n.adjustAutoPoints,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: t.ink,
-            ),
-          ),
-          subtitle: Text(
-            l10n.adjustAutoPointsHint,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12,
-              height: 1.6,
-              color: t.muted,
-            ),
+        KhatwaCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _sectionHeader(
+                t,
+                l10n.adminAdjustTargetsTitle,
+                icon: Lu.slidersHorizontal,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('adjust-pages-field'),
+                controller: _pages,
+                maxLength: 9,
+                enabled: !_busy,
+                keyboardType: TextInputType.number,
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 14,
+                  color: t.ink,
+                ),
+                decoration: _fieldDecoration(t, label: l10n.adjustPagesLabel),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const ValueKey('adjust-points-field'),
+                controller: _points,
+                maxLength: 9,
+                enabled: !_busy && !_autoActive,
+                keyboardType: TextInputType.number,
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 14,
+                  color: t.ink,
+                ),
+                decoration: _fieldDecoration(
+                  t,
+                  label: l10n.adjustPointsLabel,
+                  helper: _autoActive ? l10n.adjustPointsAutoHint : null,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Material(
+                color: t.soft.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: SwitchListTile.adaptive(
+                  key: const ValueKey('adjust-auto-points'),
+                  contentPadding: const EdgeInsetsDirectional.only(
+                    start: 8,
+                    end: 4,
+                  ),
+                  value: _autoActive,
+                  onChanged: _pagesReduction && !_busy
+                      ? (v) => setState(() => _autoPoints = v)
+                      : null,
+                  title: Text(
+                    l10n.adjustAutoPoints,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.ink,
+                    ),
+                  ),
+                  subtitle: Text(
+                    l10n.adjustAutoPointsHint,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 11.5,
+                      height: 1.6,
+                      color: t.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         if (pagesDrop > 0 || pointsDrop > 0) ...<Widget>[
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
           Container(
             key: const ValueKey('adjust-preview-card'),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: t.card,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: t.line),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  l10n.adminAdjustPreviewTitle,
-                  style: TextStyle(
-                    fontFamily: AppTheme.fontFamily,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: t.ink,
-                  ),
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: t.soft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(Lu.circleAlert, size: 16, color: t.pri),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        l10n.adminAdjustPreviewTitle,
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: t.ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 if (pagesDrop > 0)
                   _previewLine(t, l10n.adminAdjustPreviewPages(pagesDrop)),
                 if (pointsDrop > 0 && !_autoActive)
@@ -668,13 +843,21 @@ class _AdminAdjustMemberScreenState
   }
 
   Widget _previewLine(KhatwaTokens t, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: t.soft.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(Lu.circleAlert, size: 14, color: t.pri),
-          const SizedBox(width: 6),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Lu.circleCheck, size: 15, color: t.pri),
+          ),
+          const SizedBox(width: 7),
           Expanded(
             child: Text(
               text,
@@ -682,7 +865,7 @@ class _AdminAdjustMemberScreenState
                 fontFamily: AppTheme.fontFamily,
                 fontSize: 12.5,
                 height: 1.6,
-                color: t.muted,
+                color: t.ink,
               ),
             ),
           ),
@@ -700,217 +883,378 @@ class _AdminAdjustMemberScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          l10n.adminAdjustIncreaseHint,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12.5,
-            height: 1.7,
-            color: t.muted,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            for (final d in recent)
-              KhatwaChip(
-                label: _dayKey(d).substring(5),
-                selected: _days.any((e) => _dayKey(e.day) == _dayKey(d)),
-                onTap: _busy ? null : () => _addDay(d),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: KhatwaButton(
-            key: const ValueKey('adjust-add-day'),
-            label: l10n.adminAdjustPickDay,
-            icon: Lu.calendar,
-            kind: KhatwaButtonKind.soft,
-            height: 44,
-            onPressed: _busy ? null : () => unawaited(_pickDay()),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: TextField(
-                key: const ValueKey('adjust-total-pages'),
-                controller: _totalPages,
-                enabled: !_busy,
-                keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
+        KhatwaCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _sectionHeader(t, l10n.adminAdjustDaysTitle, icon: Lu.calendar),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final d in recent)
+                    KhatwaChip(
+                      label: _dayKey(d).substring(5),
+                      selected: _days.any((e) => _dayKey(e.day) == _dayKey(d)),
+                      onTap: _busy ? null : () => _addDay(d),
+                    ),
                 ],
-                decoration: InputDecoration(
-                  labelText: l10n.adminAdjustTotalPages,
-                  border: const OutlineInputBorder(),
-                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                key: const ValueKey('adjust-total-points'),
-                controller: _totalPoints,
-                enabled: !_busy,
-                keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
-                decoration: InputDecoration(
-                  labelText: l10n.adminAdjustTotalPoints,
-                  border: const OutlineInputBorder(),
-                ),
+              const SizedBox(height: 12),
+              KhatwaButton(
+                key: const ValueKey('adjust-add-day'),
+                label: l10n.adminAdjustPickDay,
+                icon: Lu.plus,
+                kind: KhatwaButtonKind.soft,
+                expand: true,
+                height: 44,
+                onPressed: _busy ? null : () => unawaited(_pickDay()),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: KhatwaButton(
-            key: const ValueKey('adjust-distribute-equal'),
-            label: l10n.adminAdjustDistributeEqual,
-            icon: Lu.slidersHorizontal,
-            kind: KhatwaButtonKind.soft,
-            height: 44,
-            onPressed: _busy ? null : _distributeEqually,
+            ],
           ),
         ),
         const SizedBox(height: 12),
-        Text(
-          l10n.adminAdjustSelectedDays,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: t.ink,
+        KhatwaCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _sectionHeader(
+                t,
+                l10n.adminAdjustTotalsTitle,
+                icon: Lu.slidersHorizontal,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('adjust-total-pages'),
+                      controller: _totalPages,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: <TextInputFormatter>[
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 14,
+                        color: t.ink,
+                      ),
+                      decoration: _fieldDecoration(
+                        t,
+                        label: l10n.adminAdjustTotalPages,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('adjust-total-points'),
+                      controller: _totalPoints,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: <TextInputFormatter>[
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 14,
+                        color: t.ink,
+                      ),
+                      decoration: _fieldDecoration(
+                        t,
+                        label: l10n.adminAdjustTotalPoints,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              KhatwaButton(
+                key: const ValueKey('adjust-distribute-equal'),
+                label: l10n.adminAdjustDistributeEqual,
+                icon: Lu.slidersHorizontal,
+                kind: KhatwaButtonKind.soft,
+                expand: true,
+                height: 44,
+                onPressed: _busy ? null : _distributeEqually,
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: t.pri.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(Lu.circleCheck, size: 16, color: t.pri),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        l10n.adminAdjustPerDaySum(_sumPages, _sumPoints),
+                        key: const ValueKey('adjust-day-sum'),
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: t.pri,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                l10n.adminAdjustSelectedDays,
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: t.ink,
+                ),
+              ),
+            ),
+            if (_days.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: t.soft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${_days.length}',
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: t.pri,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         if (_days.isEmpty)
-          Text(
-            l10n.adminAdjustNoDays,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.5,
-              color: t.muted,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+            decoration: BoxDecoration(
+              color: t.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: t.line),
+            ),
+            child: Column(
+              children: <Widget>[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: t.soft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(Lu.calendar, size: 20, color: t.pri),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  l10n.adminAdjustNoDays,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: t.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l10n.adminAdjustNoDaysHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 12,
+                    height: 1.6,
+                    color: t.muted,
+                  ),
+                ),
+              ],
             ),
           )
         else
           for (final d in _days) _dayCard(d, l10n, t),
-        const SizedBox(height: 6),
-        Text(
-          l10n.adminAdjustPerDaySum(_sumPages, _sumPoints),
-          key: const ValueKey('adjust-day-sum'),
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: t.pri,
-          ),
-        ),
       ],
     );
   }
 
   Widget _dayCard(_DayEntry d, AppLocalizations l10n, KhatwaTokens t) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: t.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Icon(Lu.calendar, size: 16, color: t.pri),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    d.key,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: t.ink,
-                    ),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: t.soft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Icon(Lu.calendar, size: 18, color: t.pri),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  d.key,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: t.ink,
                   ),
                 ),
-                IconButton(
-                  tooltip: MaterialLocalizations.of(context)
-                      .deleteButtonTooltip,
+              ),
+              SizedBox(
+                width: 38,
+                height: 38,
+                child: IconButton(
+                  tooltip: l10n.adminAdjustRemoveDay,
+                  padding: EdgeInsets.zero,
                   onPressed: _busy ? null : () => _removeDay(d),
                   icon: Icon(Lu.x, size: 18, color: t.muted),
                 ),
-              ],
-            ),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: TextField(
-                    key: ValueKey('adjust-day-pages-${d.key}'),
-                    controller: d.pages,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: <TextInputFormatter>[
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    decoration: InputDecoration(
-                      labelText: l10n.adminAdjustDayPages,
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                    ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  key: ValueKey('adjust-day-pages-${d.key}'),
+                  controller: d.pages,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 14,
+                    color: t.ink,
+                  ),
+                  decoration: _fieldDecoration(
+                    t,
+                    label: l10n.adminAdjustDayPages,
+                    dense: true,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    key: ValueKey('adjust-day-points-${d.key}'),
-                    controller: d.points,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: <TextInputFormatter>[
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    decoration: InputDecoration(
-                      labelText: l10n.adminAdjustDayPoints,
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                    ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  key: ValueKey('adjust-day-points-${d.key}'),
+                  controller: d.points,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 14,
+                    color: t.ink,
+                  ),
+                  decoration: _fieldDecoration(
+                    t,
+                    label: l10n.adminAdjustDayPoints,
+                    dense: true,
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _reasonField(AppLocalizations l10n, KhatwaTokens t) {
-    return TextField(
-      key: const ValueKey('adjust-reason-field'),
-      controller: _reason,
-      maxLines: 3,
-      maxLength: 300,
-      enabled: !_busy,
-      textInputAction: TextInputAction.newline,
-      decoration: InputDecoration(
-        labelText: l10n.adjustReasonHint,
-        counterText: '',
-        border: const OutlineInputBorder(),
+  Widget _reasonCard(AppLocalizations l10n, KhatwaTokens t) {
+    return KhatwaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _sectionHeader(t, l10n.adminAdjustReasonTitle, icon: Lu.circleAlert),
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('adjust-reason-field'),
+            controller: _reason,
+            maxLines: 3,
+            maxLength: 300,
+            enabled: !_busy,
+            textInputAction: TextInputAction.newline,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 14,
+              color: t.ink,
+            ),
+            decoration: _fieldDecoration(t, label: l10n.adjustReasonHint),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _errorBanner(KhatwaTokens t, String message) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: t.danger.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.danger.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Lu.circleAlert, size: 16, color: t.danger),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              key: const ValueKey('adjust-error'),
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12.5,
+                height: 1.6,
+                fontWeight: FontWeight.w600,
+                color: t.danger,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -938,28 +1282,60 @@ class _AdminAdjustMemberScreenState
         color: t.card,
         border: Border(top: BorderSide(color: t.line)),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            summary,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: t.ink,
-            ),
+          Row(
+            children: <Widget>[
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: t.soft,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(Lu.circleCheck, size: 17, color: t.pri),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      l10n.adminAdjustSummaryLine,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 11.5,
+                        color: t.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: t.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           KhatwaButton(
             key: const ValueKey('adjust-submit'),
             label: l10n.confirm,
             icon: Lu.check,
             expand: true,
+            height: 50,
             busy: _busy,
             busyLabel: l10n.saving,
             onPressed: _busy ? null : () => unawaited(_send()),

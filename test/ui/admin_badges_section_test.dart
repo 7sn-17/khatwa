@@ -187,4 +187,28 @@ void main() {
     expect(nameField, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('badge description can be cleared and shows no description', (
+    tester,
+  ) async {
+    final admin = _FakeAdminRepository(_initial);
+    await pumpSection(tester, admin);
+    final edit = find.byKey(const ValueKey('badge_edit_gold'));
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    final descField = find.byKey(const ValueKey('badge_description_field'));
+    await tester.enterText(descField, '   ');
+    await tester.tap(find.byKey(const ValueKey('badge_save_button')));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(AdminBadgesSection)),
+    );
+    expect(admin.updates, hasLength(1));
+    expect(admin.updates.single['description'], '');
+    expect(find.text(l10n.adminBadgesNoDescription), findsOneWidget);
+    expect(find.text(l10n.adminBadgesDescriptionRequired), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

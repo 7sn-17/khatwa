@@ -25,6 +25,7 @@ class MemberProfileSummary {
     required this.canReport,
     required this.week,
     required this.sharedGroups,
+    this.readingPage = 0,
     this.rank = 1,
     this.badges = const <EarnedBadgeData>[],
     this.canViewPenalties = false,
@@ -63,6 +64,7 @@ class MemberProfileSummary {
       groupStreak: (json['group_streak'] as num?)?.toInt(),
       pointsTotal: (json['points_total'] as num?)?.toInt() ?? 0,
       pagesTotal: (json['pages_total'] as num?)?.toInt() ?? 0,
+      readingPage: (json['reading_page'] as num?)?.toInt() ?? 0,
       khatmahsDone: (json['khatmahs_done'] as num?)?.toInt() ?? 0,
       rank: (json['rank'] as num?)?.toInt() ?? 1,
       badges: _badges(json['badges']),
@@ -116,6 +118,9 @@ class MemberProfileSummary {
 
   /// All-time pages read.
   final int pagesTotal;
+
+  /// The member's current personal reading page pointer.
+  final int readingPage;
 
   /// All-time completed khatmahs.
   final int khatmahsDone;

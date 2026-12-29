@@ -157,6 +157,18 @@ begin
       and n = 1,
     coalesce(got_name, 'null') || ' audit=' || n::text);
 
+  -- 4.2 an empty description is allowed and clears the stored copy.
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', admin_id)::text, true);
+  execute 'set local role authenticated';
+  perform public.admin_update_verification_badge_config('blue', 'توثيق المتصدر', '');
+  execute 'reset role';
+  select c.blue_description into got_desc
+  from public.get_verification_badge_config() c;
+  insert into t_check (name, ok, detail)
+  values ('4.2 an empty description clears the badge copy',
+    got_desc = '', coalesce(got_desc, 'null'));
+
   -- 5. Server validation refuses empty/too-long copy and unknown tiers.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', admin_id)::text, true);
