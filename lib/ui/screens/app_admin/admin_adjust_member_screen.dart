@@ -518,7 +518,6 @@ class _AdminAdjustMemberScreenState
 
   Widget _summaryCard(AppLocalizations l10n, KhatwaTokens t) {
     return KhatwaCard(
-      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -705,7 +704,6 @@ class _AdminAdjustMemberScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         KhatwaCard(
-          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -888,7 +886,6 @@ class _AdminAdjustMemberScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         KhatwaCard(
-          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -921,7 +918,6 @@ class _AdminAdjustMemberScreenState
         ),
         const SizedBox(height: 12),
         KhatwaCard(
-          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -1207,7 +1203,6 @@ class _AdminAdjustMemberScreenState
 
   Widget _reasonCard(AppLocalizations l10n, KhatwaTokens t) {
     return KhatwaCard(
-      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
