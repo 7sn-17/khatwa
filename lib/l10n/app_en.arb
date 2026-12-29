@@ -3702,6 +3702,32 @@
   "adminDashBadgeNone": "No verification badge",
   "adminDashBadgeSaved": "Verification badge updated.",
   "adminDashBadgeFailed": "Could not update the verification badge.",
+  "adminDashBadges": "Verification badges",
+  "adminBadgesSummary": "Edit each badge's name and description, and control the automatic blue badge for the leader.",
+  "adminBadgesAutoBlueTitle": "Automatic blue badge for the leader",
+  "adminBadgesAutoBlueBody": "Granted to whoever is first in points, and moved automatically when the leader changes. It can appear alongside the gold or gray badge.",
+  "adminBadgesAutoBlueEnabledToast": "Automatic leader blue badge enabled.",
+  "adminBadgesAutoBlueDisabledToast": "Automatic leader blue badge disabled.",
+  "adminBadgesEdit": "Edit",
+  "adminBadgesEditTitle": "Edit {badge}",
+  "@adminBadgesEditTitle": {
+    "placeholders": {
+      "badge": {
+        "type": "Object"
+      }
+    }
+  },
+  "adminBadgesNameLabel": "Name",
+  "adminBadgesNameHint": "The badge name members see",
+  "adminBadgesDescriptionLabel": "Description",
+  "adminBadgesDescriptionHint": "A short explanation shown when the badge is tapped",
+  "adminBadgesSave": "Save",
+  "adminBadgesSaving": "Saving…",
+  "adminBadgesSaved": "Badge updated.",
+  "adminBadgesNameRequired": "Enter a badge name.",
+  "adminBadgesDescriptionRequired": "Enter a badge description.",
+  "adminBadgesNameTooLong": "The name is longer than allowed.",
+  "adminBadgesDescriptionTooLong": "The description is longer than allowed.",
   "tafsirShareHeader": "Surah {surah}, Ayah {ayah}",
   "@tafsirShareHeader": {"placeholders":{"surah":{"type":"String"},"ayah":{"type":"String"}}},
   "tafsirShareBook": "{book}:",

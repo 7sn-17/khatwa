@@ -1566,12 +1566,6 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
   }
 }
 
-/// The effective tier for an admin-list row (gold owner wins over manual).
-VerificationBadgeTier? adminUserBadgeTier(AdminUserRow user) {
-  if (user.isVerifiedOwner) return VerificationBadgeTier.gold;
-  return VerificationBadgeTier.tryParse(user.verificationBadge);
-}
-
 class _UserCompactCard extends StatelessWidget {
   const _UserCompactCard({
     required this.user,
@@ -1628,12 +1622,7 @@ class _UserCompactCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (adminUserBadgeTier(user) != null)
-                    VerificationBadge(
-                      userId: user.id,
-                      tier: adminUserBadgeTier(user),
-                      size: 15,
-                    ),
+                  VerificationBadge(userId: user.id, size: 15),
                 ],
               ),
               if (user.email != null && user.email!.isNotEmpty) ...<Widget>[
@@ -1813,12 +1802,7 @@ class _UserCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              if (adminUserBadgeTier(user) != null)
-                                VerificationBadge(
-                                  userId: user.id,
-                                  tier: adminUserBadgeTier(user),
-                                  size: 17,
-                                ),
+                              VerificationBadge(userId: user.id, size: 17),
                             ],
                           ),
                           if (user.email != null &&

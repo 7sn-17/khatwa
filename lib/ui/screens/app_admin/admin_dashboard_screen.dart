@@ -4,13 +4,14 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
+import 'package:khatwa/ui/screens/app_admin/admin_badges_section.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_sections.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_widgets.dart';
 import 'package:khatwa/ui/screens/reports/reports_penalties_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The six sections of the app-admin dashboard (spec §4).
+/// The seven sections of the app-admin dashboard (spec §4).
 enum AdminSection {
   /// The four headline numbers.
   stats,
@@ -20,6 +21,9 @@ enum AdminSection {
 
   /// Users: search, list/grid, and one ban action.
   users,
+
+  /// Verification badge copy and the automatic leader-blue switch.
+  badges,
 
   /// Member-limit increase requests.
   requests,
@@ -31,7 +35,7 @@ enum AdminSection {
   broadcast,
 }
 
-/// «لوحة تحكم المشرف» — one screen, five sections, switched from a menu that is
+/// «لوحة تحكم المشرف» — one screen, sections switched from a menu that is
 /// *revealed* behind the content rather than drawn over it.
 ///
 /// Reachable only when the server says the caller is the app admin
@@ -111,6 +115,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     AdminSection.stats => l10n.adminDashStats,
     AdminSection.groups => l10n.adminDashGroups,
     AdminSection.users => l10n.adminDashUsers,
+    AdminSection.badges => l10n.adminDashBadges,
     AdminSection.requests => l10n.adminDashRequests,
     AdminSection.reports => l10n.reportsPenaltiesTitle,
     AdminSection.broadcast => l10n.adminDashBroadcast,
@@ -120,6 +125,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     AdminSection.stats => LucideIcons.trendingUp,
     AdminSection.groups => LucideIcons.usersRound,
     AdminSection.users => LucideIcons.users,
+    AdminSection.badges => LucideIcons.badgeCheck,
     AdminSection.requests => LucideIcons.circleAlert,
     AdminSection.reports => LucideIcons.gavel,
     AdminSection.broadcast => LucideIcons.send,
@@ -131,6 +137,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     ),
     AdminSection.groups => const AdminGroupsSection(),
     AdminSection.users => const AdminUsersSection(),
+    AdminSection.badges => const AdminBadgesSection(),
     AdminSection.requests => const AdminRequestsSection(),
     AdminSection.reports => const ReportsPenaltiesBody(embedded: true),
     AdminSection.broadcast => const AdminBroadcastSection(),
@@ -383,6 +390,7 @@ class _AdminMenu extends StatelessWidget {
       AdminSection.stats: l10n.adminDashStats,
       AdminSection.groups: l10n.adminDashGroups,
       AdminSection.users: l10n.adminDashUsers,
+      AdminSection.badges: l10n.adminDashBadges,
       AdminSection.requests: l10n.adminDashRequests,
       AdminSection.reports: l10n.reportsPenaltiesTitle,
       AdminSection.broadcast: l10n.adminDashBroadcast,
