@@ -474,6 +474,17 @@ device. `test/features/updates/update_manifest_test.dart` holds both rules down.
 The next ordinary release builds both APKs again, and from then on every device
 is on the same version.
 
+When an arm32-only build replaces the 32-bit asset of the **existing** latest
+release (keeping its `versionName`, e.g. `1.3.5`, with a higher Android
+`versionCode` for the 32-bit catalog — `1.3.5+37` builds `armeabi-v7a` with
+`1037`), that `update.json` also carries `otaHostVersionCode` with the
+still-patchable arm64 host's build number (`36`), and `pubspecVersionCode` with
+the source build number (`37`) so `detect` still recognises the existing main
+release. `patch.yml` uses `otaHostVersionCode` for its default target instead of
+the 32-bit catalog's `versionCode`, so later OTA patches continue to target the
+real host; `detect` uses `pubspecVersionCode` before `versionCode` for the same
+reason. Normal releases now write the same source build in both fields.
+
 ## Publishing a patch (operator runbook)
 
 Use this when a fix under `lib/` or an asset must reach installed builds **without
