@@ -173,6 +173,7 @@ class AdminGroupMemberRow {
     required this.isBanned,
     required this.joinedAt,
     this.avatarUrl,
+    this.streakFrozen = false,
   });
 
   /// Decodes one `admin_group_members` row.
@@ -185,6 +186,7 @@ class AdminGroupMemberRow {
         isBanned: (json['is_banned'] as bool?) ?? false,
         joinedAt: DateTime.parse(json['joined_at']! as String),
         avatarUrl: json['avatar_url'] as String?,
+        streakFrozen: json['streak_frozen'] == true,
       );
 
   /// The member's id.
@@ -198,6 +200,9 @@ class AdminGroupMemberRow {
 
   /// Their personal streak.
   final int personalStreak;
+
+  /// Whether their latest settled day was protected by a freeze.
+  final bool streakFrozen;
 
   /// Whether they are banned from the group.
   final bool isBanned;

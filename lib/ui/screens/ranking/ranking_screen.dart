@@ -216,6 +216,9 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                   periodLabel: _periodLabel(l10n, period),
                   value: snapshot.position?.value ?? 0,
                   valueIcon: _classification.icon,
+                  streakFrozen: snapshot.rows.any(
+                    (r) => r.isMe && r.streakFrozen,
+                  ),
                   onTap: () => _openMyProfile(
                     name: myName,
                     avatarUrl: myAvatar,
@@ -1001,7 +1004,7 @@ class _Pod extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Icon(
-                          valueIcon,
+                          _withFrozenIcon(valueIcon, entry.streakFrozen),
                           size: 11,
                           color: const Color(0xFFD8EBE3),
                         ),
@@ -1335,7 +1338,7 @@ class _TiedPodiumRow extends StatelessWidget {
               const SizedBox(width: 8),
               _MetricValue(
                 value: entry.value,
-                icon: valueIcon,
+                icon: _withFrozenIcon(valueIcon, entry.streakFrozen),
                 iconColor: t.gold,
                 valueColor: t.pri,
               ),
@@ -1588,7 +1591,7 @@ class _RankRow extends StatelessWidget {
               const SizedBox(width: 8),
               _MetricValue(
                 value: entry.value,
-                icon: valueIcon,
+                icon: _withFrozenIcon(valueIcon, entry.streakFrozen),
                 iconColor: t.gold,
                 valueColor: t.pri,
               ),
@@ -1599,6 +1602,9 @@ class _RankRow extends StatelessWidget {
     );
   }
 }
+
+IconData _withFrozenIcon(IconData icon, bool frozen) =>
+    frozen && icon == LucideIcons.flame ? LucideIcons.snowflake : icon;
 
 class _MetricValue extends StatelessWidget {
   const _MetricValue({
@@ -1644,6 +1650,7 @@ class _MyRankCard extends StatelessWidget {
     required this.periodLabel,
     required this.value,
     required this.valueIcon,
+    required this.streakFrozen,
     required this.onTap,
   });
 
@@ -1656,6 +1663,7 @@ class _MyRankCard extends StatelessWidget {
   final String periodLabel;
   final int value;
   final IconData valueIcon;
+  final bool streakFrozen;
   final VoidCallback onTap;
 
   @override
@@ -1771,7 +1779,7 @@ class _MyRankCard extends StatelessWidget {
                 child: _MetricValue(
                   key: const ValueKey('my-rank-value'),
                   value: value,
-                  icon: valueIcon,
+                  icon: _withFrozenIcon(valueIcon, streakFrozen),
                   iconColor: const Color(0xFFF3D07A),
                   valueColor: Colors.white,
                 ),

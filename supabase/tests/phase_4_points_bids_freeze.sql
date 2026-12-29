@@ -343,7 +343,7 @@ begin
   insert into t_check (name, ok, detail)
   values ('6.3 the freeze cost exactly 100 points', x = 0, 'balance=' || x);
 
-  -- ===== 7. Midnight: a freeze day makes the group streak stand still ===
+  -- ===== 7. Midnight: 3 of 4 completed -> 75% succeeds under the 70% rule ===
   -- C finishes again so nobody missed (only D is frozen).
   perform set_config('request.jwt.claims',
                      json_build_object('sub', uc)::text, true);
@@ -355,8 +355,8 @@ begin
   select * into run from public.group_day_results
   where group_id = g and day = today;
   insert into t_check (name, ok, detail)
-  values ('7.1 the group streak neither grew nor broke (froze)',
-          run.froze and not run.succeeded and not run.broken,
+  values ('7.1 3 of 4 completed: the group day succeeds under 70%',
+          run.succeeded and not run.broken and not run.froze,
           format('succeeded=%s froze=%s broken=%s missed=%s',
                  run.succeeded, run.froze, run.broken, run.missed_count));
 
@@ -367,8 +367,8 @@ begin
   select count(*) into z from public.notifications_log
     where group_id = g and type = 'friend_bid' and day = today;
   insert into t_check (name, ok, detail)
-  values ('7.2 the winner and the freeze are announced to all four',
-          x = 4 and y = 4,
+  values ('7.2 the winner is announced and no group freeze is sent',
+          x = 4 and y = 0,
           'winner=' || x || ' frozen=' || y);
   insert into t_check (name, ok, detail)
   values ('7.3 the bid was announced to the other three', z = 3,

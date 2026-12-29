@@ -664,8 +664,19 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   demote/handover/delete owner-only; admin removes plain members only; owner
   never removed (handover or leave passes ownership); server refuses rest;
   `stage_d_group_roles.sql` proof.
-- **Streaks:** personal breaks on any missed day; group freezes on exactly one
-  miss, breaks on 2+ or same person missing two days running.
+- **Streaks:** personal breaks on an unprotected missed day; an earned freeze
+  protects it automatically at midnight (10-point absence deduction, floor 0).
+  Group streak (owner, 2026-12-29) succeeds when at least 70% of expected
+  members completed their wird that day (`completed * 100 >= participants * 70`)
+  and breaks below that; no individual freeze can rescue or block the group.
+  New freeze system (migration `20261229150000_new_freeze_system.sql`): earned
+  by actual commitment days (7,14,21,28 then ×1.5: 42,63,95,142,213,320…),
+  automatic consumption on absence, lifetime earned kept while cycle
+  difficulty resets on complete break; UI is the animated Statistics freeze card
+  only (manual Today/Group freeze UI and per-group freeze switch removed;
+  profile keeps the available count). Frozen streak shows snowflake instead of
+  flame wherever the member's streak is drawn. Freeze earned/used push notices
+  ride the «السلسلة» switch.
 - **Bids/mazayada** (`docs/mazayada-sessions.md`): bidding is future reading,
   still reads daily. `place_bid` opens next session after own pointer or reshapes
   open one; completed session immutable (next bid = new row; day pays at most
@@ -755,8 +766,12 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   - **Invitations:** confirm after invitee completes their **first wird**
     (`referral_qualifies`); +5/+5 link bonus unchanged; existing pending
     referrals re-evaluated.
-  - **Freeze:** stays `public.freeze_price()` (100) pending owner approval to
-    raise to 150 — do not change unasked.
+  - **Freeze:** new commitment-day system (2026-12-29) supersedes the old
+    100-point purchase; old `buy_freeze`/`use_freeze` and `freezes` stay for
+    compatibility/tests, while the new client uses `user_progress.freeze_*` and
+    `my_freeze` new columns. Group streak migration:
+    `20261229140000_group_streak_70_percent.sql`; freeze migration:
+    `20261229150000_new_freeze_system.sql`.
   - **Migrations:** `20261225010000` points/pages/adhkar/referrals,
     `20261225020000` badges/seasons/ranking, `20261225030000` profile/badge
     reads/celebrations, `20261225040000` daily points source + admin users

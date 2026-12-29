@@ -247,34 +247,32 @@ This section is the most important change in this document, based on the product
 
 ### 8.2 Group Streak
 - The streak of days on which the group as a whole succeeded.
-- **If only one person did not read on a day:** the group streak **does not break, it only freezes.** It does not increase and does not decrease on that day, and a notification appears that the day was not complete. The person who did not read has their personal streak broken, but the whole group is not punished.
-- **It breaks and returns to zero immediately** in only two cases:
-  1. Two or more people did not read on the same day.
-  2. The same person did not read for two consecutive days.
-- With this logic, reading is the basis, and the group streak is a group achievement, not a collective punishment for one person's mistake.
+- **70% threshold (owner, 2026-12-29):** a day succeeds when **at least 70% of the expected members completed their wird** that day (`completed * 100 >= participants * 70`), and the group streak grows by one. It is not tied to one member and does not require 100%.
+- **When fewer than 70% complete:** the group streak breaks and returns to zero immediately.
+- Personal freezes do not rescue or block the group streak; the group result is purely the 70% threshold.
 
 ### 8.3 What Members See
 - It shows who finished and who did not finish each day, by name and picture.
 - It shows the number of days of the personal and group streak.
-- When the group streak freezes, it shows that it froze on that day, and did not break.
+- The group streak shows its live length; a frozen personal streak shows the ice/snowflake mark instead of the flame wherever the streak is displayed.
 
 ---
 
-## 9. Freeze
+## 9. Freeze (new system, owner 2026-12-29)
 
 ### 9.1 Rules
-- **One per month only.**
-- **Personal:** If one person freezes, the group streak does not break, and their personal streak does not break.
-- **Freeze day:** The streak stays as it is, it does not increase and does not decrease.
-- **It must be activated before the end of the day,** before 12:00 AM. It cannot be activated after the day has broken.
+- Freezes are **earned by actual commitment days**, never bought with points.
+- Required days per freeze: 7, 14, 21, 28, then ×1.5 after the fourth (42, 63, 95, 142, 213, 320 …); cumulative days: 7, 21, 42, 70, 112, 175, 270, 412, 625, 945 …
+- A member has a stock of available freezes, a total earned count and a current streak-cycle difficulty/progress. Using a freeze reduces the stock only; it never resets earned count, difficulty or progress.
+- A freeze day is not a commitment day and earns no daily points.
+- **Automatic use on absence:** at midnight, a pending wird with an available freeze consumes one freeze automatically, protects the personal streak and marks the day frozen. With no available freeze, the streak resets to zero and the streak-cycle difficulty/progress resets (lifetime earned freezes are kept).
+- **Absence penalty:** every missed or frozen day deducts 10 points from the available balance, down to zero (never debt). The deduction is booked as a durable absence-penalty adjustment.
+- Freeze earning and automatic use send phone push notifications (riding the «السلسلة» switch).
 
-### 9.2 Getting It — Not Easy
-- The freeze is not given free every month. It must be earned with points, so users do not always depend on it.
-- Every day a member finishes gives them the points of §10.4 (Ranking V2).
-- Freeze price: **100 points** — kept for now while the Ranking V2 scale is
-  reviewed; a recommendation to raise it to 150 is pending owner approval.
-- Maximum storage: one freeze stored at the same time. Freezes cannot be accumulated.
-- When the freeze is used, 100 points are deducted from their points balance.
+### 9.2 UI
+- Manual freeze buying/activation is removed from Today and Group screens; the old per-group freeze switch is removed from Group Settings.
+- The Statistics screen carries the freeze card: available stock, total earned, commitment days, next freeze and animated progress, plus automatic-use explanation.
+- A user whose latest settled day is frozen shows a snowflake instead of the flame anywhere their streak is displayed.
 
 ---
 
@@ -463,16 +461,13 @@ All notifications mentioned from the start of the project until now, collected h
 11. **Personal streak broken:** at the midnight settlement, one `streak_broken`
     notice per member per group whose personal streak broke, carrying the group
     name and the streak length.
-12. **Group streak frozen:** "Today was not complete, the group streak froze"
-    (`group_frozen`).
+12. **Freeze earned / used:** one push notification when a freeze is earned by commitment days and one when a freeze is consumed automatically on an absence (with the 10-point deduction when any).
 13. **Group streak broken:** when a group's streak breaks above zero, one
     `group_broken` notice per member carrying the group name and the old streak
     length.
 14. **Achievement:** When reaching 7, 30, and 100 days of streak
     (`achievement`).
-15. **Freeze available:** "You collected enough points, you can get a freeze"
-    (`freeze_available`). All streak-related notices above ride the member's
-    «السلسلة» switch; a member who turns it off receives none of them.
+15. **Legacy freeze available:** `freeze_available` stays readable for old rows; new freeze earning uses `freeze_earned`. All streak-related notices above ride the member's «السلسلة» switch; a member who turns it off receives none of them.
 
 ### 12.4 The "Keep It Up" (Nudge) Button
 - In the members list, any member can press "Keep it up" on a friend who has not finished their wird yet.
@@ -783,9 +778,9 @@ The Back End is considered ready when all of the following points are met, witho
 3. Today's wird arrives at 6:00 AM Syria time, and the pages are correct and sequential from page 1.
 4. The "I finished my wird" button works with one press, and appears to other members immediately (less than 3 seconds on a good connection), and is not counted twice when pressed twice.
 5. Undoing the finish works before midnight, and does not work after it.
-6. The personal streak breaks on absence, the group streak freezes on one person's absence, and breaks on two people's absence.
+6. The personal streak is protected automatically by an earned freeze when available (otherwise breaks on absence), and the group streak succeeds when at least 70% of members completed their wird and breaks below that.
 7. Bidding works: future pages, the personal pointer advances, the user does not get days off, and the winner's points are calculated according to the formula in Section 10.4.
-8. Freeze works: its price is 70 points, one per month, and it must be activated before midnight.
+8. Freeze works: earned by commitment days (7/14/21/28 then ×1.5), auto-consumed at absence, and each absence deducts 10 points down to zero.
 9. Notifications arrive at their times: 6 AM, afternoon, 10 PM, and do not arrive after midnight.
 10. The "Keep it up" button is limited to twice a day, and does not send more than that.
 11. When the internet disconnects, the finish is saved and syncs later, without loss and without duplication.

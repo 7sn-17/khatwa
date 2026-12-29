@@ -2223,16 +2223,6 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> {
                   }),
                 ),
                 _GsToggleRow(
-                  icon: LucideIcons.snowflake,
-                  title: l10n.adminTjmydAlslsla,
-                  sub: l10n.adminSubHmayaSlslaAladwYwma,
-                  value: _freezeOn,
-                  onChanged: (value) => setState(() {
-                    _freezeOn = value;
-                    unawaited(_syncKillSwitches());
-                  }),
-                ),
-                _GsToggleRow(
                   icon: LucideIcons.trophy,
                   title: l10n.adminAzharTrtybAlmjmwaa,
                   sub: l10n.adminSubTbwybAltrtybDakhlAlmjmwaa,

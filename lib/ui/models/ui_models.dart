@@ -185,6 +185,7 @@ class UiMember {
     this.role = GroupRole.member,
     this.nudgesToday = 0,
     this.canNudge = true,
+    this.streakFrozen = false,
   });
 
   final String id;
@@ -203,6 +204,7 @@ class UiMember {
   final int? totalPoints;
 
   final int streak;
+  final bool streakFrozen;
   final String? finishedAt;
   final int? bidPages;
   final bool bidFinished;
@@ -295,6 +297,7 @@ class TodayWirdView {
     this.dueStartPage,
     this.dueEndPage,
     this.hasLeadingReadPage = false,
+    this.personalStreakFrozen = false,
   });
 
   final UiGroup group;
@@ -302,6 +305,7 @@ class TodayWirdView {
   final int toPage;
   final String surahName;
   final int personalStreak;
+  final bool personalStreakFrozen;
   final int groupStreak;
   final bool finished;
   final List<bool> weekDays;

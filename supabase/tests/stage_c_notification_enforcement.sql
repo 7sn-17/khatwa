@@ -180,9 +180,8 @@ begin
     json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   perform public.place_bid(a_ua, 3);
 
-  -- 3-5. the leaderboard, the freeze and the khatmah heads-up all ride the
-  -- night's finalize (ub's own assignment is left pending, which makes the
-  -- group freeze rather than break).
+  -- 3-5. the leaderboard and the khatmah heads-up ride the night's finalize
+  -- (ub's own assignment is left pending).
   perform public.finalize_group_day(g2, today);
 
   select count(*) into bulk_rows from public.notifications_log
@@ -213,7 +212,6 @@ begin
   select count(*) into n
   from (values
     ('finalize_group_day', 'winner'),
-    ('finalize_group_day', 'group_frozen'),
     ('settle_khatmah', 'khatmah_finished'),
     ('settle_khatmah', 'khatmah_approaching'),
     ('enqueue_friend_finished', 'friend_finished'),
@@ -227,8 +225,8 @@ begin
         '%notification_allowed(m.user_id, ''' || f.kind || ''')%'
   );
   insert into t_check (name, ok, detail)
-  values ('all six bulk predicates are present in the live functions',
-          n = 6, 'found=' || n || '/6');
+  values ('all five bulk predicates are present in the live functions',
+          n = 5, 'found=' || n || '/5');
 
   -- ============ cleanup =================================================
   delete from public.notifications_log where user_id in (ua, ub, uc, ud, ue, uf, ug);

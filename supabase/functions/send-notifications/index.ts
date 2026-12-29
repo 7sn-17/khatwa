@@ -203,6 +203,24 @@ function render(row: PendingRow): { title: string; body: string } {
         title: "صار عندك تجميد",
         body: fill("بلغ رصيدك {balance} نقطة — يمكنك الحصول على تجميد من بطاقة الورد.", d),
       };
+    case "freeze_earned":
+      return {
+        title: "اكتسبت تجميداً جديداً",
+        body: fill(
+          "وصلت إلى {days} يوم التزام، وصار عندك {available} تجميد. يُستخدم تلقائياً عند الغياب.",
+          d,
+        ),
+      };
+    case "freeze_used":
+      return {
+        title: "حُميت سلسلتك بالتجميد",
+        body: Number(d.penalty) > 0
+          ? fill(
+            "استُخدم تجميد تلقائياً لأنك لم تُنهِ ورد اليوم، وحُفظت سلسلتك. خُصم {penalty} نقاط.",
+            d,
+          )
+          : "استُخدم تجميد تلقائياً لأنك لم تُنهِ ورد اليوم، وحُفظت سلسلتك.",
+      };
     case "nudge":
       return {
         title: fill("{name} يقول لك", d),

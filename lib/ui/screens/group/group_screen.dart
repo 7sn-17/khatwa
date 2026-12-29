@@ -27,7 +27,7 @@ import 'package:khatwa/ui/screens/khatmah/certificate_sheet.dart';
 import 'package:khatwa/ui/screens/member/member_profile_screen.dart';
 import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart'
-    show showKhatwaBidSheet, showKhatwaFreezeSheet;
+    show showKhatwaBidSheet;
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
@@ -182,7 +182,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// it off really stops it, it is not only hidden.
   bool _encourageOn = true;
   bool _biddingOn = true;
-  bool _freezeOn = true;
   bool _rankingOn = true;
 
   /// The real invite code from the group row (the [UiGroup] handed to this
@@ -207,6 +206,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
             points: member.points,
             totalPoints: member.totalPoints,
             streak: member.streak,
+            streakFrozen: member.streakFrozen,
             avatarUrl: member.avatarUrl,
             finishedAt: member.finishedAt,
             color: member.color,
@@ -254,6 +254,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       points: score.points,
       totalPoints: member.totalPoints,
       streak: member.streak,
+      streakFrozen: member.streakFrozen,
       avatarUrl: member.avatarUrl,
       finishedAt: member.finishedAt,
       bidPages: member.bidPages,
@@ -684,80 +685,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
               tone: FxTone.gold,
               title: l10n.bidPlacedTitle(placed),
               sub: l10n.bidPlacedSub(widget.group.name),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// The real freeze sheet, shared with the Today screen. Using a freeze is the
-  /// member's own call, so the confirm runs on this screen after the sheet has
-  /// closed itself, and a busy card carries the wait.
-  void _openFreezeSheet() {
-    // Admin kill-switch: freeze off → explain it.
-    if (!_freezeOn) {
-      KhatwaToast.show(
-        context,
-        title: l10n.freezeOffInGroup,
-        detail: l10n.freezeOffDetail(widget.group.name),
-        type: ToastType.warning,
-        icon: LucideIcons.snowflake,
-      );
-      return;
-    }
-    final today = _today;
-    unawaited(
-      showKhatwaFreezeSheet(
-        context: context,
-        today: today,
-        groupId: widget.group.id,
-        onActivate: () async {
-          final confirmed = await showKhatwaConfirm(
-            context,
-            icon: LucideIcons.shield,
-            title: l10n.freezeActivateTitle,
-            message: l10n.freezeActivateMessage(today.group.name),
-            confirmLabel: l10n.freezeActivateConfirm,
-            cancelLabel: l10n.cancel,
-          );
-          if (confirmed != true || !mounted) return;
-          final closeBusy = showKhatwaBusy(context, l10n.freezeBusy);
-          try {
-            await ref.read(pointsRepositoryProvider).useFreeze(widget.group.id);
-          } on PointsException catch (error) {
-            closeBusy();
-            if (!mounted) return;
-            KhatwaToast.show(
-              context,
-              title: pointsErrorMessage(l10n, error.error, widget.group.name),
-              type: ToastType.error,
-            );
-            return;
-          } on Object {
-            closeBusy();
-            if (!mounted) return;
-            KhatwaToast.show(
-              context,
-              title: l10n.errorGeneric,
-              type: ToastType.error,
-            );
-            return;
-          }
-          closeBusy();
-          if (!mounted) return;
-          // A freeze protects the streak: the day view, the totals and the
-          // freeze balance all changed.
-          KhatwaInvalidation.afterPoints(
-            ref.invalidate,
-            groupId: widget.group.id,
-          );
-          _showFx(
-            _FxData(
-              icon: LucideIcons.snowflake,
-              tone: FxTone.ice,
-              title: l10n.freezeActivatedTitle,
-              sub: l10n.freezeActivatedSub(today.group.name),
             ),
           );
         },
@@ -1205,7 +1132,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
       _serverInviteCode = realGroup.inviteCode;
       _encourageOn = realGroup.encourageOn;
       _biddingOn = realGroup.biddingOn;
-      _freezeOn = realGroup.freezeOn;
       _rankingOn = realGroup.rankingOn;
     }
 
@@ -1473,9 +1399,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           myBid: today.bidPages,
                           bidAwarded: today.bidAwarded,
                           finishingBid: _finishingBid,
-                          freezeCount: today.freezeCount,
-                          freezeUsed: today.freezeUsed,
-                          freezeOn: _freezeOn,
                           biddingOn: _biddingOn,
                           bidders: bidders,
                           showAllBidders: _showAllBidders,
@@ -1487,7 +1410,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                           onReadNow: _readNow,
                           onBid: _openBidSheet,
                           onFinishBid: _finishBid,
-                          onFreezeTap: _openFreezeSheet,
                         ),
                         _MembersTab(
                           members: _members,
@@ -1927,185 +1849,6 @@ class _GroupTabButton extends StatelessWidget {
   }
 }
 
-/// Freeze button: the HTML `.freeze-btn` — a glassy blue circle
-/// (pale-blue gradient, 1px pale-blue border, 21px #DFF3FF
-/// snowflake that slowly spins 0→60° over 9s, like the Today
-/// screen's button) with a white count badge (#0369A1 text, 11px)
-/// at the bottom inline-start corner. Used: the solid blue
-/// gradient; no freezes left: dimmed + desaturated (HTML `.used`
-/// / `.none`).
-class _FreezeButton extends StatefulWidget {
-  const _FreezeButton({
-    required this.count,
-    required this.used,
-    required this.onTap,
-  });
-
-  final int count;
-  final bool used;
-  final VoidCallback onTap;
-
-  @override
-  State<_FreezeButton> createState() => _FreezeButtonState();
-}
-
-class _FreezeButtonState extends State<_FreezeButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 9),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final none = widget.count == 0 && !widget.used;
-    final Widget button = KhatwaPressScale(
-      pressedScale: 0.9,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: const ValueKey<String>('freeze'),
-          onTap: widget.onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: widget.used
-                        ? const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: <Color>[
-                              Color(0xFF38BDF8),
-                              Color(0xFF0369A1),
-                            ],
-                          )
-                        : LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            // SOLID (pre-composited over the hero
-                            // gradient): this button sits inside the
-                            // decorative arc's circle, so a translucent
-                            // fill would let the arc show through and
-                            // change the button's colour. solidOver()
-                            // gives exactly the colour the translucent
-                            // gradient had over the plain gradient.
-                            colors: <Color>[
-                              solidOver(
-                                const Color(0x617DD3FC),
-                                KhatwaColors.hero,
-                              ),
-                              solidOver(
-                                const Color(0x21FFFFFF),
-                                KhatwaColors.hero,
-                              ),
-                            ],
-                          ),
-                    border: Border.all(
-                      color: solidOver(
-                        const Color(0xA6BAE6FD),
-                        KhatwaColors.hero,
-                      ),
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: RotationTransition(
-                    turns: Tween<double>(begin: 0, end: 1 / 6).animate(_spin),
-                    child: const Icon(
-                      LucideIcons.snowflake,
-                      size: 21,
-                      color: Color(0xFFDFF3FF),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: -4,
-                  right: -4,
-                  child: Container(
-                    constraints: const BoxConstraints(
-                      minWidth: 19,
-                      minHeight: 19,
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xCC7DD3FC),
-                        width: 2,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: widget.used
-                        ? const Icon(
-                            LucideIcons.check,
-                            size: 12,
-                            color: KhatwaColors.freezeDeep,
-                          )
-                        : Text(
-                            '${widget.count}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: KhatwaColors.freezeDeep,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    if (!none) return button;
-    // HTML `.freeze-btn.none`: opacity .55 + grayscale(.5).
-    return Opacity(
-      opacity: 0.55,
-      child: ColorFiltered(
-        colorFilter: const ColorFilter.matrix(<double>[
-          0.6065,
-          0.3575,
-          0.036,
-          0,
-          0,
-          0.1065,
-          0.8575,
-          0.036,
-          0,
-          0,
-          0.1065,
-          0.3575,
-          0.536,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-        ]),
-        child: button,
-      ),
-    );
-  }
-}
-
 /// Wird tab: hero wird card, today's bidders, khatmah card.
 /// No "فائز اليوم" card — the HTML has none here.
 class _WirdTab extends StatelessWidget {
@@ -2118,9 +1861,6 @@ class _WirdTab extends StatelessWidget {
     required this.rewound,
     required this.myBid,
     required this.bidAwarded,
-    required this.freezeCount,
-    required this.freezeUsed,
-    required this.freezeOn,
     required this.biddingOn,
     required this.bidders,
     required this.showAllBidders,
@@ -2131,7 +1871,6 @@ class _WirdTab extends StatelessWidget {
     required this.onBid,
     required this.onFinishBid,
     required this.finishingBid,
-    required this.onFreezeTap,
   });
 
   final UiGroup group;
@@ -2145,12 +1884,8 @@ class _WirdTab extends StatelessWidget {
   final bool rewound;
   final int myBid;
   final int bidAwarded;
-  final int freezeCount;
-  final bool freezeUsed;
 
-  /// Admin kill-switches: freeze off hides the freeze button,
-  /// bidding off hides the bid buttons and the bidders card.
-  final bool freezeOn;
+  /// Bidding off hides the bid buttons and the bidders card.
   final bool biddingOn;
   final List<UiMember> bidders;
   final bool showAllBidders;
@@ -2163,8 +1898,6 @@ class _WirdTab extends StatelessWidget {
 
   /// The bid confirmation is in flight: the button is dead and says so.
   final bool finishingBid;
-  final VoidCallback onFreezeTap;
-
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -2177,9 +1910,6 @@ class _WirdTab extends StatelessWidget {
           rewound: rewound,
           myBid: myBid,
           bidAwarded: bidAwarded,
-          freezeCount: freezeCount,
-          freezeUsed: freezeUsed,
-          freezeOn: freezeOn,
           biddingOn: biddingOn,
           onFinish: onFinish,
           onUndo: onUndo,
@@ -2187,7 +1917,6 @@ class _WirdTab extends StatelessWidget {
           onBid: onBid,
           onFinishBid: onFinishBid,
           finishingBid: finishingBid,
-          onFreezeTap: onFreezeTap,
         ),
         const SizedBox(height: 14),
         if (biddingOn)
@@ -2216,9 +1945,6 @@ class _HeroWirdCard extends StatelessWidget {
     required this.rewound,
     required this.myBid,
     required this.bidAwarded,
-    required this.freezeCount,
-    required this.freezeUsed,
-    required this.freezeOn,
     required this.biddingOn,
     required this.onFinish,
     required this.onUndo,
@@ -2226,7 +1952,6 @@ class _HeroWirdCard extends StatelessWidget {
     required this.onBid,
     required this.onFinishBid,
     required this.finishingBid,
-    required this.onFreezeTap,
   });
 
   final TodayWirdView today;
@@ -2235,11 +1960,6 @@ class _HeroWirdCard extends StatelessWidget {
   final bool rewound;
   final int myBid;
   final int bidAwarded;
-  final int freezeCount;
-  final bool freezeUsed;
-
-  /// Admin kill-switches (see [_WirdTab]).
-  final bool freezeOn;
   final bool biddingOn;
   final VoidCallback onFinish;
   final VoidCallback onUndo;
@@ -2249,8 +1969,6 @@ class _HeroWirdCard extends StatelessWidget {
 
   /// The bid confirmation is in flight: the button is dead and says so.
   final bool finishingBid;
-  final VoidCallback onFreezeTap;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -2371,18 +2089,6 @@ class _HeroWirdCard extends StatelessWidget {
             ],
           ),
         ),
-        // Freeze button, absolute top-left (inline-end in RTL).
-        // Admin kill-switch: freeze off → no button at all.
-        if (freezeOn)
-          Positioned(
-            top: 14,
-            left: 14,
-            child: _FreezeButton(
-              count: freezeCount,
-              used: freezeUsed,
-              onTap: onFreezeTap,
-            ),
-          ),
       ],
     );
   }
@@ -4257,7 +3963,9 @@ class _GroupRankRow extends StatelessWidget {
                       onFirst: isFirst,
                     ),
                   _GrankChip(
-                    icon: LucideIcons.flame,
+                    icon: member.streakFrozen
+                        ? LucideIcons.snowflake
+                        : LucideIcons.flame,
                     label: l10n.streakCount(member.streak),
                     variant: _GrankChipVariant.streak,
                     // Light first place is a light gold card (see

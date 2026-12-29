@@ -22,6 +22,7 @@ class GroupMemberDay {
     this.finishedAt,
     this.nudgesToday = 0,
     this.canNudge = true,
+    this.streakFrozen = false,
   });
 
   /// Decodes one `group_day_view` row.
@@ -41,6 +42,7 @@ class GroupMemberDay {
     finishedAt: json['finished_at'] as String?,
     nudgesToday: (json['nudges_today'] as int?) ?? 0,
     canNudge: (json['can_nudge'] as bool?) ?? true,
+    streakFrozen: json['streak_frozen'] == true,
   );
 
   /// The member's user id.
@@ -99,6 +101,9 @@ class GroupMemberDay {
   /// that says why, because that sentence is what the member reads.
   final bool canNudge;
 
+  /// Whether the member's latest settled day was protected by a freeze.
+  final bool streakFrozen;
+
   /// A copy with a changed day status, used when a Realtime event patches the
   /// cached view without a new request (PRD §15.3).
   GroupMemberDay copyWith({DayStatus? status}) => GroupMemberDay(
@@ -115,6 +120,7 @@ class GroupMemberDay {
     finishedAt: finishedAt,
     nudgesToday: nudgesToday,
     canNudge: canNudge,
+    streakFrozen: streakFrozen,
   );
 
   /// Encodes the member for the local cache (PRD §15.4). The keys match
@@ -133,6 +139,7 @@ class GroupMemberDay {
     'finished_at': finishedAt,
     'nudges_today': nudgesToday,
     'can_nudge': canNudge,
+    'streak_frozen': streakFrozen,
   };
 
   String? get _statusValue => switch (status) {

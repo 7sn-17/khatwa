@@ -96,6 +96,10 @@ const SAMPLE_DATA = {
   total_days: 7,
   badge: "blue",
   previous: "none",
+  days: 7,
+  required: 7,
+  available: 2,
+  penalty: 10,
 };
 
 // ---------------------------------------------------------------------------
