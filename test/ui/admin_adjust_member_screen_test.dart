@@ -11,6 +11,13 @@ import 'package:khatwa/ui/screens/app_admin/admin_adjust_member_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  void phone(WidgetTester tester) {
+    tester.view
+      ..physicalSize = const Size(392.73, 800.73)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   Widget app(Widget child) => ProviderScope(
     child: ScreenUtilInit(
       designSize: const Size(392.73, 800.73),
@@ -33,6 +40,7 @@ void main() {
   testWidgets('decrease sends page target with auto points and reason', (
     tester,
   ) async {
+    phone(tester);
     int? pages;
     bool? auto;
     String? sentReason;
@@ -70,6 +78,8 @@ void main() {
       'خصم صفحات زائدة',
     );
     await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('adjust-submit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('adjust-submit')));
     await tester.pumpAndSettle();
     expect(pages, 6);
@@ -80,6 +90,7 @@ void main() {
   testWidgets('increase distributes equally across selected days', (
     tester,
   ) async {
+    phone(tester);
     List<Map<String, Object?>>? sentDays;
     await tester.pumpWidget(
       app(
@@ -123,6 +134,10 @@ void main() {
       find.byKey(const ValueKey('adjust-total-points')),
       '4',
     );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('adjust-distribute-equal')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('adjust-distribute-equal')));
     await tester.pump();
     await tester.enterText(
@@ -140,6 +155,7 @@ void main() {
   testWidgets('short reason is refused inline without calling write', (
     tester,
   ) async {
+    phone(tester);
     var calls = 0;
     await tester.pumpWidget(
       app(
@@ -184,6 +200,7 @@ void main() {
   testWidgets('server refusal stays inline and keeps the screen open', (
     tester,
   ) async {
+    phone(tester);
     await tester.pumpWidget(
       app(
         AdminAdjustMemberScreen(
