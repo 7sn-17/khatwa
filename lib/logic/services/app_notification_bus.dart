@@ -67,3 +67,10 @@ const String adhkarPayloadPrefix = 'adhkar:';
 
 bool isAdhkarPayload(String? payload) =>
     payload != null && payload.startsWith(adhkarPayloadPrefix);
+
+/// The prefix that marks a payload as the «تذكير بالعودة» series'. The batch
+/// slot follows the colon; the payload is never a group id.
+const String returnPayloadPrefix = 'return:';
+
+bool isReturnPayload(String? payload) =>
+    payload != null && payload.startsWith(returnPayloadPrefix);

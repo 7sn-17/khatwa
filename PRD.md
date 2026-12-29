@@ -492,6 +492,12 @@ All notifications mentioned from the start of the project until now, collected h
 - Tapping each reminder opens the matching adhkar reading section (morning, evening or sleep).
 - The Statistics screen shows adhkar consistency for every dhikr category except du'a (morning, evening, sleep, after prayer, waking): current consecutive completed days (Damascus days; a day counts only when every canonical item of that category was recorded; today-incomplete keeps a live streak, a missed yesterday resets it) and total completed days, read from `my_adhkar_stats()` in one compact table.
 
+### 12.7 Local Return Reminder
+- One device-local «تذكير بالعودة» channel (`return_reminders_v1`, system settings only — no app switch or settings mention).
+- First reminder two days after the last app open at 6:00 PM device local time, then every three days forever while the app stays unopened; every app open cancels the scheduled series, resets the rotation and arms a fresh 30-reminder batch (≈3 months) from the first message.
+- Three fixed reminder texts cycle in order: «وينك؟ من زمان ما شفناك» / «افتح خطوة وكمل وردك من مطرح ما وقفت.»، «لسا وردك ناطرك، وينك؟» / «لا تخليه يتراكم عليك أكثر.»، «طولت الغيبة علينا» / «افتح خطوة وكمل وردك.».
+- Tapping it opens the app on Today; it uses the existing notification icon, default sound, existing reboot receivers and existing permission (no new prompt).
+
 ---
 
 ## 13. Public Groups — Reporting and Banning
