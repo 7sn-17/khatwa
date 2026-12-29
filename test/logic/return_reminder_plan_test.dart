@@ -138,7 +138,7 @@ void main() {
 
   testWidgets('gate resets on cold open and every resume', (tester) async {
     final fake = _FakeReturnReminderService();
-    final account = (id: 'u1', name: 'Member', avatarUrl: null, email: null);
+    const account = (id: 'u1', name: 'Member', avatarUrl: null, email: null);
 
     await tester.pumpWidget(
       ProviderScope(

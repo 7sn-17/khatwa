@@ -78,7 +78,8 @@ class ReturnReminderService {
     }
   }
 
-  /// Cancels the previous batch and arms a fresh series from [now].
+  /// Cancels the previous batch and arms a fresh series from the current
+  /// clock.
   ///
   /// Every open restarts the rotation at the first text and the first reminder
   /// is two days later at 6:00 PM device time. Never throws.
