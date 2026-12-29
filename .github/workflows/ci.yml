@@ -1064,6 +1064,10 @@ jobs:
             echo "::error::no APK was built; there is nothing to publish."
             exit 1
           fi
+          # In an arm32-only release the arm64 host job is skipped, so this
+          # output folder does not exist yet; create it before signing the
+          # 32-bit APK into it instead of failing the publish step.
+          mkdir -p "$build"
           for entry in "app-arm64-v8a-release.apk:Khatwa.apk" \
                        "app-armeabi-v7a-release.apk:Khatwa-armeabi-v7a.apk"; do
             IN="build/release-input/${entry%%:*}"
