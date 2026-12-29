@@ -266,23 +266,6 @@ class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
     final t = KhatwaTokens.of(context);
     final title = verificationBadgeTitle(l10n, widget.tier, _config);
     final detail = verificationBadgeDetail(l10n, widget.tier, _config);
-    if (_loading) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 4, bottom: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Center(child: VerificationBadgeGlyph(tier: widget.tier, size: 88)),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5, color: t.pri),
-            ),
-          ],
-        ),
-      );
-    }
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: Stack(
@@ -296,28 +279,42 @@ class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
               Center(
                 child: VerificationBadgeGlyph(tier: widget.tier, size: 88),
               ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 18.5,
-                    fontWeight: FontWeight.w800,
-                    color: t.ink,
-                    height: 1.35,
-                    fontFamily: AppTheme.fontFamily,
+              if (_loading) ...<Widget>[
+                const SizedBox(height: 20),
+                Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: t.pri,
+                    ),
                   ),
                 ),
-              ),
-              if (detail.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 10),
-                Text(
-                  detail,
-                  textAlign: TextAlign.center,
-                  style: KhatwaText.body(t.muted),
+              ] else ...<Widget>[
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18.5,
+                      fontWeight: FontWeight.w800,
+                      color: t.ink,
+                      height: 1.35,
+                      fontFamily: AppTheme.fontFamily,
+                    ),
+                  ),
                 ),
+                if (detail.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    detail,
+                    textAlign: TextAlign.center,
+                    style: KhatwaText.body(t.muted),
+                  ),
+                ],
               ],
             ],
           ),
