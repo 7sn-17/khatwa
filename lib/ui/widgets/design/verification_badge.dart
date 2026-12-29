@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -5,6 +7,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/verification_badge_provider.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -24,10 +27,11 @@ String verificationBadgeAsset(VerificationBadgeTier tier) => switch (tier) {
     'assets/verification_badges/Twitter_Verified_Badge.svg',
 };
 
-/// The verification badge beside a member's name everywhere.
+/// The verification badges beside a member's name everywhere.
 ///
-/// The tier comes from the server (`verified_badges()`); this widget is
-/// fail-soft: no provider scope or a failed read simply hides the badge.
+/// The tiers come from the server (`verified_badges()`); a member can carry
+/// more than one (for example gold plus automatic blue). This widget is
+/// fail-soft: no provider scope or a failed read simply hides the badges.
 class VerificationBadge extends StatelessWidget {
   /// Creates a badge for [userId].
   const VerificationBadge({
@@ -72,9 +76,18 @@ class _LiveVerificationBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tier = ref.watch(verificationBadgesProvider).value?[userId];
-    if (tier == null) return const SizedBox.shrink();
-    return VerificationBadgeButton(tier: tier, size: size);
+    final tiers = ref.watch(verificationBadgesProvider).value?[userId];
+    if (tiers == null || tiers.isEmpty) return const SizedBox.shrink();
+    if (tiers.length == 1) {
+      return VerificationBadgeButton(tier: tiers.first, size: size);
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final tier in tiers)
+          VerificationBadgeButton(tier: tier, size: size),
+      ],
+    );
   }
 }
 
@@ -157,6 +170,28 @@ String _detail(AppLocalizations l10n, VerificationBadgeTier tier) =>
       VerificationBadgeTier.blue => l10n.verifiedBlueDetail,
     };
 
+/// The display name for [tier]: the admin-edited server copy when present,
+/// otherwise the built-in localized fallback.
+String verificationBadgeTitle(
+  AppLocalizations l10n,
+  VerificationBadgeTier tier, [
+  VerificationBadgeConfig? config,
+]) {
+  final custom = config?.nameFor(tier).trim() ?? '';
+  return custom.isEmpty ? _title(l10n, tier) : custom;
+}
+
+/// The explanation for [tier]: the admin-edited server copy when present,
+/// otherwise the built-in localized fallback.
+String verificationBadgeDetail(
+  AppLocalizations l10n,
+  VerificationBadgeTier tier, [
+  VerificationBadgeConfig? config,
+]) {
+  final custom = config?.descriptionFor(tier).trim() ?? '';
+  return custom.isEmpty ? _detail(l10n, tier) : custom;
+}
+
 /// Opens the short explanation sheet for a verification badge from the
 /// bottom: no bottom button, just a close (X) in the top corner and the badge
 /// meaning. Same content as before; only the surface is a sheet.
@@ -168,15 +203,49 @@ Future<void> showVerificationBadgeNote(
   builder: (_) => _VerificationBadgeNote(tier: tier),
 );
 
-class _VerificationBadgeNote extends StatelessWidget {
+class _VerificationBadgeNote extends StatefulWidget {
   const _VerificationBadgeNote({required this.tier});
 
   final VerificationBadgeTier tier;
 
   @override
+  State<_VerificationBadgeNote> createState() => _VerificationBadgeNoteState();
+}
+
+class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
+  VerificationBadgeConfig? _config;
+  bool _requested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_requested) return;
+    _requested = true;
+    unawaited(_load());
+  }
+
+  /// Reads the live server copy when the sheet opens, so an app-admin edit is
+  /// reflected automatically for every member without an app update. Without a
+  /// provider scope (plain widget test) the localized fallback stays.
+  Future<void> _load() async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final config = await container
+          .read(profileRepositoryProvider)
+          .fetchVerificationBadgeConfig();
+      if (!mounted) return;
+      setState(() => _config = config);
+    } on Object {
+      // Fall back to the localized copy; the sheet always shows something.
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
+    final title = verificationBadgeTitle(l10n, widget.tier, _config);
+    final detail = verificationBadgeDetail(l10n, widget.tier, _config);
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: Stack(
@@ -187,12 +256,14 @@ class _VerificationBadgeNote extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Center(child: VerificationBadgeGlyph(tier: tier, size: 88)),
+              Center(
+                child: VerificationBadgeGlyph(tier: widget.tier, size: 88),
+              ),
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 40),
                 child: Text(
-                  _title(l10n, tier),
+                  title,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 18.5,
@@ -205,7 +276,7 @@ class _VerificationBadgeNote extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                _detail(l10n, tier),
+                detail,
                 textAlign: TextAlign.center,
                 style: KhatwaText.body(t.muted),
               ),
