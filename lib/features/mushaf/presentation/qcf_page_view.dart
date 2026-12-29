@@ -480,6 +480,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
 
   bool _dragging = false;
   bool _draggingStart = false;
+  Offset? _dragLastGlobal;
   QcfSeed? _pendingSeed;
 
   /// The previous tap, and the window in which a second one is a double tap.
@@ -677,23 +678,77 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     return math.sqrt(dx * dx * 0.09 + dy * dy);
   }
 
+  /// Finds the ayah the finger is over for a selection drag.
+  ///
+  /// Selection is ayah-level, so a finger anywhere across an ayah's own span
+  /// on a line — its words, the spaces between them, or its verse-end
+  /// medallion — already reaches that whole ayah; the member does not have to
+  /// land on one exact word or marker. The vertical band gives each line a
+  /// generous half-line reach, and when the finger is in blank space between
+  /// lines the nearest ayah span wins. Crossing half of an ayah is therefore
+  /// enough to include it, and the final pointer position is committed on
+  /// release.
+  String? _ayahAt(Offset point) {
+    if (_rects.isEmpty) return null;
+    final spans = <({String ayah, Rect rect})>[];
+    var i = 0;
+    while (i < _rects.length) {
+      final rect = _rects[i];
+      if (rect.isEmpty) {
+        i++;
+        continue;
+      }
+      final ayah = _ayahOf[i];
+      final line = _lineOf[i];
+      var union = rect;
+      var j = i + 1;
+      while (j < _rects.length && _lineOf[j] == line && _ayahOf[j] == ayah) {
+        if (!_rects[j].isEmpty) union = union.expandToInclude(_rects[j]);
+        j++;
+      }
+      spans.add((ayah: ayah, rect: union));
+      i = j;
+    }
+    if (spans.isEmpty) return null;
+    for (final span in spans) {
+      final rect = span.rect;
+      final band = rect.height * 0.35;
+      final hit = Rect.fromLTRB(
+        rect.left - 8,
+        rect.top - band,
+        rect.right + 8,
+        rect.bottom + band,
+      );
+      if (hit.contains(point)) return span.ayah;
+    }
+    var bestAyah = spans.first.ayah;
+    var bestDistance = double.infinity;
+    for (final span in spans) {
+      final distance = _distanceTo(span.rect, point);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestAyah = span.ayah;
+      }
+    }
+    return bestAyah;
+  }
+
   /// Moves one end of the selection, with the other end held exactly where it
   /// was when the gesture began.
   ///
   /// The unit is the ayah — a glyph means nothing outside its own page font, so
   /// a selection can never be a character range — and the moving end snaps to
-  /// the ayah under the finger. Crossing the anchor flips the range without
-  /// moving the anchor, so nothing ever jumps to the other side of the page.
+  /// the whole ayah span under the finger. Crossing the anchor flips the range
+  /// without moving the anchor, so nothing ever jumps to the other side of
+  /// the page.
   void _dragHandle({required bool start, required Offset global}) {
     final anchor = _dragAnchor;
     final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
     if (anchor == null || stack == null) return;
-    final index = _wordAt(
-      stack.globalToLocal(global),
-      tolerance: double.infinity,
-    );
-    if (index == null) return;
-    final target = _ayahs.indexOf(_ayahOf[index]);
+    _dragLastGlobal = global;
+    final targetLocation = _ayahAt(stack.globalToLocal(global));
+    if (targetLocation == null) return;
+    final target = _ayahs.indexOf(targetLocation);
     final fixed = _ayahs.indexOf(anchor);
     if (target < 0 || fixed < 0) return;
     final lo = target < fixed ? target : fixed;
@@ -709,6 +764,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     final selection = _selection;
     if (selection == null) return;
     _dragAnchor = start ? selection.last : selection.first;
+    _dragLastGlobal = null;
     setState(() {
       _dragging = true;
       _draggingStart = start;
@@ -717,6 +773,9 @@ class _QcfPageBodyState extends State<QcfPageBody> {
 
   void _endDrag() {
     if (!_dragging) return;
+    final last = _dragLastGlobal;
+    if (last != null) _dragHandle(start: _draggingStart, global: last);
+    _dragLastGlobal = null;
     setState(() {
       _dragging = false;
       _dragAnchor = null;

@@ -410,6 +410,16 @@ class _ReciterButton extends StatelessWidget {
   }
 }
 
+/// The icons for moving one ayah in either direction.
+///
+/// Arabic reads right to left, so the previous ayah sits on the right and its
+/// arrow points right; the next ayah sits on the left and its arrow points
+/// left. Lucide's LTR `skipBack` / `skipForward` glyphs are therefore swapped
+/// in this RTL layout so the icon always matches the action (owner,
+/// 2026-12-29).
+const IconData kRecitationPreviousIcon = LucideIcons.skipForward;
+const IconData kRecitationNextIcon = LucideIcons.skipBack;
+
 /// Play, hold, and one ayah either way.
 class _Transport extends StatelessWidget {
   const _Transport({
@@ -435,7 +445,8 @@ class _Transport extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         _RoundButton(
-          icon: LucideIcons.skipBack,
+          key: const ValueKey<String>('recitationPrevious'),
+          icon: kRecitationPreviousIcon,
           label: l10n.listenPrevious,
           color: fg,
           onTap: () => onSkip(-1),
@@ -467,7 +478,8 @@ class _Transport extends StatelessWidget {
           ),
         const SizedBox(width: 10),
         _RoundButton(
-          icon: LucideIcons.skipForward,
+          key: const ValueKey<String>('recitationNext'),
+          icon: kRecitationNextIcon,
           label: l10n.listenNext,
           color: fg,
           onTap: () => onSkip(1),
@@ -480,6 +492,7 @@ class _Transport extends StatelessWidget {
 /// A quiet round control beside the play button.
 class _RoundButton extends StatelessWidget {
   const _RoundButton({
+    super.key,
     required this.icon,
     required this.label,
     required this.color,
