@@ -294,7 +294,7 @@ class _BadgeCopyCard extends StatelessWidget {
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: t.card,
-        borderRadius: BorderRadius.circular(KhatwaRadii.card.r),
+        borderRadius: BorderRadius.circular(KhatwaRadii.card),
         border: Border.all(color: t.line),
       ),
       child: Row(
