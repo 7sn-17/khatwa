@@ -33,7 +33,10 @@ viewer. Adding a feature that opens a page means calling this function.
 
 `wirdPages` is what the download sweep fetches right after the page on screen,
 and it is what makes «إنهاء الورد» appear in the overlay once its last page is
-reached. A wird session always opens on the caller's server page (the member's
+reached. Ayah selection during a handle drag targets whole ayah spans rather
+than one exact word or verse marker: reaching the middle of an ayah is enough,
+the whole ayah is selected, and the final pointer position is committed on
+release. A wird session always opens on the caller's server page (the member's
 current/backlog page); the account-wide saved Mushaf position is ignored for
 wird openings, so a stale page from another group cannot jump inside a wide
 backlog and erase it (owner, 2026-12-29). **Reaching the last page is not
@@ -164,11 +167,14 @@ option A (v3 handoff, 2026-12-26):
 - **Two taps on the page's own paper** (no word under the finger) are the reader's
   fit ↔ 2.4× toggle; a selection is cleared on the way, so a zoom never leaves a
   stray mark.
-- Two **handles** extend and shrink the selection **ayah by ayah** and snap to
-  ayah boundaries; they grow while being dragged, a handle dragged past the page
-  edge keeps extending instead of letting go, and each handle carries a
-  **finger-sized touch area** (56 px) around its small visible circle, so it is
-  easy to catch and easy to move.
+- Two **handles** extend and shrink the selection **ayah by ayah**; they grow
+  while being dragged, a handle dragged past the page edge keeps extending
+  instead of letting go, and each handle carries a **finger-sized touch area**
+  around its small visible circle, so it is easy to catch and easy to move.
+  A drag targets whole ayah spans on a line — reaching the middle of an ayah
+  (even over the spaces between its words or its verse marker) is enough to
+  select the whole ayah — and the final pointer position is committed when the
+  finger is lifted (owner, 2026-12-29).
 - **A drag is anchored** (owner's report, 2026-12-16c). The end that is not being
   dragged is taken **once**, when the gesture begins, and is never re-derived
   from the selection as it changes — that is what used to let both ends move at
@@ -378,7 +384,9 @@ flows with no gap.
   **named button of its own** — a pill with the listen icon on the right
   (RTL), the centered reciter name, and the chevron on the left — because
   tapping a sheikh's name was a button nobody could guess. It holds play/pause
-  and one ayah either way and carries a hairline of the ayah's progress. Only
+  and one ayah either way — mirrored for RTL: previous on the right with a
+  right-pointing icon, next on the left with a left-pointing icon — and
+  carries a hairline of the ayah's progress. Only
   the last chosen reciter is persisted on the device
   (`mushaf.recitation.reciter`) so listening again after a restart opens the
   same reciter; no verse or location is saved, and starting a new verse always

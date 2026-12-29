@@ -219,6 +219,36 @@ void main() {
     );
   });
 
+  testWidgets('reaching the middle of an ayah selects it on release', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    await tester.pumpWidget(harness(page));
+    await tester.pumpAndSettle();
+    await doubleTapWord(tester, wordOn(page, 0));
+
+    final endBefore = tester.getCenter(find.byType(AyahSelectionHandle).last);
+    // Ayah 2:8 fills line 3; aim at the middle of its own span, not at an
+    // exact boundary word or verse marker.
+    final targetLine = page.lines.where((line) => line.isText).elementAt(3);
+    final targetWord = targetLine.words[targetLine.words.length ~/ 2];
+    final target = tester.getCenter(find.text(targetWord.glyphs).first);
+
+    final gesture = await tester.startGesture(endBefore);
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveTo(Offset.lerp(endBefore, target, 0.5)!);
+    await tester.pump(const Duration(milliseconds: 20));
+    await gesture.moveTo(target);
+    await tester.pump(const Duration(milliseconds: 20));
+    final live = tester.widget<AyahSelectionBar>(find.byType(AyahSelectionBar));
+    expect(live.reference, contains('6–8'));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final bar = tester.widget<AyahSelectionBar>(find.byType(AyahSelectionBar));
+    expect(bar.reference, contains('6–8'));
+  });
+
   testWidgets('tapping the ayah already selected keeps it', (tester) async {
     final page = pageOf(3);
     var selected = 0;
