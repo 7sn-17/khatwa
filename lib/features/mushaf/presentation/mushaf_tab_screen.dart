@@ -118,7 +118,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
         final view = await ref.read(todayWirdProvider(group.id).future);
         groupId = group.id;
         assignmentId = view.assignment?.id;
-        startPage = view.startPage;
+        startPage = view.assignment?.currentPage ?? view.startPage;
         endPage = view.endPage;
       }
     } on Object {

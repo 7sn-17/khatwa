@@ -22,11 +22,12 @@ import 'package:material_ui/material_ui.dart';
 /// both know at once), and a mazayada session is held against the assignment —
 /// one session, one state, whichever side started it.
 ///
-/// [resumeFromSaved] is the **one** rule for where a page opens: true (every
-/// "carry on reading" entry — the wird, a mazayada session, the tab's continue
-/// card) means the member's own last page, and [initialPage] is only the
-/// fallback for someone who has never turned a page. False is for a caller that
-/// means one exact page (the tab's surah/juz/search entries).
+/// [resumeFromSaved] is the rule for plain reading: true (a mazayada session,
+/// the tab's continue card) means the member's own last page, and [initialPage]
+/// is only the fallback for someone who has never turned a page. False is for
+/// a caller that means one exact page (the tab's surah/juz/search entries).
+/// A wird session ([wirdPages] non-empty) always opens on the caller's server
+/// page, never on the account-wide saved position.
 Future<void> openMushafReader(
   BuildContext context, {
   required int initialPage,

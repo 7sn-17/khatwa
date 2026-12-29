@@ -7,8 +7,10 @@
 > Live in-app reading records every settled page turn immediately, moves the
 > displayed start (`daily_assignments.current_page`, mirrored to `start_page`)
 > to the reader's current page **both ways**, and keeps the personal pointer
-> monotonic (furthest legitimately reached). The trust rule still credits the
-> whole assignment on «أنهيت وردي». Reading cycles (credits claimed before
+> monotonic (furthest legitimately reached). The next day's assignment starts
+> from that last stopped page (carrying an unopened missed day's start), not
+> from the furthest pointer, so a page merely opened cannot erase the backlog.
+> The trust rule still credits the whole assignment on «أنهيت وردي». Reading cycles (credits claimed before
 > page_reads) prevent re-crediting pages already credited in the same cycle
 > across a transfer, bidder exception or re-read. The old "join mid-khatmah
 > starts at today's portion" rule below is historical. See

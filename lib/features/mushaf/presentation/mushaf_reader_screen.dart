@@ -287,17 +287,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     WidgetsBinding.instance.addObserver(this);
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
-    // The member's own position first — the page on the phone, which is what
-    // «اقرأ الآن» means everywhere (wird, mazayada, plain navigation) — and the
-    // caller's page only when there is nothing saved yet.
-    final saved = widget.resumeFromSaved
+    // The member's own position first for plain reading (the tab, a
+    // mazayada, ordinary navigation). A wird session is different: the
+    // server's current page is its authority. The account-wide saved page can
+    // be stale (an old group or a page merely jumped to) and opening it inside
+    // a wide backlog used to record that far page live, erasing the backlog
+    // between the member's real page and the assignment end (owner's report,
+    // 2026-12-29). So a wird opens exactly on the caller's server page (with
+    // the range clamp below for a page outside it).
+    final saved = widget.resumeFromSaved && widget.wirdPages.isEmpty
         ? ref.read(mushafReadingPositionProvider)
         : null;
     _page = clampMushafPage(saved ?? widget.initialPage);
-    // A wird session belongs to the wird: when the saved page is outside it,
-    // open at its first page. The saved position is account-wide and freely
-    // movable, so it can neither seed nor skip today's wird (owner's report,
-    // 2026-12-15).
     if (widget.wirdPages.isNotEmpty) {
       final first = widget.wirdPages.reduce((a, b) => a < b ? a : b);
       final last = widget.wirdPages.reduce((a, b) => a > b ? a : b);
@@ -320,10 +321,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       _wirdReading.saw(_page);
     }
     _pages = PageController(initialPage: _page - 1);
-    if (widget.resumeFromSaved && saved == null) {
+    if (widget.resumeFromSaved && saved == null && widget.wirdPages.isEmpty) {
       // Nothing on this device (a fresh install, cleared data): the account
       // may know the page, and it is the truth — follow it once it answers, so
-      // a new phone opens where the member really stopped, not page one.
+      // a new phone opens where the member really stopped, not page one. A
+      // wird never follows it: the server's assignment page is authoritative.
       unawaited(_followAccountPosition());
     }
     _readingDirection = ref.read(readingDirectionControllerProvider);
@@ -450,16 +452,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   /// phone that has just been installed opens on the page the member really
   /// stopped on, not on the default it was handed.
   Future<void> _followAccountPosition() async {
+    if (widget.wirdPages.isNotEmpty) return;
     final page = await ref
         .read(mushafReadingPositionProvider.notifier)
         .reconciled();
     if (!mounted || page == null || page == _page) return;
-    // A wird session is not moved onto a page outside the wird: the account's
-    // position may be anywhere, and following it would undo the reason the
-    // session opens at the wird's first page.
-    if (widget.wirdPages.isNotEmpty && !widget.wirdPages.contains(page)) {
-      return;
-    }
     _goTo(page);
   }
 
