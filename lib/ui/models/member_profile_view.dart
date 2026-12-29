@@ -93,6 +93,7 @@ class MemberProfileView {
     required this.isSelf,
     required this.points,
     required this.pages,
+    this.readingPage = 0,
     required this.khatmahs,
     required this.canNudge,
     required this.canReport,
@@ -144,6 +145,9 @@ class MemberProfileView {
 
   /// All-time pages read.
   final int pages;
+
+  /// The member's current personal reading page pointer.
+  final int readingPage;
 
   /// All-time completed khatmahs.
   final int khatmahs;
@@ -228,6 +232,7 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
               '${joined.day.toString().padLeft(2, '0')}',
     points: summary.pointsTotal,
     pages: summary.pagesTotal,
+    readingPage: summary.readingPage,
     khatmahs: summary.khatmahsDone,
     rank: summary.rank,
     badges: summary.badges,

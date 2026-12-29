@@ -1120,6 +1120,7 @@ void _runMemberAdjust(
   required int currentPoints,
   required int currentPages,
   int? currentStreak,
+  int? currentPointer,
   String? groupId,
 }) {
   Navigator.of(context).push(
@@ -1130,6 +1131,7 @@ void _runMemberAdjust(
         currentPoints: currentPoints,
         currentPages: currentPages,
         currentStreak: currentStreak ?? 0,
+        currentPointer: currentPointer,
         groupId: groupId,
       ),
     ),
@@ -1155,7 +1157,7 @@ Future<void> _openAdminMemberProfile(
     name: name,
     groupId: groupId,
   ),
-  onAdjust: (points, pages, streak) => _runMemberAdjust(
+  onAdjust: (points, pages, streak, readingPage) => _runMemberAdjust(
     context,
     ref,
     userId: userId,
@@ -1163,6 +1165,7 @@ Future<void> _openAdminMemberProfile(
     currentPoints: points,
     currentPages: pages,
     currentStreak: streak,
+    currentPointer: readingPage,
     groupId: groupId,
   ),
 );
@@ -1317,7 +1320,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
               ),
         onAdjust: isMe
             ? null
-            : (points, pages, streak) => _runMemberAdjust(
+            : (points, pages, streak, readingPage) => _runMemberAdjust(
                 context,
                 ref,
                 userId: user.id,
@@ -1325,6 +1328,7 @@ class _AdminUsersSectionState extends ConsumerState<AdminUsersSection> {
                 currentPoints: points,
                 currentPages: pages,
                 currentStreak: streak,
+                currentPointer: readingPage,
               ),
       );
 

@@ -318,13 +318,21 @@ class _BadgeCopyCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  verificationBadgeDetail(l10n, tier, config),
+                  verificationBadgeDetail(l10n, tier, config).isEmpty
+                      ? l10n.adminBadgesNoDescription
+                      : verificationBadgeDetail(l10n, tier, config),
                   softWrap: true,
                   style: TextStyle(
                     fontFamily: AppTheme.fontFamily,
                     fontSize: 12,
                     height: 1.65,
-                    color: t.muted,
+                    color: verificationBadgeDetail(l10n, tier, config).isEmpty
+                        ? t.muted.withValues(alpha: 0.7)
+                        : t.muted,
+                    fontStyle:
+                        verificationBadgeDetail(l10n, tier, config).isEmpty
+                        ? FontStyle.italic
+                        : FontStyle.normal,
                   ),
                 ),
                 const SizedBox(height: 9),
@@ -382,10 +390,6 @@ class _EditBadgeSheetState extends ConsumerState<_EditBadgeSheet> {
     final description = _description.text.trim();
     if (name.isEmpty) {
       setState(() => _error = l10n.adminBadgesNameRequired);
-      return;
-    }
-    if (description.isEmpty) {
-      setState(() => _error = l10n.adminBadgesDescriptionRequired);
       return;
     }
     if (name.length > 60) {

@@ -117,3 +117,14 @@ The old `VerifiedOwnerBadge` / `SilverSeal` hand-drawn glyph is removed.
   moves on leader change, with an app-admin switch to disable the grant. The
   «شارات التوثيق» dashboard section edits all three tiers' name/description
   server-side; the badge sheet reads that live copy.
+
+## 2026-12-30 — optional descriptions and sheet flicker
+
+- Badge descriptions are optional: the edit sheet may save an empty
+  description, `admin_update_verification_badge_config` stores an empty string
+  (audited), and the admin card shows «لا يوجد وصف». `verificationBadgeDetail`
+  falls back to the built-in localized copy only when there is no server config
+  at all; an explicitly cleared description stays hidden.
+- The badge explanation sheet never flashes the old/localized copy while the
+  live server config is loading; it shows the badge glyph with a small spinner
+  until the current provider value resolves, then renders the saved copy.

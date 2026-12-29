@@ -121,6 +121,26 @@ begin
     ptr = 7 and (res ->> 'points_after')::bigint = 19,
     format('ptr=%s res=%s', ptr, res));
 
+  -- A pages decrease also moves the reading pointer and reopens today's wird.
+  insert into public.daily_assignments (
+    group_id, user_id, assignment_date, start_page, end_page,
+    due_start_page, due_end_page, start_pointer, current_page, status
+  ) values (g, um, today, 1, 10, 1, 10, 0, 1, 'pending')
+  on conflict (group_id, user_id, assignment_date) do update
+    set start_page = 1, end_page = 10, due_start_page = 1, due_end_page = 10,
+        start_pointer = 0, current_page = 1, status = 'pending',
+        completed_at = null;
+  res := public.admin_adjust_user_totals(um, 'خفض الصفحات', 7, null, false);
+  select up.page_pointer into ptr
+  from public.user_progress up where up.user_id = um;
+  select count(*) into n from public.daily_assignments a
+  where a.group_id = g and a.user_id = um and a.assignment_date = today
+    and a.status = 'pending' and a.start_pointer = 7 and a.current_page = 8;
+  insert into t_check (name, ok, detail)
+  values ('2.3b pages decrease moves pointer and reopens today''s wird',
+    ptr = 7 and n = 1 and (res ->> 'pages_after')::bigint = 7,
+    format('ptr=%s pending=%s res=%s', ptr, n, res));
+
   begin
     perform public.admin_adjust_member_days(um, 'يوم مستقبلي', jsonb_build_array(
       jsonb_build_object('day', today + 1, 'pages', 1, 'points', 0)
@@ -226,6 +246,7 @@ begin
     places = array[1, 1, 1, 2], coalesce(places::text, 'null'));
 
   -- ===== 6. App admin reads group context without membership
+  update public.user_progress set page_pointer = 42 where user_id = um;
   perform set_config('request.jwt.claims',
     json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   out := public.member_profile_summary(g, um);
@@ -236,7 +257,8 @@ begin
       and (out ->> 'group_streak') is not null
       and (out #>> '{capabilities,can_nudge}')::boolean = false
       and (out #>> '{capabilities,can_report}')::boolean = false
-      and (out #>> '{capabilities,can_view_penalties}')::boolean = true,
+      and (out #>> '{capabilities,can_view_penalties}')::boolean = true
+      and (out ->> 'reading_page')::int = 42,
     coalesce(out::text, 'null'));
 
   perform set_config('request.jwt.claims',

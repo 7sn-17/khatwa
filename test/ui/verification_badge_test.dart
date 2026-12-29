@@ -319,4 +319,29 @@ void main() {
     expect(find.text('وصف ذهبي مخصص'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('empty custom description hides the explanation', (tester) async {
+    const config = VerificationBadgeConfig(
+      autoBlueEnabled: true,
+      goldName: 'اسم ذهبي مخصص',
+      goldDescription: '',
+      grayName: 'فريق الإدارة',
+      grayDescription: 'وصف رمادي',
+      blueName: 'شارة توثيق',
+      blueDescription: 'وصف زرقاء',
+    );
+    await pumpBadge(
+      tester,
+      const VerificationBadgeButton(tier: VerificationBadgeTier.gold),
+      config: config,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(VerificationBadgeGlyph));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold)));
+    expect(find.text('اسم ذهبي مخصص'), findsOneWidget);
+    expect(find.text(l10n.verifiedGoldDetail), findsNothing);
+    expect(find.text('وصف ذهبي مخصص'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -253,11 +253,11 @@ function render(row: PendingRow): { title: string; body: string } {
       return Boolean(d.target)
         ? {
             title: fill("أُخرجت من {group}", d),
-            body: "لم تعُد عضوًا في هذه المجموعة. يمكنك الانضمام بكود جديد إن سمح المدير.",
+            body: "لم تعُد عضوًا في هذه المجموعة. يمكنك الانضمام بكود جديد إن سمح المشرف.",
           }
         : {
             title: fill("{name} أُخرج من {group}", d),
-            body: fill("أخرج المدير {name} من المجموعة.", d),
+            body: fill("أخرج المشرف {name} من المجموعة.", d),
           };
     case "member_banned":
       return Boolean(d.target)
@@ -267,7 +267,7 @@ function render(row: PendingRow): { title: string; body: string } {
           }
         : {
             title: fill("{name} حُظر في {group}", d),
-            body: fill("حظر المدير {name} في هذه المجموعة.", d),
+            body: fill("حظر المشرف {name} في هذه المجموعة.", d),
           };
     case "report_received": {
       // App-admin only. New rows carry the target's name and the scope; older
@@ -297,7 +297,7 @@ function render(row: PendingRow): { title: string; body: string } {
     case "join_approved":
       return {
         title: fill("أهلاً بك في «{group}»", d),
-        body: "وافق المدير على انضمامك، وِرد اليوم بانتظارك.",
+        body: "وافق المشرف على انضمامك، وِرد اليوم بانتظارك.",
       };
     case "join_rejected":
       return {

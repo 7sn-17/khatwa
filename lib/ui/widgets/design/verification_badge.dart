@@ -188,8 +188,8 @@ String verificationBadgeDetail(
   VerificationBadgeTier tier, [
   VerificationBadgeConfig? config,
 ]) {
-  final custom = config?.descriptionFor(tier).trim() ?? '';
-  return custom.isEmpty ? _detail(l10n, tier) : custom;
+  if (config == null) return _detail(l10n, tier);
+  return config.descriptionFor(tier).trim();
 }
 
 /// Opens the short explanation sheet for a verification badge from the
@@ -215,6 +215,7 @@ class _VerificationBadgeNote extends StatefulWidget {
 class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
   VerificationBadgeConfig? _config;
   bool _requested = false;
+  bool _loading = false;
 
   @override
   void didChangeDependencies() {
@@ -228,15 +229,34 @@ class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
   /// reflected automatically for every member without an app update. Without a
   /// provider scope (plain widget test) the localized fallback stays.
   Future<void> _load() async {
+    ProviderContainer? container;
     try {
-      final container = ProviderScope.containerOf(context, listen: false);
-      final config = await container
-          .read(profileRepositoryProvider)
-          .fetchVerificationBadgeConfig();
-      if (!mounted) return;
-      setState(() => _config = config);
+      container = ProviderScope.containerOf(context, listen: false);
     } on Object {
-      // Fall back to the localized copy; the sheet always shows something.
+      container = null;
+    }
+    if (container == null) return;
+    final current = container.read(verificationBadgeConfigProvider);
+    if (!current.isLoading) {
+      _config = current.value;
+      return;
+    }
+    _loading = true;
+    try {
+      final config = await container.read(
+        verificationBadgeConfigProvider.future,
+      );
+      if (!mounted) return;
+      setState(() {
+        _config = config;
+        _loading = false;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _config = null;
+        _loading = false;
+      });
     }
   }
 
@@ -246,6 +266,23 @@ class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
     final t = KhatwaTokens.of(context);
     final title = verificationBadgeTitle(l10n, widget.tier, _config);
     final detail = verificationBadgeDetail(l10n, widget.tier, _config);
+    if (_loading) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Center(child: VerificationBadgeGlyph(tier: widget.tier, size: 88)),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5, color: t.pri),
+            ),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 4),
       child: Stack(
@@ -274,12 +311,14 @@ class _VerificationBadgeNoteState extends State<_VerificationBadgeNote> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                detail,
-                textAlign: TextAlign.center,
-                style: KhatwaText.body(t.muted),
-              ),
+              if (detail.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 10),
+                Text(
+                  detail,
+                  textAlign: TextAlign.center,
+                  style: KhatwaText.body(t.muted),
+                ),
+              ],
             ],
           ),
           PositionedDirectional(
