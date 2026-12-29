@@ -751,12 +751,10 @@ class _AdminAdjustMemberScreenState
                 ),
               ),
               const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsetsDirectional.only(start: 4, end: 2),
-                decoration: BoxDecoration(
-                  color: t.soft.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(14),
-                ),
+              Material(
+                color: t.soft.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
                 child: SwitchListTile.adaptive(
                   key: const ValueKey('adjust-auto-points'),
                   contentPadding: const EdgeInsetsDirectional.only(
