@@ -44,7 +44,7 @@ class _FakeAdminRepository extends AppAdminRepository {
       'description': description,
       'autoBlueEnabled': autoBlueEnabled,
     });
-    current = current.copyWith(
+    final next = current.copyWith(
       autoBlueEnabled: autoBlueEnabled,
       goldName: badge == 'gold' ? name : null,
       goldDescription: badge == 'gold' ? description : null,
@@ -53,7 +53,8 @@ class _FakeAdminRepository extends AppAdminRepository {
       blueName: badge == 'blue' ? name : null,
       blueDescription: badge == 'blue' ? description : null,
     );
-    return current;
+    current = next;
+    return next;
   }
 }
 
