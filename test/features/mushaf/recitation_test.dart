@@ -10,6 +10,8 @@ import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/data/recitation_reciters.dart';
 import 'package:khatwa/features/mushaf/data/recitation_store.dart';
 import 'package:khatwa/features/mushaf/data/recitation_timings.dart';
+import 'package:khatwa/features/mushaf/presentation/recitation_card.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The recitation's data: the document the source publishes, what it means, and
@@ -59,6 +61,13 @@ void main() {
         ],
       },
     ],
+  });
+
+  group('the player controls', () {
+    test('the transport mirrors previous/next for Arabic RTL', () {
+      expect(kRecitationPreviousIcon, LucideIcons.skipForward);
+      expect(kRecitationNextIcon, LucideIcons.skipBack);
+    });
   });
 
   group('the timings document', () {

@@ -189,7 +189,9 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   edition footer; bookmarked ayah taps navigate
   and select (including same-page seed update).
 - **Mushaf text selection/recitation** (`docs/mushaf-reader.md`): whole-ayah
-  selection with two taps, handles snap to ayah boundaries; plain `text` field
+  selection with two taps, handles snap to ayah boundaries; a handle drag
+  targets whole ayah spans (reaching the middle suffices) and commits on
+  release; plain `text` field
   only; recitation follows word/ayah timings from the source (never invent a
   word), streams from Quran.com QDC/MP3Quran (no blocked hosts), timings cached
   only, native Media3 `KhatwaPlaybackService` owns the only player and media
@@ -203,7 +205,9 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
 - **Recitation card:** floating, draggable, position kept; header shows the
   surah on the right and ayah number beneath it with a Lucide headphones circle
   (no repeated reciter name); named pill (RTL: listen icon right, centered
-  name, chevron left); only the last chosen reciter id is persisted
+  name, chevron left); transport previous/next icons are mirrored for RTL
+  (previous right/right-pointing, next left/left-pointing); only the last
+  chosen reciter id is persisted
   in `mushaf.recitation.reciter` (never a verse/location; a new verse always
   seeks to itself and ignores stale old ticks); word-timed reciters keep the
   last word through pauses instead of flashing the whole ayah, while
