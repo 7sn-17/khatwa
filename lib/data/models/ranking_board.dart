@@ -51,6 +51,7 @@ class RankingBoardRow {
     required this.pages,
     this.avatarUrl,
     this.isMe = false,
+    this.streakFrozen = false,
   });
 
   /// Decodes one server row.
@@ -65,6 +66,7 @@ class RankingBoardRow {
         activeDays: (json['active_days'] as num?)?.toInt() ?? 0,
         pages: (json['pages'] as num?)?.toInt() ?? 0,
         isMe: json['is_me'] == true,
+        streakFrozen: json['streak_frozen'] == true,
       );
 
   /// Member id.
@@ -93,6 +95,9 @@ class RankingBoardRow {
 
   /// Whether this row is the caller.
   final bool isMe;
+
+  /// Whether the member's latest settled day was protected by a freeze.
+  final bool streakFrozen;
 }
 
 /// The caller's own position on the active board (`my_ranking_position`).

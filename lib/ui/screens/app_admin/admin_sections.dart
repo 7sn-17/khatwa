@@ -1076,7 +1076,11 @@ class _RosterRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 3),
-            Icon(LucideIcons.flame, size: 13, color: t.muted),
+            Icon(
+              member.streakFrozen ? LucideIcons.snowflake : LucideIcons.flame,
+              size: 13,
+              color: t.muted,
+            ),
           ],
         ),
       ),

@@ -188,11 +188,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final referral = ref.watch(referralStatsProvider).value;
     final hasRedeemed = referral?.hasRedeemed ?? false;
     var streak = 0;
+    var streakFrozen = false;
     if (current != null) {
       final rows = ref.watch(groupDayProvider(current.id)).value ?? const [];
       for (final row in rows) {
         if (row.userId == account?.id) {
           streak = row.personalStreak;
+          streakFrozen = row.streakFrozen;
           break;
         }
       }
@@ -226,6 +228,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   uploading: _uploading,
                   streak: streak,
                   streakLabel: l10n.daysWord,
+                  streakFrozen: streakFrozen,
                   onTap: _editName,
                   onAvatarTap: _pickAvatar,
                 ),
@@ -245,7 +248,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   builder: (context, totals) => ProfileStatsSection(
                     pages: totals.pagesRead,
                     points: totals.points,
-                    freezes: freeze?.activeFreezes,
+                    freezes: freeze?.available,
                     khatmahs: ref
                         .watch(
                           completedKhatmahsProvider(
@@ -780,6 +783,7 @@ class _ProfileCard extends StatelessWidget {
     required this.uploading,
     required this.onTap,
     required this.onAvatarTap,
+    this.streakFrozen = false,
     this.userId,
     this.avatarUrl,
   });
@@ -791,6 +795,7 @@ class _ProfileCard extends StatelessWidget {
   final String email;
   final int streak;
   final String streakLabel;
+  final bool streakFrozen;
 
   /// True while an avatar upload is running.
   final bool uploading;
@@ -890,9 +895,11 @@ class _ProfileCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Icon(
-                      LucideIcons.flame,
+                      streakFrozen ? LucideIcons.snowflake : LucideIcons.flame,
                       size: 15,
-                      color: isDark
+                      color: streakFrozen
+                          ? KhatwaColors.freezeBlue
+                          : isDark
                           ? KhatwaColors.goldTextDark
                           : KhatwaColors.goldText,
                     ),

@@ -227,7 +227,7 @@ class _Content extends StatelessWidget {
                   value: '${extras.boardPoints}',
                 ),
               _ProfileRow(
-                icon: Lu.flame,
+                icon: view.streakFrozen ? Lu.snowflake : Lu.flame,
                 title: l10n.profileStreakLabel,
                 value: view.streak == null
                     ? '—'

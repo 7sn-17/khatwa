@@ -14,6 +14,7 @@ class AdminMember {
     required this.isMe,
     this.avatarUrl,
     this.joinedAt,
+    this.streakFrozen = false,
   });
 
   /// Decodes one `group_members_list` row.
@@ -28,6 +29,7 @@ class AdminMember {
         : DateTime.parse(json['joined_at']! as String),
     personalStreak: (json['personal_streak'] as num?)?.toInt() ?? 0,
     isMe: (json['is_me'] as bool?) ?? false,
+    streakFrozen: json['streak_frozen'] == true,
   );
 
   final String userId;
@@ -37,6 +39,7 @@ class AdminMember {
   final bool isBanned;
   final DateTime? joinedAt;
   final int personalStreak;
+  final bool streakFrozen;
   final bool isMe;
 
   /// Whether this member holds the group's admin role.

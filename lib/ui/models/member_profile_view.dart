@@ -108,6 +108,7 @@ class MemberProfileView {
     this.streak,
     this.joinedDay,
     this.currentGroup,
+    this.streakFrozen = false,
   });
 
   /// The member's id.
@@ -127,6 +128,9 @@ class MemberProfileView {
 
   /// Their streak in the named group, or null.
   final int? streak;
+
+  /// Whether the member's latest settled day was protected by a freeze.
+  final bool streakFrozen;
 
   /// The Damascus day they joined, `yyyy-MM-dd`, or null.
   final String? joinedDay;
@@ -216,6 +220,7 @@ MemberProfileView memberProfileView(MemberProfileSummary summary) {
     // The server now sends the real streak on both reaches; a missing value
     // still reads «—» rather than a fabricated zero.
     streak: summary.personalStreak,
+    streakFrozen: summary.streakFrozen,
     joinedDay: joined == null
         ? null
         : '${joined.year.toString().padLeft(4, '0')}-'

@@ -817,7 +817,7 @@
   "rankingHelpPeriodicDetail": "The points of the fixed season you choose alone: the Saturday–Friday week, the calendar month, or all time.",
   "rankingHelpStreakDetail": "Consecutive days on which you did not miss your wird; one missed day breaks it.",
   "rankingHelpInvitesDetail": "Friends who joined with your code and finished their first wird — not merely signed up.",
-  "rankingHelpFootnote": "Ranked by points, then active days, then pages. Equal numbers share the place, so no one is ranked above another by the letters of their name. Freezing a streak costs 100 points.",
+  "rankingHelpFootnote": "Ranked by points, then active days, then pages. Equal numbers share the place, so no one is ranked above another by the letters of their name. A streak freeze is earned by commitment days and used automatically on an absence.",
   "redeemInviteBody": "Enter your friend's code — you both get {points} points.",
   "@redeemInviteBody": {
     "placeholders": {
@@ -1136,6 +1136,51 @@
   "pagesReadLabel": "صفحة قرأتها",
   "pointsTodayLabel": "نقطة اليوم",
   "totalPointsLabel": "النقاط الكلية",
+  "freezeCardTitle": "Freeze",
+  "freezeCardSubtitle": "Automatic protection for your streak on an absence",
+  "freezeAvailableShort": "Available",
+  "freezeNextTitle": "Next freeze",
+  "freezeNextNumber": "Freeze {number}",
+  "@freezeNextNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeDaysProgress": "{current} / {target} days",
+  "@freezeDaysProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeDaysRemainingOne": "1 day remaining",
+  "freezeDaysRemainingMany": "{days} days remaining",
+  "@freezeDaysRemainingMany": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeEarnedTotalLabel": "Total earned",
+  "freezeCommitmentDaysLabel": "Commitment days",
+  "freezeFrozenToday": "Protected today",
+  "freezeProtectedShort": "Frozen",
+  "freezeDaysShort": "{days} days",
+  "@freezeDaysShort": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeAutoNote": "A freeze is used automatically on an absence to protect your streak, with 10 points deducted per missed day and your balance never going below zero.",
   "freezeAvailableLabel": "تجميد متاح",
   "daysWord": "يوم",
   "pagesCount": "{count} صفحة",
@@ -3607,7 +3652,7 @@
   "rankingHelpFairOnce": "No duplication",
   "rankingHelpFairOnceValue": "Once per page per day across groups, up to 60 pages",
   "rankingHelpFairFreeze": "Freeze day",
-  "rankingHelpFairFreezeValue": "Keeps the streak only, earns no points",
+  "rankingHelpFairFreezeValue": "Protects the streak automatically on an absence, with a 10-point deduction",
   "rankingHelpFairTie": "Ties",
   "rankingHelpFairTieValue": "More active days, then more pages",
   "rankingHelpPagesDetail": "All counted pages in the period, backlog included, up to 60 pages per day",

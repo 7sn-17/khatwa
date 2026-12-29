@@ -38,6 +38,7 @@ class MemberProfileSummary {
     this.personalStreak,
     this.groupStreak,
     this.currentGroup,
+    this.streakFrozen = false,
   });
 
   /// Decodes one `member_profile_summary` row.
@@ -73,6 +74,7 @@ class MemberProfileSummary {
       week: _week(json['week']),
       sharedGroups: _shared(json['shared_groups']),
       currentGroup: _oneGroup(json['member_group']),
+      streakFrozen: json['streak_frozen'] == true,
     );
   }
 
@@ -105,6 +107,9 @@ class MemberProfileSummary {
 
   /// The group's own streak, or null when no group was named.
   final int? groupStreak;
+
+  /// Whether the member's latest settled day was protected by a freeze.
+  final bool streakFrozen;
 
   /// All-time points.
   final int pointsTotal;

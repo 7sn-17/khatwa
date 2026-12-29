@@ -202,6 +202,7 @@ UiMember uiMember(GroupMemberDay day, {required String? currentUserId}) {
     points: 0,
     totalPoints: null,
     streak: day.personalStreak,
+    streakFrozen: day.streakFrozen,
     color: color,
     speed: 1,
     isCurrentUser: currentUserId != null && day.userId == currentUserId,
@@ -262,10 +263,12 @@ TodayWirdView uiTodayWird({
 
   var personalStreak = 0;
   var groupStreak = 0;
+  var personalStreakFrozen = false;
   for (final member in members) {
     if (currentUserId != null && member.userId == currentUserId) {
       personalStreak = member.personalStreak;
       groupStreak = member.groupStreak;
+      personalStreakFrozen = member.streakFrozen;
       break;
     }
   }
@@ -335,6 +338,7 @@ TodayWirdView uiTodayWird({
     toPage: toPage,
     surahName: _surahName(surahNames, fromPage),
     personalStreak: personalStreak,
+    personalStreakFrozen: personalStreakFrozen,
     groupStreak: groupStreak,
     finished: finished,
     weekDays: <bool>[
@@ -346,12 +350,8 @@ TodayWirdView uiTodayWird({
     notFinished: notFinished,
     bidders: bidders,
     countdown: '',
-    // What the freeze is bought with, capped at its price so the chip reads as
-    // progress towards the next one — never a number the balance cannot back.
-    freezeCount: freeze?.activeFreezes ?? 0,
-    freezePoints: freeze == null
-        ? 0
-        : (freeze.balance < freeze.price ? freeze.balance : freeze.price),
+    freezeCount: freeze?.available ?? 0,
+    freezePoints: 0,
     freezeUsed: wird?.assignment?.status == AssignmentStatus.frozen,
     bidPages: myBid?.pages ?? 0,
     bidAwarded: myBid?.counted ?? 0,
@@ -508,6 +508,7 @@ UiMember _withBid(UiMember member, GroupBid? bid) {
     points: member.points,
     totalPoints: member.totalPoints,
     streak: member.streak,
+    streakFrozen: member.streakFrozen,
     finishedAt: member.finishedAt,
     bidPages: bid.extraPages,
     bidFinished: bid.counts,
@@ -639,7 +640,7 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _goldTile,
     kind: l10n.notifKindSlsla,
   ),
-  'freeze_available' => (
+  'freeze_available' || 'freeze_earned' || 'freeze_used' => (
     icon: LucideIcons.snowflake,
     tile: _blueTile,
     kind: l10n.notifKindFreeze,
@@ -753,6 +754,7 @@ UiMember uiAdminMember(AdminMember m) {
     points: 0,
     totalPoints: null,
     streak: m.personalStreak,
+    streakFrozen: m.streakFrozen,
     color: color,
     isCurrentUser: m.isMe,
     role: GroupRole.parse(m.role),

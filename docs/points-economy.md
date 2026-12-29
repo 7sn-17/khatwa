@@ -180,10 +180,11 @@ change.
   badge and a notification, once per member per milestone. Putting points in a
   second ledger source would mean two histories to keep in step — the kind of
   thing that grows a loophole.
-- **The freeze price follows the scale:** 70 → **100** (~4 full days), in one
-  place, `public.freeze_price()`, which `buy_freeze`, `my_freeze` and
-  `enqueue_freeze_available` all call. Nothing about the price is duplicated in
-  SQL any more.
+- **The freeze price follows the scale (historical):** 70 → **100** (~4 full
+  days), in one place, `public.freeze_price()`, kept for older builds and
+  existing SQL suites. **Superseded 2026-12-29:** the new commitment-day freeze
+  system in `docs/streak-freeze-system.md` no longer buys freezes with points
+  and deducts 10 points per missed/protected day (floor 0).
 
 ## Ranking
 

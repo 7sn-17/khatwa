@@ -139,7 +139,7 @@ begin
   values ('replaying the break notice never duplicates it', n = 1,
     format('rows=%s', n));
 
-  -- A freeze is still `group_frozen`, not `group_broken`.
+  -- 3 of 4 completed (75%) succeeds under the 70% rule: no freeze or break.
   delete from public.group_day_results where group_id = g and day = today;
   delete from public.notifications_log
     where group_id = g and day in (yday, today);
@@ -156,14 +156,16 @@ begin
     set status = excluded.status;
   update public.groups set group_streak = 3 where id = g;
   perform public.finalize_group_day(g, today);
+  select count(*) into created from public.group_day_results
+   where group_id = g and day = today
+     and succeeded and not broken and not froze;
   select count(*) into n from public.notifications_log
-   where group_id = g and day = today and type = 'group_frozen';
-  select count(*) into created from public.notifications_log
-   where group_id = g and day = today and type = 'group_broken';
+   where group_id = g and day = today
+     and type in ('group_frozen', 'group_broken');
   insert into t_check (name, ok, detail)
-  values ('a one-miss freeze stays group_frozen and never group_broken',
-    n = 3 and created = 0,
-    format('frozen=%s broken=%s', n, created));
+  values ('3 of 4 completed succeeds with no group freeze or break notice',
+    created = 1 and n = 0,
+    format('succeeded=%s notices=%s', created, n));
 
   -- Cleanup.
   delete from public.notifications_log

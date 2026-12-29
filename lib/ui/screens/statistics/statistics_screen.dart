@@ -14,6 +14,7 @@ import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
 import 'package:khatwa/ui/widgets/adhkar_consistency_card.dart';
 import 'package:khatwa/ui/widgets/design/badge_stats_grid.dart';
+import 'package:khatwa/ui/widgets/design/freeze_card.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/points_sources_card.dart';
@@ -373,6 +374,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
               pct: pct,
               remaining: remaining,
               streak: streak,
+              streakFrozen: myFreeze.streakFrozen,
               ink: ink,
               pri: pri,
             ),
@@ -381,7 +383,6 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           ..add(
             _KpiGrid(
               totalPoints: myTotals.points,
-              freezes: myFreeze.activeFreezes,
               consistency: consistency,
               cardColor: card,
               lineColor: line,
@@ -389,6 +390,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
               inkColor: ink,
             ),
           )
+          ..add(FreezeCard(state: myFreeze))
           ..add(
             PointsSourcesCard(
               sources: _pointsPeriod == PointsSourcesPeriod.today
@@ -433,7 +435,9 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             _Panel(
               cardColor: card,
               lineColor: line,
-              icon: LucideIcons.flame,
+              icon: myFreeze.streakFrozen
+                  ? LucideIcons.snowflake
+                  : LucideIcons.flame,
               title: l10n.daysConsistency,
               trailing: streak == null
                   ? '—'
@@ -657,6 +661,7 @@ class _Hero extends StatelessWidget {
     required this.pct,
     required this.remaining,
     required this.streak,
+    required this.streakFrozen,
     required this.ink,
     required this.pri,
   });
@@ -668,6 +673,7 @@ class _Hero extends StatelessWidget {
   /// The caller's personal streak in the shown group, or null when there is no
   /// group — the chip then reads «—» rather than a fabricated 0.
   final int? streak;
+  final bool streakFrozen;
   final Color ink;
   final Color pri;
 
@@ -794,10 +800,14 @@ class _Hero extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
-                        const Icon(
-                          LucideIcons.flame,
+                        Icon(
+                          streakFrozen
+                              ? LucideIcons.snowflake
+                              : LucideIcons.flame,
                           size: 16,
-                          color: Color(0xFFE7C26E),
+                          color: streakFrozen
+                              ? const Color(0xFF9ED8F5)
+                              : const Color(0xFFE7C26E),
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -861,7 +871,6 @@ class _Hero extends StatelessWidget {
 class _KpiGrid extends StatelessWidget {
   const _KpiGrid({
     required this.totalPoints,
-    required this.freezes,
     required this.consistency,
     required this.cardColor,
     required this.lineColor,
@@ -870,7 +879,6 @@ class _KpiGrid extends StatelessWidget {
   });
 
   final int totalPoints;
-  final int freezes;
 
   /// Completed days over assigned days in the 28-day window, or null when no
   /// day had an assignment — the cell then reads «—».
@@ -888,12 +896,6 @@ class _KpiGrid extends StatelessWidget {
         icon: LucideIcons.star,
         value: totalPoints,
         label: l10n.totalPointsLabel,
-        isPct: false,
-      ),
-      (
-        icon: LucideIcons.snowflake,
-        value: freezes,
-        label: l10n.freezeAvailableLabel,
         isPct: false,
       ),
       (

@@ -694,7 +694,7 @@
   "rankingHelpPeriodicDetail": "نقاط الموسم الثابت الذي تختاره وحده: الأسبوع من السبت إلى الجمعة، أو الشهر الميلادي، أو كل الأوقات.",
   "rankingHelpStreakDetail": "أيام متتالية لم تفوّت فيها وردك، ويوم واحد يكسرها.",
   "rankingHelpInvitesDetail": "من انضمّ بكودك وأتمّ أول ورد له، لا مجرد من سجّل.",
-  "rankingHelpFootnote": "الترتيب بالنقاط، ثم بأيام النشاط، ثم بالصفحات. ومن تساوت أرقامهم تساوت مراتبهم، فلا يسبق أحدٌ صاحبَه بحرف اسمه. وتجميد السلسلة يكلّف ١٠٠ نقطة.",
+  "rankingHelpFootnote": "الترتيب بالنقاط، ثم بأيام النشاط، ثم بالصفحات. ومن تساوت أرقامهم تساوت مراتبهم، فلا يسبق أحدٌ صاحبَه بحرف اسمه. وتجميد السلسلة يُكتسب بأيام الالتزام ويُستخدم تلقائياً عند الغياب.",
   "redeemInviteBody": "أدخل كود صديقك، فتحصل أنت وهو على {points} نقاط.",
   "@redeemInviteBody": {
     "placeholders": {
@@ -1013,6 +1013,51 @@
   "pagesReadLabel": "صفحة قرأتها",
   "pointsTodayLabel": "نقطة اليوم",
   "totalPointsLabel": "النقاط الكلية",
+  "freezeCardTitle": "التجميد",
+  "freezeCardSubtitle": "حماية تلقائية لسلسلتك عند الغياب",
+  "freezeAvailableShort": "متاح",
+  "freezeNextTitle": "التجميد القادم",
+  "freezeNextNumber": "التجميد {number}",
+  "@freezeNextNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeDaysProgress": "{current} / {target} يوم",
+  "@freezeDaysProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeDaysRemainingOne": "باقي يوم واحد",
+  "freezeDaysRemainingMany": "باقي {days} أيام",
+  "@freezeDaysRemainingMany": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeEarnedTotalLabel": "إجمالي المكتسب",
+  "freezeCommitmentDaysLabel": "أيام الالتزام",
+  "freezeFrozenToday": "سلسلتك محمية اليوم",
+  "freezeProtectedShort": "مجمّدة",
+  "freezeDaysShort": "{days} يوم",
+  "@freezeDaysShort": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "freezeAutoNote": "يُستخدم التجميد تلقائياً عند الغياب لحماية السلسلة، وتُخصم 10 نقاط عن كل يوم غياب دون أن يقل الرصيد عن صفر.",
   "freezeAvailableLabel": "تجميد متاح",
   "daysWord": "يوم",
   "pagesCount": "{count} صفحة",
@@ -3484,7 +3529,7 @@
   "rankingHelpFairOnce": "لا تكرار",
   "rankingHelpFairOnceValue": "الصفحة تُحسب مرة واحدة يومياً حتى لو تعددت المجموعات، بحد أقصى ٦٠ صفحة",
   "rankingHelpFairFreeze": "يوم التجميد",
-  "rankingHelpFairFreezeValue": "يحفظ السلسلة فقط، بلا نقاط",
+  "rankingHelpFairFreezeValue": "يحمي السلسلة تلقائياً عند الغياب، مع خصم ١٠ نقاط",
   "rankingHelpFairTie": "عند التعادل",
   "rankingHelpFairTieValue": "الأكثر أيام نشاطاً، ثم الأكثر صفحات",
   "rankingHelpPagesDetail": "كل الصفحات المحتسبة في الفترة، بما فيها المتأخرات، بحد أقصى ٦٠ صفحة يومياً",

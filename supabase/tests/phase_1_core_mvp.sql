@@ -284,8 +284,10 @@ begin
   perform public.finalize_group_day(gD, today - 4);
   select * into res from public.group_day_results where group_id = gD and day = today - 4;
   insert into t_check (name, ok, detail)
-  values ('1.4 one first-time miss only freezes the group streak',
-          res.froze and not res.broken, 'froze');
+  values ('1.4 below 70% completed breaks the group streak',
+          res.broken and not res.froze and not res.succeeded,
+          format('succeeded=%s froze=%s broken=%s',
+                 res.succeeded, res.froze, res.broken));
 
   insert into public.daily_assignments
     (group_id, user_id, assignment_date, start_page, end_page, status)
