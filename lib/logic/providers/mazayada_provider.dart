@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/services/mazayada_session_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -54,13 +55,15 @@ class MazayadaSessionController extends _$MazayadaSessionController {
   }
 
   /// Begins a session, at [fromPage] — the first page after the wird, which is
-  /// where the member is reading now.
+  /// where the member is reading now. No page is counted yet: a page joins the
+  /// session only after twenty-five continuous seconds on screen.
   Future<void> start({required String groupId, required int fromPage}) async {
     final session = MazayadaSession(
       assignmentId: assignmentId,
       groupId: groupId,
       startedAt: DateTime.now(),
-      pages: <int>[fromPage],
+      pages: const <int>[],
+      firstPage: fromPage,
     );
     await ref.read(mazayadaSessionStoreProvider).writeOpen(session);
     state = session;
@@ -73,12 +76,18 @@ class MazayadaSessionController extends _$MazayadaSessionController {
   /// Only the page **after** the one already reached counts: extra reading is
   /// read in order, so a jump adds nothing (the server rejects a page set with
   /// holes for the same reason). A jump is not reading.
-  Future<void> sawPage(int page) async {
+  Future<void> sawPage(int page) => markPageDwelt(page);
+
+  /// A page that stayed on screen the full dwell while this session is open.
+  /// Pages before [MazayadaSession.firstPage] are wird pages, never extras.
+  Future<void> markPageDwelt(int page) async {
     final session = state;
-    if (session == null || session.pages.isEmpty) return;
+    if (session == null) return;
+    final floor = session.firstPage > 0
+        ? session.firstPage
+        : (session.pages.isEmpty ? 1 : session.pages.first);
+    if (page < floor || page < 1 || page > 604) return;
     if (session.pages.contains(page)) return;
-    final reached = session.pages.reduce((a, b) => a > b ? a : b);
-    if (page != reached + 1) return;
     final next = session.withPage(page);
     state = next;
     await ref.read(mazayadaSessionStoreProvider).writeOpen(next);
@@ -98,31 +107,39 @@ class MazayadaSessionController extends _$MazayadaSessionController {
         '${session.startedAt.microsecondsSinceEpoch}';
     await store.clearOpen(session.assignmentId);
     state = null;
+    if (session.pages.isEmpty) {
+      return (status: MazayadaEnd.nothingNew, pages: 0);
+    }
+    final engine = ref.read(offlineSyncProvider);
     try {
-      final recorded = await ref
-          .read(pointsRepositoryProvider)
-          .recordMazayada(
-            assignmentId: session.assignmentId,
-            pages: session.pages,
-            startedAt: session.startedAt,
-            idempotencyKey: key,
-          );
-      KhatwaInvalidation.afterPoints(ref.invalidate, groupId: session.groupId);
-      if (recorded == null) {
+      final result = await engine.recordMazayadaSession(
+        assignmentId: session.assignmentId,
+        groupId: session.groupId,
+        pages: session.pages,
+        startedAt: session.startedAt,
+        idempotencyKey: key,
+      );
+      if (result.queued) {
+        await store.addPending(
+          PendingMazayada(session: session, idempotencyKey: key),
+        );
+        return (status: MazayadaEnd.queued, pages: session.count);
+      }
+      if (result.serverValue == null) {
         return (status: MazayadaEnd.nothingNew, pages: 0);
       }
-      return (status: MazayadaEnd.saved, pages: recorded);
-    } on Object catch (error) {
-      final retryable =
-          error is PointsException &&
-          (error.error == PointsError.offline ||
-              error.error == PointsError.finishWirdFirst);
-      if (error is PointsException && !retryable) {
-        // A refusal that can never succeed today: nothing to record.
-        return (status: MazayadaEnd.refused, pages: 0);
-      }
-      // Offline, a dropped socket, or the wird's own finish still queued ahead
-      // of it: the session is kept, with its key, and lands later.
+      KhatwaInvalidation.afterPoints(ref.invalidate, groupId: session.groupId);
+      return (status: MazayadaEnd.saved, pages: result.serverValue!);
+    } on PointsException {
+      return (status: MazayadaEnd.refused, pages: 0);
+    } on Object {
+      await engine.queueMazayadaSession(
+        assignmentId: session.assignmentId,
+        groupId: session.groupId,
+        pages: session.pages,
+        startedAt: session.startedAt,
+        idempotencyKey: key,
+      );
       await store.addPending(
         PendingMazayada(session: session, idempotencyKey: key),
       );
@@ -140,34 +157,9 @@ class MazayadaSessionController extends _$MazayadaSessionController {
 @riverpod
 Future<int> pendingMazayada(Ref ref) async {
   final store = ref.watch(mazayadaSessionStoreProvider);
-  final repository = ref.watch(pointsRepositoryProvider);
-  final queued = store.readPending();
-  final waiting = <PendingMazayada>[];
-  for (final entry in queued) {
-    try {
-      await repository.recordMazayada(
-        assignmentId: entry.session.assignmentId,
-        pages: entry.session.pages,
-        startedAt: entry.session.startedAt,
-        idempotencyKey: entry.idempotencyKey,
-      );
-      KhatwaInvalidation.afterPoints(
-        ref.invalidate,
-        groupId: entry.session.groupId,
-      );
-    } on PointsException catch (error) {
-      // Offline, or the wird's own finish has not landed yet: keep it and try
-      // again next time. Anything else can never succeed, so it goes.
-      if (error.error == PointsError.offline ||
-          error.error == PointsError.finishWirdFirst) {
-        waiting.add(entry);
-      }
-    } on Object {
-      waiting.add(entry);
-    }
+  if (store.readPending().isNotEmpty) {
+    final engine = ref.watch(offlineSyncProvider);
+    await engine.syncNow();
   }
-  if (waiting.length != queued.length) {
-    await store.writePending(waiting);
-  }
-  return waiting.length;
+  return store.readPending().length;
 }

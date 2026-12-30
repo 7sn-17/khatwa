@@ -152,11 +152,12 @@ void main() {
     expect(sentDays!.first['points'], 4);
   });
 
-  testWidgets('short reason is refused inline without calling write', (
+  testWidgets('reason is optional: an empty reason saves normally', (
     tester,
   ) async {
     phone(tester);
     var calls = 0;
+    String? sentReason;
     await tester.pumpWidget(
       app(
         AdminAdjustMemberScreen(
@@ -174,27 +175,22 @@ void main() {
                 required reason,
               }) async {
                 calls++;
+                sentReason = reason;
                 return null;
               },
         ),
       ),
     );
     await tester.pumpAndSettle();
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(AdminAdjustMemberScreen)),
-    );
     await tester.enterText(
       find.byKey(const ValueKey('adjust-pages-field')),
       '6',
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('adjust-reason-field')),
-      'ه',
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('adjust-submit')));
     await tester.tap(find.byKey(const ValueKey('adjust-submit')));
-    await tester.pump();
-    expect(find.text(l10n.resetReasonTooShort), findsOneWidget);
-    expect(calls, 0);
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(sentReason, '');
   });
 
   testWidgets('server refusal stays inline and keeps the screen open', (

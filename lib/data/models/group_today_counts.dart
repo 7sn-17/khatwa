@@ -30,4 +30,11 @@ class GroupTodayCounts {
 
   /// Whether everybody has finished today.
   bool get allDone => memberCount > 0 && doneCount >= memberCount;
+
+  /// Encodes the counts for the local offline cache.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'group_id': groupId,
+    'member_count': memberCount,
+    'done_count': doneCount,
+  };
 }

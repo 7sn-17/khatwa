@@ -195,10 +195,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   Timer? _hideTimer;
   Timer? _warmDelay;
 
-  /// The opening page is only recorded after a short dwell (opening the reader
-  /// is not reading); every page the member turns to is recorded immediately
-  /// on settle, so the card follows the current page both ways.
-  static const Duration _livePageDwell = Duration(seconds: 5);
+  /// One page counts as read only after twenty-five continuous seconds on it.
+  /// A single cancellable timer per page — no periodic ticker, no setState per
+  /// second — handles both live progress and mazayada pages, so the battery and
+  /// CPU stay idle while the member reads.
+  static const Duration _livePageDwell = Duration(seconds: 25);
   Timer? _liveTimer;
   int? _livePage;
   bool _chromeVisible = true;
@@ -504,7 +505,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       _pages.jumpToPage(target - 1);
     }
     setState(() => _page = target);
-    // A jump is deliberate, so it is recorded at once rather than waited for.
+    // A jump is deliberate navigation, but the page still joins live progress
+    // and any open mazayada only after its own 25-second dwell.
     _commitPage(target);
     _scheduleHide();
   }
@@ -643,22 +645,28 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     }
   }
 
-  /// Records the page the member has settled on: the account's reading
-  /// position, this session's own progress through the wird, and the server's
-  /// live current page immediately (backward turns included). The opening page
-  /// is timed separately in initState so merely opening the reader is not
-  /// treated as reading.
+  /// Records the page the member has settled on: the account's reading position
+  /// and this session's own progress through the wird are committed at settle,
+  /// while **reading credit** waits for one 25-second continuous dwell. A page
+  /// the member leaves before that — or the page behind the completion window —
+  /// is never counted; returning starts the 25 seconds over.
   void _commitPage(int page) {
-    if (page == _committedPage) return;
+    final changed = page != _committedPage;
     _committedPage = page;
-    unawaited(_remember(page));
-    _noteReading(page);
-    // The member has settled and is reading: this is the idle moment the
-    // next page's glyphs are rasterised in, so the swipe that follows does
-    // not pay for them.
-    _scheduleNeighbourWarm(page);
-    _cancelLivePage();
-    _recordLivePage(page);
+    if (changed) {
+      unawaited(_remember(page));
+      _cancelLivePage();
+      _scheduleLivePage(page);
+      _noteReading(page);
+      // The member has settled and is reading: this is the idle moment the
+      // next page's glyphs are rasterised in, so the swipe that follows does
+      // not pay for them.
+      _scheduleNeighbourWarm(page);
+    } else {
+      // A cancelled drag back to the same page restarts its continuous dwell.
+      _cancelLivePage();
+      _scheduleLivePage(page);
+    }
   }
 
   /// Warms the pages around [page] while the member reads it.
@@ -1069,17 +1077,31 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   ///
   /// Both are *positions*, never page turns: a set of the pages really shown
   /// cannot count one twice, whichever way the member reads.
-  /// Schedules recording for the page currently on screen after a short stay
-  /// (used for the opening page and resume; page turns record immediately).
-  void _scheduleLivePage(int page) {
+  /// Schedules the one 25-second dwell timer for [page]. [startedAt] lets the
+  /// completion window count from the moment «مزايدة» was pressed while the
+  /// wird-finish request was in flight.
+  void _scheduleLivePage(int page, {DateTime? startedAt}) {
     _liveTimer?.cancel();
     _liveTimer = null;
     _livePage = page;
     if (widget.assignmentId == null) return;
-    _liveTimer = Timer(_livePageDwell, () {
+    var remaining = _livePageDwell;
+    if (startedAt != null) {
+      remaining = _livePageDwell - DateTime.now().difference(startedAt);
+      if (remaining.isNegative) remaining = Duration.zero;
+    }
+    _liveTimer = Timer(remaining, () {
       if (!mounted || _livePage != page) return;
       _liveTimer = null;
       _recordLivePage(page);
+      final assignmentId = widget.assignmentId;
+      if (assignmentId == null || widget.wirdPages.isEmpty) return;
+      if (page <= _wirdEndPage) return;
+      unawaited(
+        ref
+            .read(mazayadaSessionControllerProvider(assignmentId).notifier)
+            .markPageDwelt(page),
+      );
     });
   }
 
@@ -1131,14 +1153,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       }
       _maybePromptCompletion();
     }
-    final assignmentId = widget.assignmentId;
-    if (assignmentId != null && page > _wirdEndPage) {
-      unawaited(
-        ref
-            .read(mazayadaSessionControllerProvider(assignmentId).notifier)
-            .sawPage(page),
-      );
-    }
+    // Mazayada pages are added only by the 25-second dwell callback (see
+    // _scheduleLivePage), never merely by turning onto the page.
   }
 
   /// Today's wird is finished the moment the member turns the page **past** its
@@ -1161,6 +1177,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     final view = ref.read(todayWirdProvider(groupId)).value;
     if (view == null || view.isCompleted) return;
     _wirdPrompted = true;
+    // The page behind the completion window must not keep its dwell timer:
+    // choosing «إنهاء الورد» never counts it, and choosing «مزايدة» restarts
+    // the 25 seconds from that press.
+    _cancelLivePage();
     // Raised after the frame it was decided in — never from inside a scroll
     // callback's own frame.
     final completed = _wirdReading.isComplete;
@@ -1180,43 +1200,50 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       case WirdDoneChoice.finish:
         await _finishWird();
       case WirdDoneChoice.mazayada:
-        await _startMazayada();
+        final pressedAt = DateTime.now();
+        final started = await _startMazayada();
+        if (started && mounted) {
+          _cancelLivePage();
+          _scheduleLivePage(_page, startedAt: pressedAt);
+        }
     }
   }
 
   /// «مزايدة»: the day's wird is finished first — the very write «إنهاء الورد»
   /// makes, through the same provider اليوم reads, so the two screens can never
   /// disagree about it — and then a session opens and the member reads on.
-  Future<void> _startMazayada() async {
+  Future<bool> _startMazayada() async {
     final groupId = widget.groupId;
     final assignmentId = widget.assignmentId;
-    if (groupId == null || assignmentId == null) return;
+    if (groupId == null || assignmentId == null || _startingMazayada) {
+      return false;
+    }
     final l10n = AppLocalizations.of(context);
     setState(() => _startingMazayada = true);
     try {
       await ref.read(todayWirdProvider(groupId).notifier).complete();
     } on WirdException catch (error) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _startingMazayada = false);
       KhatwaToast.show(
         context,
         title: wirdErrorMessage(l10n, error.error),
         type: ToastType.error,
       );
-      return;
+      return false;
     } on Object {
       // The provider queues an offline finish, so this is only reached when the
       // write really failed: say so instead of claiming a session.
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _startingMazayada = false);
       KhatwaToast.show(
         context,
         title: l10n.errorGeneric,
         type: ToastType.error,
       );
-      return;
+      return false;
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     // The session starts where the member is *reading now* — the page actually
     // on screen — and never behind the wird it follows. Seeding it with
     // `_wirdEndPage + 1` counted a page that had never been displayed (the
@@ -1225,13 +1252,14 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     await ref
         .read(mazayadaSessionControllerProvider(assignmentId).notifier)
         .start(groupId: groupId, fromPage: fromPage);
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _startingMazayada = false);
     KhatwaToast.show(
       context,
       title: l10n.mazayadaStarted,
       icon: LucideIcons.gavel,
     );
+    return true;
   }
 
   /// «إنهاء مزايدة»: the session is recorded (or kept for a connection) and the

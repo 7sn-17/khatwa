@@ -65,8 +65,18 @@ Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) {
 @Riverpod(keepAlive: true)
 class MyGroups extends _$MyGroups {
   @override
-  Future<List<Group>> build() =>
-      ref.watch(groupRepositoryProvider).fetchMyGroups();
+  Future<List<Group>> build() async {
+    final cache = ref.watch(groupDayStoreProvider);
+    try {
+      final groups = await ref.watch(groupRepositoryProvider).fetchMyGroups();
+      await cache.writeMyGroups(groups);
+      return groups;
+    } on Object {
+      final cached = cache.readMyGroups();
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
 
   /// Creates a group and returns it. [type] is private (default) or public;
   /// [joinPolicy] overrides the server default when the owner picked one
@@ -330,8 +340,18 @@ Future<Group?> group(Ref ref, String groupId) =>
 /// (`docs/free-plan-exit-plan.md`). Finishing changes a count, so `TodayWird`
 /// invalidates this right after a complete or an undo.
 @riverpod
-Future<List<GroupTodayCounts>> groupsToday(Ref ref) =>
-    ref.watch(groupRepositoryProvider).fetchGroupsToday();
+Future<List<GroupTodayCounts>> groupsToday(Ref ref) async {
+  final cache = ref.watch(groupDayStoreProvider);
+  try {
+    final counts = await ref.watch(groupRepositoryProvider).fetchGroupsToday();
+    await cache.writeGroupsToday(counts);
+    return counts;
+  } on Object {
+    final cached = cache.readGroupsToday();
+    if (cached != null) return cached;
+    rethrow;
+  }
+}
 
 /// A group's members for today: who finished, and the streak counts (PRD §8.3).
 ///
@@ -409,6 +429,13 @@ class GroupDay extends _$GroupDay {
     } on Object {
       // Offline: the cached view is better than an error.
     }
+  }
+
+  /// Network-first reload for pull-to-refresh; throws on total offline failure
+  /// so the caller knows the refresh did not land.
+  Future<void> reload() async {
+    final members = await _fetch();
+    if (!_disposed) state = AsyncData(members);
   }
 }
 

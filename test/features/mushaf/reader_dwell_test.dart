@@ -81,21 +81,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a page counts only after five seconds on it', (tester) async {
-    final sync = _RecordingSync(preferences);
-    await tester.pumpWidget(reader(sync));
-    await tester.pump();
-    expect(sync.recorded, isEmpty);
-
-    await tester.pump(const Duration(seconds: 4));
-    expect(sync.recorded, isEmpty);
-
-    await tester.pump(const Duration(seconds: 1));
-    expect(sync.recorded, [1]);
-    await tester.pump(const Duration(seconds: 6));
-  });
-
-  testWidgets('every settled page turn records immediately, both ways', (
+  testWidgets('a page counts only after twenty-five continuous seconds', (
     tester,
   ) async {
     final sync = _RecordingSync(preferences);
@@ -103,13 +89,32 @@ void main() {
     await tester.pump();
     expect(sync.recorded, isEmpty);
 
-    await goToPage(tester, '80');
-    await tester.pump();
-    expect(sync.recorded, [80]);
-    await goToPage(tester, '20');
-    await tester.pump();
-    // Turning backwards also records so the card follows the current page.
-    expect(sync.recorded, [80, 20]);
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 24));
+    expect(sync.recorded, isEmpty);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(sync.recorded, [1]);
+    await tester.pump(const Duration(seconds: 26));
   });
+
+  testWidgets(
+    'leaving a page before 25 seconds cancels and restarts the timer',
+    (tester) async {
+      final sync = _RecordingSync(preferences);
+      await tester.pumpWidget(reader(sync));
+      await tester.pump();
+
+      await goToPage(tester, '80');
+      await tester.pump(const Duration(seconds: 24));
+      expect(sync.recorded, isEmpty);
+
+      // Turning away before the 25-second mark never credits page 80.
+      await goToPage(tester, '20');
+      await tester.pump(const Duration(seconds: 24));
+      expect(sync.recorded, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(sync.recorded, [20]);
+      await tester.pump(const Duration(seconds: 26));
+    },
+  );
 }

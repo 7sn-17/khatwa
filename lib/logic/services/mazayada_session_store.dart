@@ -19,6 +19,7 @@ class MazayadaSession {
     required this.groupId,
     required this.startedAt,
     required this.pages,
+    this.firstPage = 0,
   });
 
   /// Decodes a stored session.
@@ -31,6 +32,7 @@ class MazayadaSession {
           for (final page in json['pages']! as List<dynamic>)
             (page as num).toInt(),
         ],
+        firstPage: (json['firstPage'] as num?)?.toInt() ?? 0,
       );
 
   /// Today's assignment the session belongs to.
@@ -42,8 +44,11 @@ class MazayadaSession {
   /// When the member started reading beyond the wird.
   final DateTime startedAt;
 
-  /// The pages the reader showed during the session, ascending and without
-  /// duplicates: a page that is read twice is still one page.
+  /// The page the member chose «مزايدة» on; pages below it are wird pages.
+  final int firstPage;
+
+  /// The pages that stayed on screen 25 seconds during the session, ascending
+  /// and without duplicates: a page read twice is still one page.
   final List<int> pages;
 
   /// How many pages the session holds so far.
@@ -58,6 +63,7 @@ class MazayadaSession {
       groupId: groupId,
       startedAt: startedAt,
       pages: <int>[...pages, page]..sort(),
+      firstPage: firstPage,
     );
   }
 
@@ -71,6 +77,7 @@ class MazayadaSession {
     'groupId': groupId,
     'startedAt': startedAt.toIso8601String(),
     'pages': pages,
+    'firstPage': firstPage,
   };
 }
 
@@ -192,6 +199,13 @@ class MazayadaSessionStore {
     ];
     await _preferences.setStringList(_pendingKey, raw);
   }
+
+  /// Removes one queued session by its idempotency key (after it synced).
+  Future<void> removePendingKey(String idempotencyKey) => writePending(
+    readPending()
+        .where((entry) => entry.idempotencyKey != idempotencyKey)
+        .toList(),
+  );
 
   /// Writes the queue back (the entries that are still waiting).
   Future<void> writePending(List<PendingMazayada> pending) =>

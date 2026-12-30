@@ -6,6 +6,7 @@ import 'package:khatwa/features/prayer/data/location_service.dart';
 import 'package:khatwa/features/prayer/data/prayer_store.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
+import 'package:khatwa/logic/services/offline_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
@@ -34,6 +35,9 @@ void prayerTravelCallbackDispatcher() {
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
       tz_data.initializeTimeZones();
+      if (task == offlineSyncTask) {
+        return await runOfflineSyncBackgroundTask();
+      }
       final prefs = await SharedPreferences.getInstance();
       final store = RepoPrayerStore(prefs);
       if (task == prayerTimezoneTask) {

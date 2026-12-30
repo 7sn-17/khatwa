@@ -1,3 +1,4 @@
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/adhkar_stats.dart';
 import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
@@ -5,6 +6,10 @@ import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
 import 'package:khatwa/data/repositories/points_repository.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
+import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'points_provider.g.dart';
@@ -24,8 +29,34 @@ PointsRepository pointsRepository(Ref ref) => PointsRepository();
 /// with `completeBid` (in the same press when a bid is pending), and whichever
 /// write lands invalidates this, so the row and every badge are the server's.
 @riverpod
-Future<List<GroupBid>> groupBids(Ref ref, String groupId) =>
-    ref.watch(pointsRepositoryProvider).fetchGroupBids(groupId);
+Future<List<GroupBid>> groupBids(Ref ref, String groupId) async {
+  ref.watch(offlineRevisionProvider);
+  final cache = GroupDayStore(ref.watch(sharedPreferencesProvider));
+  final engine = ref.watch(offlineSyncProvider);
+  final user = ref.watch(accountUserProvider);
+  final offline = ref.watch(connectivityProvider) == false;
+  List<GroupBid> rows;
+  if (offline) {
+    final cached = cache.readGroupBids(groupId) ?? const <GroupBid>[];
+    rows = cached;
+  } else {
+    try {
+      rows = await ref.watch(pointsRepositoryProvider).fetchGroupBids(groupId);
+      await cache.writeGroupBids(groupId, rows);
+    } on Object {
+      final cached = cache.readGroupBids(groupId);
+      if (cached == null) rethrow;
+      rows = cached;
+    }
+  }
+  return engine.applyBidOverlay(
+    groupId,
+    rows,
+    userId: user?.id ?? '',
+    displayName: user?.name ?? '',
+    avatarUrl: user?.avatarUrl,
+  );
+}
 
 /// The caller's own lifetime totals (points and pages read) — one small read.
 ///

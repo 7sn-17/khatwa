@@ -685,10 +685,10 @@
   "rankingHelpPointOrder": "كنت من أول ثلاثة أنهوا في مجموعتك",
   "rankingHelpPointOrderValue": "+٣ ثم +٢ ثم +١",
   "rankingHelpPointMazayada": "كل صفحة زايدت بها بعد وردك",
-  "rankingHelpPointMazayadaValue": "نقطة لكل صفحة، حتى ٣٠ صفحة",
+  "rankingHelpPointMazayadaValue": "نقطة لكل صفحة، بلا سقف",
   "rankingHelpPointBacklog": "صفحات المتأخرات",
   "rankingHelpPointBacklogValue": "تُحسب في ترتيب الصفحات فقط، بلا نقاط",
-  "rankingHelpPointsTotal": "لا سقف ثابت: ٩٥ نقطة أساسية + نقاط السلسلة + المكافآت.",
+  "rankingHelpPointsTotal": "لا سقف للمزايدة: ٦٥ نقطة للورد والأذكار + نقاط المزايدة + السلسلة + المكافآت.",
   "rankingHelpPointsNote": "الأوسمة والختمات إنجازٌ لا نقاط: الختمة تُحتسب في ترتيبها وحده.",
   "rankingHelpBoardsTitle": "الترتيبات الخمسة",
   "rankingHelpTieTitle": "عند التساوي",
@@ -1005,7 +1005,7 @@
   "wirdNotificationsSub": "6 صباحًا، وتذكير العصر، وتحذير 10 مساءً",
   "appSection": "التطبيق",
   "offlineTitle": "لا يوجد اتصال بالإنترنت",
-  "offlineBody": "بعض الأزرار والمزايا لن تعمل حتى يعود الاتصال.",
+  "offlineBody": "كل ما تفعله محفوظ على جهازك وسيُزامن تلقائياً عند عودة الاتصال.",
   "appUpdates": "تحديثات التطبيق",
   "appUpdatesSub": "اضغط للتحقق من أحدث إصدار",
   "updateNewBadge": "جديد",
@@ -3299,7 +3299,7 @@
   "adminAdjustTargetsTitle": "الأهداف الجديدة",
   "adminAdjustDaysTitle": "اختيار الأيام",
   "adminAdjustTotalsTitle": "الإجمالي والتوزيع",
-  "adminAdjustReasonTitle": "سبب التعديل",
+  "adminAdjustReasonTitle": "سبب التعديل (اختياري)",
   "adminAdjustSummaryLine": "ملخص العملية",
   "adminAdjustNoDaysHint": "اختر يوماً من القائمة أو أضف يوماً آخر.",
   "adminAdjustRemoveDay": "حذف اليوم",
@@ -3352,7 +3352,7 @@
   "adjustAutoPoints": "خصم النقاط المرتبطة بالصفحات تلقائياً",
   "adjustAutoPointsHint": "عند خفض الصفحات تُحذف أحدث الصفحات وتُعاد النقاط تلقائياً؛ أطفئ الخيار لتعديل الصفحات فقط أو تحديد النقاط يدوياً.",
   "adjustPointsAutoHint": "تُحسب النقاط تلقائياً بعد خصم الصفحات.",
-  "adjustReasonHint": "سبب التعديل (مطلوب)",
+  "adjustReasonHint": "سبب التعديل (اختياري)",
   "adjustNotAllowed": "لا يمكنك تعديل هذا العضو.",
   "adjustInvalidTarget": "أدخل أرقاماً صحيحة غير سالبة.",
   "adjustInsufficientPages": "لا توجد صفحات كافية للخصم.",
@@ -3562,16 +3562,16 @@
   "rankEmptyInvitations": "لم يدعُ أحد بعد — كن أنت أول من يدعو.",
   "rankingHelpTabPoints": "النقاط",
   "rankingHelpTabBoards": "التصنيفات",
-  "rankingHelpMaxDaily": "٩٥+",
-  "rankingHelpMaxDailyLabel": "نقاط أساسية يومياً + السلسلة",
+  "rankingHelpMaxDaily": "∞",
+  "rankingHelpMaxDailyLabel": "نقاط المزايدة بلا سقف",
   "rankingHelpWirdTitle": "الورد",
   "rankingHelpWirdCap": "حتى ٤٠",
   "rankingHelpWirdPage": "كل صفحة من ورد اليوم",
   "rankingHelpWirdPageValue": "نقطتان لكل صفحة، حتى ٢٠ صفحة",
   "rankingHelpExtraTitle": "قراءة زائدة",
-  "rankingHelpExtraCap": "حتى ٣٠",
+  "rankingHelpExtraCap": "بلا سقف",
   "rankingHelpExtraPage": "كل صفحة فوق الورد",
-  "rankingHelpExtraPageValue": "نقطة واحدة لكل صفحة، حتى ٣٠ صفحة",
+  "rankingHelpExtraPageValue": "نقطة واحدة لكل صفحة، بلا سقف",
   "rankingHelpAdhkarTitle": "الأذكار",
   "rankingHelpAdhkarCap": "حتى ٢٥",
   "rankingHelpAdhkarMorning": "أذكار الصباح",
@@ -3593,12 +3593,12 @@
   "rankingHelpFairPage": "احتساب الصفحات عند إتمام الورد",
   "rankingHelpFairPageValue": "بلا مؤقّت قراءة",
   "rankingHelpFairOnce": "لا تكرار",
-  "rankingHelpFairOnceValue": "الصفحة تُحسب مرة واحدة يومياً حتى لو تعددت المجموعات، بحد أقصى ٦٠ صفحة",
+  "rankingHelpFairOnceValue": "الصفحة تُحسب مرة واحدة يومياً حتى لو تعددت المجموعات، بلا حد يومي.",
   "rankingHelpFairFreeze": "يوم التجميد",
   "rankingHelpFairFreezeValue": "يحمي السلسلة تلقائياً عند الغياب، مع خصم ١٠ نقاط",
   "rankingHelpFairTie": "عند التعادل",
   "rankingHelpFairTieValue": "الأكثر أيام نشاطاً، ثم الأكثر صفحات",
-  "rankingHelpPagesDetail": "كل الصفحات المحتسبة في الفترة، بما فيها المتأخرات، بحد أقصى ٦٠ صفحة يومياً",
+  "rankingHelpPagesDetail": "كل الصفحات المحتسبة في الفترة، بما فيها المتأخرات، بلا حد يومي",
   "rankingHelpPointsDetail": "الورد والزيادة والأذكار والسلسلة والمكافآت",
   "rankingHelpKhatmahsNewDetail": "الختمات المكتملة",
   "rankingHelpStreakNewDetail": "أيام الورد المتتالية",
@@ -3780,4 +3780,57 @@
   ,"profileGroupLabel": "المجموعة"
   ,"adminDashJoinedAt": "انضم في {date}"
   ,"@adminDashJoinedAt": {"placeholders":{"date":{"type":"String"}}}
+  ,"bidIncreaseTo": "زيادة إلى {pages} صفحات"
+  ,"@bidIncreaseTo": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidDecreaseTo": "إنقاص إلى {pages} صفحات"
+  ,"@bidDecreaseTo": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidNoChange": "لم يتغير عدد الصفحات"
+  ,"bidActiveSummary": "أنت مزايد بـ {pages} صفحات — من الصفحة {from} إلى {to}"
+  ,"@bidActiveSummary": {"placeholders":{"pages":{"type":"int"},"from":{"type":"int"},"to":{"type":"int"}}}
+  ,"bidCompletedSummary": "أنهيت مزايدتك اليوم ({pages} صفحات)"
+  ,"@bidCompletedSummary": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidRangeFromTo": "من الصفحة {from} إلى الصفحة {to}"
+  ,"@bidRangeFromTo": {"placeholders":{"from":{"type":"int"},"to":{"type":"int"}}}
+  ,"bidNewSession": "جلسة مزايدة جديدة"
+  ,"bidCurrent": "الحالي: {pages} صفحات"
+  ,"@bidCurrent": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidAfter": "بعد التأكيد: {pages} صفحات"
+  ,"@bidAfter": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidDeltaIncrease": "زيادة {count} صفحات"
+  ,"@bidDeltaIncrease": {"placeholders":{"count":{"type":"int"}}}
+  ,"bidDeltaDecrease": "إنقاص {count} صفحات"
+  ,"@bidDeltaDecrease": {"placeholders":{"count":{"type":"int"}}}
+  ,"bidSavedOffline": "حُفظت مزايدتك على جهازك وستُزامن عند عودة الاتصال."
+  ,"bidCancelSavedOffline": "أُلغيت مزايدتك وسيُزامن الإلغاء عند عودة الاتصال."
+  ,"bidFinishSavedOffline": "حُفظ إنهاء مزايدتك وسيُزامن تلقائياً عند عودة الاتصال."
+  ,"bidCancelling": "جارٍ الإلغاء…"
+  ,"bidFinishing": "جارٍ الإنهاء…"
+  ,"offlineTodayTitle": "لا يوجد اتصال بالإنترنت"
+  ,"offlineTodayBody": "أنت دون اتصال الآن، وكل ما تفعله محفوظ على جهازك وسيُزامن تلقائياً عند عودة الاتصال."
+  ,"offlineTodayWird": "وردك اليوم: من الصفحة {from} إلى الصفحة {to}"
+  ,"@offlineTodayWird": {"placeholders":{"from":{"type":"int"},"to":{"type":"int"}}}
+  ,"offlineTodayNoWird": "لم يُحفظ ورد اليوم على هذا الجهاز بعد."
+  ,"offlineTodayAvailable": "يمكنك الآن قراءة المصحف، والأذكار، ومواقيت الصلاة."
+  ,"offlineOpenMushaf": "المصحف"
+  ,"offlineOpenAdhkar": "الأذكار"
+  ,"offlineOpenPrayer": "مواقيت الصلاة"
+  ,"offlinePendingSaved": "توجد تغييرات محفوظة على جهازك، وستُزامن تلقائياً عند عودة الاتصال."
+  ,"offlineWeakTitle": "الاتصال ضعيف"
+  ,"offlineWeakBody": "ما زلنا نحمّل بياناتك…"
+  ,"offlineReconnected": "عاد الاتصال، وجارٍ مزامنة تغييراتك المحفوظة."
+  ,"offlineSyncDone": "تمت مزامنة تغييراتك المحفوظة."
+  ,"adminAdjustReadingPageHelper": "آخر صفحة قرأها العضو؛ يبدأ ورد الغد من الصفحة التي تليها. اتركه كما هو إن لم ترد تغييره."
+  ,"adminAdjustAfterTitle": "الحالة بعد التعديل"
+  ,"adminAdjustResultTitle": "تم التعديل بنجاح"
+  ,"adminAdjustResultPoints": "النقاط: {before} ← {after}"
+  ,"@adminAdjustResultPoints": {"placeholders":{"before":{"type":"int"},"after":{"type":"int"}}}
+  ,"adminAdjustResultPages": "الصفحات: {before} ← {after}"
+  ,"@adminAdjustResultPages": {"placeholders":{"before":{"type":"int"},"after":{"type":"int"}}}
+  ,"adminAdjustResultPointer": "مكان القراءة: {before} ← {after}"
+  ,"@adminAdjustResultPointer": {"placeholders":{"before":{"type":"int"},"after":{"type":"int"}}}
+  ,"adminAdjustResultNextPage": "يبدأ ورد الغد من الصفحة {page}"
+  ,"@adminAdjustResultNextPage": {"placeholders":{"page":{"type":"int"}}}
+  ,"adminAdjustAutoPointsAfter": "تُحسب نقاط الورد والمزايدة تلقائياً على السيرفر"
+  ,"adminAdjustNextPageShort": "التالي: صفحة {page}"
+  ,"@adminAdjustNextPageShort": {"placeholders":{"page":{"type":"int"}}}
 }

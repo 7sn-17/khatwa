@@ -17,6 +17,7 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
 import 'package:khatwa/logic/services/khatmah_celebration_store.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
@@ -405,7 +406,13 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
         ?.id;
     if (assignmentId == null) return;
     try {
-      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
+      final result = await ref
+          .read(offlineSyncProvider)
+          .completeMazayada(
+            assignmentId: assignmentId,
+            groupId: widget.group.id,
+          );
+      if (result.queued) return;
       // The bid's points are in the ledger now: today's total, the boards and
       // the member's own totals all move (see KhatwaInvalidation).
       KhatwaInvalidation.afterPoints(ref.invalidate, groupId: widget.group.id);
@@ -514,11 +521,17 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     if (assignmentId == null) return;
     final l10n = AppLocalizations.of(context);
     setState(() => _finishingBid = true);
+    var queuedFinish = false;
     try {
-      final confirmed = await ref
-          .read(pointsRepositoryProvider)
-          .completeMazayada(assignmentId);
-      if (confirmed == 0) {
+      final result = await ref
+          .read(offlineSyncProvider)
+          .completeMazayada(
+            assignmentId: assignmentId,
+            groupId: widget.group.id,
+          );
+      if (result.queued) {
+        queuedFinish = true;
+      } else if ((result.serverValue ?? 0) == 0) {
         // Nothing was open after all (a stale read): refresh, claim nothing.
         KhatwaInvalidation.afterPoints(
           ref.invalidate,
@@ -551,6 +564,10 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     KhatwaInvalidation.afterPoints(ref.invalidate, groupId: widget.group.id);
     if (!mounted) return;
     setState(() => _finishingBid = false);
+    if (queuedFinish) {
+      KhatwaToast.show(context, title: l10n.bidFinishSavedOffline);
+      return;
+    }
     _showFx(
       _FxData(
         icon: LucideIcons.gavel,

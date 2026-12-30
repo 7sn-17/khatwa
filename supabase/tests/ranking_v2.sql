@@ -281,8 +281,8 @@ begin
     coalesce(x, 0) = 0 and coalesce(y, 0) = 0,
     format('points=%s adhkar=%s', x, y));
 
-  -- Component caps: 40 wird + 30 extra + 25 adhkar + unlimited streak
-  -- (ceil sqrt 12 = 4 here), counted pages capped at 60.
+  -- Component caps: 40 wird + uncapped extra + 25 adhkar + unlimited streak
+  -- (ceil sqrt 12 = 4 here); every counted page is counted (no 60/day cap).
   insert into public.daily_assignments (
     id, group_id, user_id, assignment_date, start_page, end_page,
     due_start_page, due_end_page, status, completed_at
@@ -295,7 +295,7 @@ begin
     assignment_id, user_id, group_id, day, extra_pages,
     bid_start_page, bid_end_page, status, completed_at
   )
-  select a.id, ud, g, d6, 40, 21, 60, 'completed',
+  select a.id, ud, g, d6, 60, 21, 80, 'completed',
     (d6 + time '14:00') at time zone 'Asia/Damascus'
   from public.daily_assignments a
   where a.group_id = g and a.user_id = ud and a.assignment_date = d6;
@@ -305,7 +305,7 @@ begin
   select ud, d6, p, g,
     ((d6 + time '09:50') at time zone 'Asia/Damascus'),
     ((d6 + time '09:51') at time zone 'Asia/Damascus')
-  from generate_series(1, 60) p;
+  from generate_series(1, 80) p;
   insert into public.adhkar_item_completions (
     user_id, day, category, item_id, repeat_count, total_items,
     started_at, completed_at
@@ -333,8 +333,8 @@ begin
     into x, y, z, w, v1, v2
   from public.global_points_days where user_id = ud and day = d6;
   insert into t_check (name, ok, detail)
-  values ('2.6 component caps and counted pages cap at 60',
-    x = 99 and y = 60 and z = 40 and w = 30 and v1 = 25 and v2 = 4,
+  values ('2.6 wird/adhkar caps stay; mazayada points and pages are uncapped',
+    x = 129 and y = 80 and z = 40 and w = 60 and v1 = 25 and v2 = 4,
     format('points=%s pages=%s wird=%s extra=%s adhkar=%s streak=%s',
       x, y, z, w, v1, v2));
 

@@ -26,6 +26,12 @@ class Connectivity extends _$Connectivity {
   @override
   bool? build() => null;
 
+  /// Called when an action failed with a connection error: that is confirmed
+  /// evidence of being offline, even before the next periodic probe.
+  void markOffline() {
+    state = false;
+  }
+
   /// Probes once and stores the answer.
   ///
   /// Any failure — a timeout, an empty answer, a lookup error — is "offline",

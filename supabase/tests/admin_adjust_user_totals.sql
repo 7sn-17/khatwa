@@ -243,13 +243,13 @@ begin
   -- 10. Validation errors and rollback.
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
-  begin
-    perform public.admin_adjust_user_totals(um, 'ه', 1, null, false);
-    err := null;
-  exception when others then err := SQLERRM; end;
+  res := public.admin_adjust_user_totals(um, '', null, 16, false);
+  err := null;
+  perform public.admin_adjust_user_totals(um, 'استرجاع', null, 15, false);
   insert into t_check (name, ok, detail)
-  values ('10.1 a short reason is refused', err = 'reason_required',
-    coalesce(err, 'no error'));
+  values ('10.1 an empty reason is accepted as optional',
+    err is null and (res ->> 'points_after')::bigint = 16,
+    coalesce(res::text, 'null'));
 
   begin
     perform public.admin_adjust_user_totals(um, 'قيمة سالبة', -1, null, false);

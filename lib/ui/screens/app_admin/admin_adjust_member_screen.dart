@@ -6,6 +6,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
+import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/member_profile_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
@@ -99,9 +100,10 @@ class _AdminAdjustMemberScreenState
   final TextEditingController _totalPages = TextEditingController();
   final TextEditingController _totalPoints = TextEditingController();
   final TextEditingController _reason = TextEditingController();
+  late final TextEditingController _readingPage = TextEditingController(
+    text: (widget.currentPointer ?? 0).toString(),
+  );
   final List<_DayEntry> _days = <_DayEntry>[];
-
-  static const int minReasonChars = 5;
 
   @override
   void initState() {
@@ -111,6 +113,7 @@ class _AdminAdjustMemberScreenState
     _totalPages.addListener(_changed);
     _totalPoints.addListener(_changed);
     _reason.addListener(_changed);
+    _readingPage.addListener(_changed);
   }
 
   void _changed() {
@@ -134,6 +137,9 @@ class _AdminAdjustMemberScreenState
     _reason
       ..removeListener(_changed)
       ..dispose();
+    _readingPage
+      ..removeListener(_changed)
+      ..dispose();
     for (final d in _days) {
       d.dispose();
     }
@@ -154,8 +160,6 @@ class _AdminAdjustMemberScreenState
   }
 
   bool get _autoActive => _autoPoints && _pagesReduction;
-
-  bool get _reasonOk => _reason.text.trim().length >= minReasonChars;
 
   void _selectMode(_AdjustMode mode) {
     if (_busy) return;
@@ -229,11 +233,15 @@ class _AdminAdjustMemberScreenState
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     final reason = _reason.text.trim();
-    if (!_reasonOk) {
-      setState(() => _error = l10n.resetReasonTooShort);
+    final readingRaw = _readingPage.text.trim();
+    final readingValue = readingRaw.isEmpty ? null : int.tryParse(readingRaw);
+    if (readingRaw.isNotEmpty &&
+        (readingValue == null || readingValue < 0 || readingValue > 604)) {
+      setState(() => _error = l10n.adjustInvalidTarget);
       return;
     }
-
+    final pointerChanged =
+        (readingValue ?? widget.currentPointer) != widget.currentPointer;
     var increase = false;
     int? pagesTarget;
     int? pointsTarget;
@@ -255,16 +263,12 @@ class _AdminAdjustMemberScreenState
       pointsTarget = autoPoints
           ? null
           : (pointsValue == widget.currentPoints ? null : pointsValue);
-      if (pagesTarget == null && pointsTarget == null) {
+      if (pagesTarget == null && pointsTarget == null && !pointerChanged) {
         setState(() => _error = l10n.adjustNothingChanged);
         return;
       }
     } else {
       increase = true;
-      if (_days.isEmpty) {
-        setState(() => _error = l10n.adminAdjustNoDaysTotal);
-        return;
-      }
       final today = _dateOnly(DateTime.now());
       for (final d in _days) {
         if (d.day.isAfter(today)) {
@@ -286,7 +290,7 @@ class _AdminAdjustMemberScreenState
           'points': ptVal,
         });
       }
-      if (dayMaps.isEmpty) {
+      if (dayMaps.isEmpty && !pointerChanged) {
         setState(() => _error = l10n.adminAdjustNoDaysTotal);
         return;
       }
@@ -316,6 +320,7 @@ class _AdminAdjustMemberScreenState
     });
 
     String? refusal;
+    Map<String, Object?>? result;
     try {
       if (widget.onSubmit != null) {
         refusal = await widget.onSubmit!(
@@ -328,19 +333,21 @@ class _AdminAdjustMemberScreenState
         );
       } else {
         final repo = ref.read(reportsRepositoryProvider);
-        if (increase) {
-          await repo.adjustMemberDays(
+        if (increase && dayMaps.isNotEmpty) {
+          result = await repo.adjustMemberDays(
             userId: widget.userId,
             reason: reason,
             days: dayMaps,
+            readingPage: readingValue,
           );
         } else {
-          await repo.adjustMemberTotals(
+          result = await repo.adjustMemberTotals(
             userId: widget.userId,
             pagesTarget: pagesTarget,
             pointsTarget: pointsTarget,
             autoPoints: autoPoints,
             reason: reason,
+            readingPage: readingValue,
           );
         }
       }
@@ -370,9 +377,97 @@ class _AdminAdjustMemberScreenState
     if (widget.groupId != null) {
       ref.invalidate(appAdminGroupMembersProvider(widget.groupId!));
     }
+    KhatwaInvalidation.afterPoints(ref.invalidate, groupId: widget.groupId);
     widget.onDone?.call();
-    KhatwaToast.show(context, title: l10n.adjustSaved, type: ToastType.success);
+    if (result == null) {
+      KhatwaToast.show(
+        context,
+        title: l10n.adjustSaved,
+        type: ToastType.success,
+      );
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() => _busy = false);
+    await _showResult(l10n, result);
+    if (!mounted) return;
     Navigator.of(context).pop(true);
+  }
+
+  Future<void> _showResult(
+    AppLocalizations l10n,
+    Map<String, Object?> result,
+  ) async {
+    int? number(String key) => (result[key] as num?)?.toInt();
+    final lines = <String>[];
+    if (number('points_before') != null && number('points_after') != null) {
+      lines.add(
+        l10n.adminAdjustResultPoints(
+          number('points_before')!,
+          number('points_after')!,
+        ),
+      );
+    }
+    if (number('pages_before') != null && number('pages_after') != null) {
+      lines.add(
+        l10n.adminAdjustResultPages(
+          number('pages_before')!,
+          number('pages_after')!,
+        ),
+      );
+    }
+    if (number('reading_page_before') != null &&
+        number('reading_page_after') != null) {
+      lines.add(
+        l10n.adminAdjustResultPointer(
+          number('reading_page_before')!,
+          number('reading_page_after')!,
+        ),
+      );
+    }
+    final nextPage = number('next_page_after');
+    if (nextPage != null) {
+      lines.add(l10n.adminAdjustResultNextPage(nextPage));
+    }
+    final t = KhatwaTokens.of(context);
+    await showKhatwaDialog<void>(
+      context,
+      barrierDismissible: false,
+      barrierLabel: l10n.close,
+      builder: (dialogContext) => KhatwaDialogCard(
+        icon: Lu.circleCheck,
+        title: l10n.adminAdjustResultTitle,
+        closeLabel: l10n.done,
+        onClose: () => Navigator.of(dialogContext).maybePop(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final line in lines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  line,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 13.5,
+                    height: 1.6,
+                    fontWeight: FontWeight.w700,
+                    color: t.ink,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 6),
+            KhatwaButton(
+              label: l10n.done,
+              expand: true,
+              onPressed: () => Navigator.of(dialogContext).maybePop(),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   String _errorText(AppLocalizations l10n, String message) {
@@ -499,6 +594,10 @@ class _AdminAdjustMemberScreenState
                       _decreaseForm(l10n, t)
                     else
                       _increaseForm(l10n, t),
+                    const SizedBox(height: 14),
+                    _readingPageCard(l10n, t),
+                    const SizedBox(height: 14),
+                    _afterPreviewCard(l10n, t),
                     const SizedBox(height: 14),
                     _reasonCard(l10n, t),
                     if (_error != null) ...<Widget>[
@@ -1194,6 +1293,144 @@ class _AdminAdjustMemberScreenState
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _readingPageCard(AppLocalizations l10n, KhatwaTokens t) {
+    final parsed = _parse(_readingPage);
+    final next = parsed != null && parsed >= 0 && parsed < 604
+        ? parsed + 1
+        : null;
+    return KhatwaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _sectionHeader(t, l10n.adminAdjustCurrentPointer, icon: Lu.users),
+          const SizedBox(height: 10),
+          TextField(
+            key: const ValueKey('adjust-reading-page-field'),
+            controller: _readingPage,
+            maxLength: 3,
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            inputFormatters: <TextInputFormatter>[
+              FilteringTextInputFormatter.digitsOnly,
+            ],
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 14,
+              color: t.ink,
+            ),
+            decoration: _fieldDecoration(
+              t,
+              label: l10n.adminAdjustCurrentPointer,
+              helper: l10n.adminAdjustReadingPageHelper,
+            ),
+          ),
+          if (next != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                l10n.adminAdjustNextPageShort(next),
+                key: const ValueKey('adjust-next-page'),
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: t.pri,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _afterPreviewCard(AppLocalizations l10n, KhatwaTokens t) {
+    final pointer = _parse(_readingPage);
+    final safePointer = pointer != null && pointer >= 0 && pointer <= 604
+        ? pointer
+        : (widget.currentPointer ?? 0);
+    int afterPages;
+    int? afterPoints;
+    if (_mode == _AdjustMode.decrease) {
+      final p = _parse(_pages);
+      afterPages = p == null ? widget.currentPages : p.clamp(0, 999999999);
+      final pt = _parse(_points);
+      afterPoints = _autoActive
+          ? null
+          : (pt == null ? widget.currentPoints : pt.clamp(0, 999999999));
+    } else {
+      afterPages = widget.currentPages + _sumPages;
+      afterPoints = widget.currentPoints + _sumPoints;
+    }
+    Widget row(String label, String value, {bool accent = false}) => Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12.5,
+                color: t.muted,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: accent ? t.pri : t.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      key: const ValueKey('adjust-after-preview'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: t.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _sectionHeader(t, l10n.adminAdjustAfterTitle, icon: Lu.circleCheck),
+          const SizedBox(height: 10),
+          row(
+            l10n.adminAdjustCurrentPages,
+            '${widget.currentPages} ← $afterPages',
+          ),
+          row(
+            l10n.adminAdjustCurrentPoints,
+            afterPoints == null
+                ? l10n.adminAdjustAutoPointsAfter
+                : '${widget.currentPoints} ← $afterPoints',
+          ),
+          row(
+            l10n.adminAdjustCurrentPointer,
+            '${widget.currentPointer ?? 0} ← $safePointer',
+            accent: true,
+          ),
+          if (safePointer < 604)
+            Text(
+              l10n.adminAdjustNextPageShort(safePointer + 1),
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: t.pri,
+              ),
+            ),
         ],
       ),
     );

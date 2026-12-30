@@ -100,6 +100,34 @@ abstract final class KhatwaInvalidation {
     if (includeWird) _inv(invalidate, todayWirdProvider(groupId));
   }
 
+  /// After reconnecting / syncing offline actions: every dynamic surface is
+  /// re-read so stale offline numbers never stay on screen.
+  static void afterReconnect(Invalidate invalidate) {
+    _inv(invalidate, myTotalsProvider);
+    _inv(invalidate, myStatsProvider);
+    _inv(invalidate, myAdhkarStatsProvider);
+    _inv(invalidate, myFreezeProvider);
+    _inv(invalidate, completedKhatmahsProvider);
+    _inv(invalidate, globalLeaderboardProvider);
+    _inv(invalidate, myGlobalRankProvider);
+    _inv(invalidate, rankingBoardProvider);
+    _inv(invalidate, badgeStatsProvider);
+    _inv(invalidate, pointsSourcesProvider);
+    _inv(invalidate, pointsSourcesTodayProvider);
+    _inv(invalidate, badgeCelebrationsProvider);
+    _inv(invalidate, memberProfileProvider);
+    _inv(invalidate, myGroupsProvider);
+    _inv(invalidate, groupsTodayProvider);
+    _inv(invalidate, groupBidsProvider);
+    _inv(invalidate, groupDayProvider);
+    _inv(invalidate, weekSummaryProvider);
+    _inv(invalidate, todayWirdProvider);
+    _inv(invalidate, groupLeaderboardProvider);
+    _inv(invalidate, groupProvider);
+    _inv(invalidate, unreadNotificationsProvider);
+    _inv(invalidate, myNotificationsProvider);
+  }
+
   /// After the member's own name or photo changed.
   ///
   /// The Profile card is not the only place the member is drawn: the Today

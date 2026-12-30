@@ -112,10 +112,12 @@ class PointsRepository {
   Future<void> placeBid({
     required String assignmentId,
     required int extraPages,
+    DateTime? clientTime,
   }) async {
     await _rpc('place_bid', <String, Object?>{
       'p_assignment': assignmentId,
       'p_extra_pages': extraPages,
+      'p_client_time': clientTime?.toUtc().toIso8601String(),
     });
   }
 
@@ -125,9 +127,13 @@ class PointsRepository {
   /// claims exactly what it confirmed.
   ///
   /// Idempotent: a second call has nothing to confirm and answers 0.
-  Future<int> completeMazayada(String assignmentId) async {
+  Future<int> completeMazayada(
+    String assignmentId, {
+    DateTime? clientTime,
+  }) async {
     final data = await _rpc('complete_mazayada', <String, Object?>{
       'p_assignment': assignmentId,
+      'p_client_time': clientTime?.toUtc().toIso8601String(),
     });
     return (data as num?)?.toInt() ?? 0;
   }
@@ -171,9 +177,12 @@ class PointsRepository {
     }
   }
 
-  /// Cancels the caller's own bid (only while the wird is unfinished, today).
-  Future<void> cancelBid(String bidId) async {
-    await _rpc('cancel_bid', <String, Object?>{'p_bid': bidId});
+  /// Cancels the caller's own bid (only while it is still open, today).
+  Future<void> cancelBid(String bidId, {DateTime? clientTime}) async {
+    await _rpc('cancel_bid', <String, Object?>{
+      'p_bid': bidId,
+      'p_client_time': clientTime?.toUtc().toIso8601String(),
+    });
   }
 
   /// The caller's own lifetime totals — points and pages read (one small read).

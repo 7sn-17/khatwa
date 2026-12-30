@@ -255,6 +255,38 @@ class UiBidder {
   final BidStatus status;
 }
 
+/// The caller's own mazayada today, shaped for the bid sheet.
+class MyBidView {
+  const MyBidView({
+    required this.id,
+    required this.pages,
+    required this.counted,
+    required this.pending,
+    required this.startPage,
+    this.endPage,
+    this.activeBidId,
+    this.activePages = 0,
+    this.activeStartPage,
+    this.activeEndPage,
+  });
+
+  final String id;
+  final String? activeBidId;
+  final int pages;
+  final int counted;
+  final int pending;
+  final int startPage;
+  final int? endPage;
+  final int activePages;
+  final int? activeStartPage;
+  final int? activeEndPage;
+
+  bool get hasActive => activePages > 0;
+  bool get hasCompleted => counted > 0;
+  int get nextSessionStart =>
+      ((endPage ?? startPage) < 604 ? (endPage ?? startPage) + 1 : 604);
+}
+
 class UiRankingEntry {
   const UiRankingEntry({
     required this.rank,

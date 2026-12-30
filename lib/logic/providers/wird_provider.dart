@@ -10,6 +10,7 @@ import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:khatwa/logic/services/pending_completions_store.dart';
@@ -171,6 +172,14 @@ class TodayWird extends _$TodayWird {
         endPage: assignment.endPage,
       );
       await store.add(entry);
+      await ref
+          .read(offlineSyncProvider)
+          .queueCompleteWird(
+            assignmentId: assignment.id,
+            groupId: groupId,
+            idempotencyKey: key,
+            clientTime: clientTime,
+          );
       state = AsyncData(WirdView(assignment: assignment, pending: entry));
       _remindersOnFinish(groupId);
     }
@@ -184,6 +193,9 @@ class TodayWird extends _$TodayWird {
     final pending = view.pending;
     if (pending != null) {
       await ref.read(pendingWirdStoreProvider).remove(pending.assignmentId);
+      await ref
+          .read(offlineSyncProvider)
+          .removeQueuedCompleteWird(pending.assignmentId);
       state = AsyncData(WirdView(assignment: view.assignment));
       _remindersOnUndo(groupId);
       return;
@@ -191,7 +203,39 @@ class TodayWird extends _$TodayWird {
 
     final assignment = view.assignment;
     if (assignment == null) return;
-    final updated = await ref.read(wirdRepositoryProvider).undo(assignment.id);
+    final clientTime = DateTime.now();
+    DailyAssignment updated;
+    try {
+      updated = await ref
+          .read(wirdRepositoryProvider)
+          .undo(assignment.id, clientTime: clientTime);
+    } on WirdException {
+      rethrow;
+    } on Object {
+      // Offline undo: keep the real action timestamp, show the day open now,
+      // and let the ordered background queue send it with its real day.
+      await ref
+          .read(offlineSyncProvider)
+          .queueUndoWird(
+            assignmentId: assignment.id,
+            groupId: groupId,
+            clientTime: clientTime,
+          );
+      updated = assignment.copyWith(
+        status: AssignmentStatus.pending,
+        completedAt: null,
+      );
+      state = AsyncData(WirdView(assignment: updated));
+      await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
+      await _markDay(assignment.userId, DayStatus.pending);
+      KhatwaInvalidation.afterPoints(
+        ref.invalidate,
+        groupId: groupId,
+        includeWird: false,
+      );
+      _remindersOnUndo(groupId);
+      return;
+    }
     state = AsyncData(WirdView(assignment: updated));
     await ref.read(groupDayStoreProvider).writeAssignment(groupId, updated);
     await _markDay(assignment.userId, DayStatus.pending);
@@ -202,6 +246,18 @@ class TodayWird extends _$TodayWird {
       includeWird: false,
     );
     _remindersOnUndo(groupId);
+  }
+
+  /// Network-first reload for pull-to-refresh: the cached view is replaced as
+  /// soon as the server answers, never left stale behind a cache-first open.
+  Future<void> reload() async {
+    final view = await _load(
+      groupId,
+      ref.read(wirdRepositoryProvider),
+      ref.read(pendingWirdStoreProvider),
+      ref.read(groupDayStoreProvider),
+    );
+    if (!_disposed) state = AsyncData(view);
   }
 
   /// Patches the cached day view so the group screen is right even before the
@@ -288,6 +344,16 @@ class WeekSummary extends _$WeekSummary {
       return cached;
     }
     return await _load(groupId, repository, cache);
+  }
+
+  /// Network-first reload for pull-to-refresh.
+  Future<void> reload() async {
+    final days = await _load(
+      groupId,
+      ref.read(wirdRepositoryProvider),
+      ref.read(groupDayStoreProvider),
+    );
+    if (!_disposed) state = AsyncData(days);
   }
 
   Future<List<WeekDaySummary>> _load(

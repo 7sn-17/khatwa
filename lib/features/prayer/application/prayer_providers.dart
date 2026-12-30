@@ -8,6 +8,7 @@ import 'package:khatwa/features/prayer/data/prayer_store.dart';
 import 'package:khatwa/features/prayer/data/services.dart';
 import 'package:khatwa/features/prayer/data/travel_service.dart';
 import 'package:khatwa/features/prayer/data/widget_snapshot.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'prayer_providers.g.dart';
@@ -75,6 +76,7 @@ Future<void> prayerNotificationsBootstrap(Ref ref) async {
   final scheduler = ref.watch(prayerSchedulerProvider);
   await scheduler.init();
   await ref.watch(prayerTravelProvider).init();
+  await ref.read(offlineBootstrapProvider.future);
   // A member who already saved settings has prayer alarms armed on this
   // device. Re-arm them on the fresh heads-up channel at launch too, so an
   // existing install does not wait for the next visit to the prayer screen.

@@ -46,9 +46,15 @@ class WirdRepository {
     return _asAssignment(data);
   }
 
-  /// Cancels a finish; allowed the same day only (PRD §7.4).
-  Future<DailyAssignment> undo(String assignmentId) async {
-    final data = await _rpc('undo_wird', {'p_assignment': assignmentId});
+  /// Cancels a finish; online the same day only, offline-synced on its own day.
+  Future<DailyAssignment> undo(
+    String assignmentId, {
+    DateTime? clientTime,
+  }) async {
+    final data = await _rpc('undo_wird', <String, Object?>{
+      'p_assignment': assignmentId,
+      'p_client_time': clientTime?.toUtc().toIso8601String(),
+    });
     return _asAssignment(data);
   }
 

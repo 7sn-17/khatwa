@@ -192,33 +192,41 @@ class ReportsRepository {
   /// A null target leaves that dimension out of the request; the server
   /// interprets a pages reduction with [autoPoints] as remove-newest-pages and
   /// recompute, while explicit/additional values become durable adjustments.
-  Future<void> adjustMemberTotals({
+  Future<Map<String, Object?>> adjustMemberTotals({
     required String userId,
     required String reason,
     int? pagesTarget,
     int? pointsTarget,
     bool autoPoints = false,
-  }) => _rpc('admin_adjust_user_totals', <String, Object?>{
-    'p_user': userId,
-    'p_reason': reason,
-    'p_pages_target': pagesTarget,
-    'p_points_target': pointsTarget,
-    'p_auto_points': autoPoints,
-  });
+    int? readingPage,
+  }) async => _jsonMap(
+    await _rpc('admin_adjust_user_totals', <String, Object?>{
+      'p_user': userId,
+      'p_reason': reason,
+      'p_pages_target': pagesTarget,
+      'p_points_target': pointsTarget,
+      'p_auto_points': autoPoints,
+      'p_reading_page': readingPage,
+    }),
+  );
 
   /// Increases a member's pages/points distributed over chosen past/today days.
   ///
   /// Each entry is `{day: 'yyyy-MM-dd', pages: int, points: int}`. Future days
   /// are refused by the server; pages and points are independent.
-  Future<void> adjustMemberDays({
+  Future<Map<String, Object?>> adjustMemberDays({
     required String userId,
     required String reason,
     required List<Map<String, Object?>> days,
-  }) => _rpc('admin_adjust_member_days', <String, Object?>{
-    'p_user': userId,
-    'p_reason': reason,
-    'p_days': days,
-  });
+    int? readingPage,
+  }) async => _jsonMap(
+    await _rpc('admin_adjust_member_days', <String, Object?>{
+      'p_user': userId,
+      'p_reason': reason,
+      'p_days': days,
+      'p_reading_page': readingPage,
+    }),
+  );
 
   /// Resets the member's whole progress account-wide while preserving the
   /// account, group membership/roles, settings, bookmarks and badges.
@@ -253,6 +261,15 @@ class ReportsRepository {
       for (final row in rows)
         if (row is Map<String, Object?>) row,
     ];
+  }
+
+  /// A single jsonb object returned by an RPC (some gateways wrap it in a
+  /// one-element list).
+  static Map<String, Object?> _jsonMap(Object? data) {
+    final row = data is List ? (data.isEmpty ? null : data.first) : data;
+    if (row is Map<String, Object?>) return row;
+    if (row is Map) return Map<String, Object?>.from(row);
+    return const <String, Object?>{};
   }
 
   /// A single row.
