@@ -40,9 +40,9 @@ plus the refreshed harness.
     confirmation popup can name it.
 - **Backlog / current page:** joining a group ahead of the pointer creates the
   full contiguous assignment from the pointer to the group's current wird end
-  (no cap). Backlog/late pages count in the pages ranking but earn **no points**
-  (points use only today's due portion, or the member's own next pages when
-  ahead). `daily_assignments.current_page` (with `start_page` mirrored for
+  (no cap). Backlog/late pages count in the pages ranking and earn **1 point per two
+  backlog pages per day**; due points use only today's due portion (or the
+  member's own next pages when ahead). `daily_assignments.current_page` (with `start_page` mirrored for
   compatibility) follows the reader's current page **both ways**: every settled
   page turn records live immediately with its `shown_at`, the newest shown page
   wins (offline older events cannot resurrect an older number), and turning

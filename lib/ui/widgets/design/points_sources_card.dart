@@ -74,6 +74,12 @@ class PointsSourcesCard extends StatelessWidget {
         color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
       ),
       _SourcePart(
+        icon: LucideIcons.history,
+        label: l10n.pointsSourceBacklog,
+        value: sources.backlog,
+        color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
+      ),
+      _SourcePart(
         icon: LucideIcons.sunrise,
         label: l10n.pointsSourceMorning,
         value: sources.morning,

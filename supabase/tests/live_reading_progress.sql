@@ -62,8 +62,8 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   select current_page into cp from public.daily_assignments where id = a_id;
   insert into t_check (name, ok, detail)
-  values ('1.1 backlog pages count live, earn no points and move current page',
-    b and x = 2 and y = 0 and z = 0 and cp = 21,
+  values ('1.1 backlog pages count live, earn one point per two, move current page',
+    b and x = 2 and y = 0 and z = 1 and cp = 21,
     format('pages=%s wird_points=%s points=%s current=%s', x, y, z, cp));
 
   -- 2. A due page earns its 2 points immediately, before completion.
@@ -77,7 +77,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('2.1 a due page earns 2 points before completion',
-    b and x = 3 and y = 2 and z = 2,
+    b and x = 3 and y = 2 and z = 3,
     format('pages=%s wird_points=%s points=%s', x, y, z));
 
   -- 3. Re-reading the same page is idempotent.
@@ -104,7 +104,7 @@ begin
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
   values ('4.1 an extra page after the assignment counts on pages only',
-    b and x = 4 and z = 2, format('pages=%s points=%s', x, z));
+    b and x = 4 and z = 3, format('pages=%s points=%s', x, z));
 
   -- 5. Going back to a lower page keeps page 80 counted and counts 10 too.
   perform set_config('request.jwt.claims',
@@ -123,7 +123,7 @@ begin
     where group_id = g and user_id = ua;
   insert into t_check (name, ok, detail)
   values ('5.1 going back to page 10 never deletes page 80 and moves current page',
-    b and x = 5 and z = 2 and e = 2 and cp = 10 and ptr = 80,
+    b and x = 5 and z = 3 and e = 2 and cp = 10 and ptr = 80,
     format('pages=%s points=%s extra_rows=%s current=%s ptr=%s',
       x, z, e, cp, ptr));
 
@@ -150,8 +150,8 @@ begin
     into x, y, e, z
   from public.global_points_days where user_id = ua and day = today;
   insert into t_check (name, ok, detail)
-  values ('7.1 completion credits 51 assignment + 2 extra pages, due-only points',
-    x = 53 and y = 10 and e = 2 and z = 13,
+  values ('7.1 completion credits 51 assignment + 2 extra pages, due+backlog+extra points',
+    x = 53 and y = 10 and e = 2 and z = 36,
     format('pages=%s wird_points=%s extra_pages=%s points=%s',
       x, y, e, z));
 

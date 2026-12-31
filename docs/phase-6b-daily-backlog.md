@@ -1,8 +1,9 @@
 # Step: Phase 6b — the daily backlog (nobody is left behind)
 
-> **2026-12-28 update (one-group, device-test round):** backlog/late pages
-> count in the pages ranking but earn **no points** (due-only points) — the
-> owner-confirmed rule. A new joiner of a group ahead owes the full contiguous
+> **2026-12-28 update; points rule updated 2026-12-31:** backlog/late pages
+> count in the pages ranking and earn **1 point per two backlog pages per day**
+> (an odd page waits for a second backlog page the same day); due pages stay
+> 2/page. A new joiner of a group ahead owes the full contiguous
 > backlog from their personal pointer to the group's current wird end (no cap).
 > Live in-app reading records every settled page turn immediately, moves the
 > displayed start (`daily_assignments.current_page`, mirrored to `start_page`)

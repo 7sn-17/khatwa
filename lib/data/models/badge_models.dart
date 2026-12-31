@@ -120,6 +120,7 @@ class PointsSources {
     this.invitations = 0,
     this.adjustments = 0,
     this.losses = 0,
+    this.backlog = 0,
   });
 
   /// Decodes one row.
@@ -140,6 +141,7 @@ class PointsSources {
     invitations: (json['invitations'] as num?)?.toInt() ?? 0,
     adjustments: (json['adjustments'] as num?)?.toInt() ?? 0,
     losses: (json['losses'] as num?)?.toInt() ?? 0,
+    backlog: (json['backlog'] as num?)?.toInt() ?? 0,
   );
 
   /// Points from the daily wird.
@@ -174,4 +176,5 @@ class PointsSources {
   final int invitations;
   final int adjustments;
   final int losses;
+  final int backlog;
 }

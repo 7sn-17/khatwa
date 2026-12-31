@@ -79,7 +79,7 @@ Daily points (per member, once per day across all groups):
   accepted within 7 days on its real day. Damascus Fajr/Asr windows are computed
   server-side with the same MWL/majority method.
 - **Points sources:** `my_points_sources` and `my_points_sources_today` name
-  every source/deduction (wird, extra, morning/evening/sleep/after-prayer/waking
+  every source/deduction (wird, backlog, extra, morning/evening/sleep/after-prayer/waking
   adhkar, streak, weekly rewards, invitations, positive adjustments, losses) and
   its total equals the adjusted ranking day row exactly; legacy columns stay for
   old clients. `global_points_days` stores the adhkar breakdown per day.

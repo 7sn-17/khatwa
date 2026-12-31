@@ -686,8 +686,9 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   server-side (`ahead_of_group:USER:GROUP`) with a bidder exception; the
   unique partial index `group_members_one_active_per_user_idx` backs it. Joining
   a group ahead owes the full backlog from the pointer (no cap); backlog/late
-  pages count in the pages total/ranking but earn **no points** (due-only
-  points). The displayed backlog start (`daily_assignments.current_page`, with
+  pages count in the pages total/ranking and earn **1 point per two completed
+  backlog pages per day** (odd leftover waits for the same day; due points stay
+  due-only otherwise). The displayed backlog start (`daily_assignments.current_page`, with
   `start_page` mirrored for compatibility) follows the reader's current page
   **both ways** (turning backward moves it back; offline older shown_at never
   overwrites newer); the personal pointer (`user_progress.page_pointer` /

@@ -20,7 +20,7 @@
   when turning back), while extra points still follow the wird-done rule. A
   completed assignment credits its **full range** (backlog + today's due
   portion) for the pages board, counted once per member/day across groups, with
-  **no daily cap**; backlog/late pages earn no points (due-only points: 2/page
+  **no daily cap**; backlog/late pages earn 1 point per two pages per day (due-only points: 2/page
   up to 20, cap 40 — no completion bonus). Undo keeps live-read pages and drops
   completion-credited pages. Older completed catch-up days from
   2026-12-25 were repaired by the backlog backfill. A frozen day cannot be completed;
@@ -142,15 +142,15 @@ and ranking are refreshed by a pull. Nothing polls.
 ## What a page is worth (historical Stage D3 — superseded by Ranking V2/V3 above)
 
 > The formula below is kept as history. Days from 2026-12-25 use Ranking V2/V3
-> above; backlog/late pages count for pages only and earn no points.
+> above; backlog/late pages count for pages and earn 1 point per two backlog pages per day.
 
 `recompute_day_points` writes, for each member-day:
 
 - **10 points a page read** (an assignment's pages plus a bid's extra pages);
 - **+30** for finishing before 12:00 in Damascus;
 - **+50** for a bid completed that day;
-- Backlog/late pages count on the pages board but earn 0 points (due-only
-  points, owner-confirmed 2026-12-28).
+- Backlog/late pages count on the pages board and earn 1 point per two backlog
+  pages completed per day; due points stay 2/page.
 
 Being first is recorded (`finish_rank`) and shown; it is not scored. A finished
 khatmah is an achievement counted in `khatmah_members`, never points.
@@ -188,7 +188,7 @@ ranking, not to one board's chips. Its first version answered "which board is
 which" and stopped there, so the question the screen actually raises — «من أين
 جاءت هذه النقاط؟» — was left open (owner's report, 2026-12-15). It now opens
 with **the economy itself**, in the order a day happens — each due page of
-today's assignment (2 points per page including backlog, up to 20; no
+today's assignment (2 points per due page up to 20; backlog 1 point per two pages per day; no
 completion bonus), extra reading (1 point a page, uncapped),
 adhkar (10/10/5, cap 25), unlimited sublinear streak (`ceil(sqrt(days))`), and
 rewards (15 full week, 100 khatmah) — then the five boards

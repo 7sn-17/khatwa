@@ -96,7 +96,8 @@ void main() {
                 adhkar: 30,
                 streak: 10,
                 rewards: 18,
-                total: 103,
+                total: 107,
+                backlog: 4,
                 morning: 10,
                 evening: 10,
                 sleep: 5,
@@ -118,6 +119,7 @@ void main() {
     for (final label in <String>[
       l10n.pointsSourceWird,
       l10n.pointsSourceExtra,
+      l10n.pointsSourceBacklog,
       l10n.pointsSourceMorning,
       l10n.pointsSourceEvening,
       l10n.pointsSourceSleep,
@@ -130,7 +132,7 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    expect(find.text(l10n.pointsAmount(103)), findsOneWidget);
+    expect(find.text(l10n.pointsAmount(107)), findsOneWidget);
   });
 
   testWidgets('points source card switches between daily and all-time', (
