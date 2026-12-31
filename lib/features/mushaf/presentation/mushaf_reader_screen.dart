@@ -239,6 +239,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   /// A session is being recorded.
   bool _endingMazayada = false;
 
+  /// The member has turned/navigated at least once (so a late account reconcile
+  /// must not yank the page away from under them).
+  bool _userNavigated = false;
+
+  /// Guard for the exit path that saves the page and closes an open session.
+  bool _leavingReader = false;
+
   /// How far the current gesture has travelled along that axis.
   ///
   /// The pager itself never receives the gesture: the zoomable page above it
@@ -288,22 +295,28 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     WidgetsBinding.instance.addObserver(this);
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
-    // The member's own position first for plain reading (the tab, a
-    // mazayada, ordinary navigation). A wird session is different: the
-    // server's current page is its authority. The account-wide saved page can
-    // be stale (an old group or a page merely jumped to) and opening it inside
-    // a wide backlog used to record that far page live, erasing the backlog
-    // between the member's real page and the assignment end (owner's report,
-    // 2026-12-29). So a wird opens exactly on the caller's server page (with
-    // the range clamp below for a page outside it).
-    final saved = widget.resumeFromSaved && widget.wirdPages.isEmpty
-        ? ref.read(mushafReadingPositionProvider)
-        : null;
-    _page = clampMushafPage(saved ?? widget.initialPage);
-    if (widget.wirdPages.isNotEmpty) {
-      final first = widget.wirdPages.reduce((a, b) => a < b ? a : b);
-      final last = widget.wirdPages.reduce((a, b) => a > b ? a : b);
-      if (_page < first || _page > last) _page = first;
+    // One reading position for every entry point: the last page the member
+    // stopped on (wird, mazayada session, pledged bid, free reading) is the
+    // resume page. The caller's page is only the fallback for someone who has
+    // never read; explicit navigation (resumeFromSaved=false) still opens the
+    // exact page it names.
+    final position = ref.read(mushafReadingPositionProvider.notifier);
+    final saved = widget.resumeFromSaved ? position.cachedRecord() : null;
+    if (widget.resumeFromSaved) {
+      _page = resolveReaderStartPage(
+        savedPage: saved?.page,
+        savedAt: saved?.updatedAt,
+        fallbackPage: widget.initialPage,
+        wirdPages: widget.wirdPages,
+        now: DateTime.now(),
+      );
+    } else {
+      _page = clampMushafPage(widget.initialPage);
+      if (widget.wirdPages.isNotEmpty) {
+        final first = widget.wirdPages.reduce((a, b) => a < b ? a : b);
+        final last = widget.wirdPages.reduce((a, b) => a > b ? a : b);
+        if (_page < first || _page > last) _page = first;
+      }
     }
     // The run is seeded from **this device's** own mark for this wird, and from
     // nothing else: the account position is freely movable, so opening the
@@ -322,11 +335,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       _wirdReading.saw(_page);
     }
     _pages = PageController(initialPage: _page - 1);
-    if (widget.resumeFromSaved && saved == null && widget.wirdPages.isEmpty) {
-      // Nothing on this device (a fresh install, cleared data): the account
-      // may know the page, and it is the truth — follow it once it answers, so
-      // a new phone opens where the member really stopped, not page one. A
-      // wird never follows it: the server's assignment page is authoritative.
+    if (widget.resumeFromSaved) {
+      // The account may be newer than this device (a second phone, or a fresh
+      // install): follow it once it answers, as long as the member has not
+      // already started turning pages here.
       unawaited(_followAccountPosition());
     }
     _readingDirection = ref.read(readingDirectionControllerProvider);
@@ -338,6 +350,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // is swiped to: a first decode inside the turn is one more hitch in it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      unawaited(ref.read(recoverOpenMazayadaSessionsProvider.future));
       _scheduleLivePage(_page);
       // Let the route entrance finish before rasterising neighbours; warming
       // on the opening frame was competing with the page transition itself.
@@ -375,6 +388,24 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _warmDelay?.cancel();
     _warmTimer?.cancel();
     _warmGeneration++;
+    // Last-chance fallback for a route removed without the exit handler: keep
+    // the current page locally and close an open mazayada session.
+    try {
+      unawaited(
+        ref
+            .read(mushafReadingPositionProvider.notifier)
+            .saveNow(_page, waitForUpload: false),
+      );
+      final assignmentId = widget.assignmentId;
+      if (assignmentId != null) {
+        final provider = mazayadaSessionControllerProvider(assignmentId);
+        if (ref.read(provider) != null) {
+          unawaited(ref.read(provider.notifier).end());
+        }
+      }
+    } on Object {
+      // Best effort while the widget tree is going away.
+    }
     _transform
       ..removeListener(_onTransform)
       ..dispose();
@@ -385,15 +416,34 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
-      // Leaving the app must keep the page the member actually reached, even
-      // before the turn's settle callback has had a chance to finish.
-      unawaited(_remember(_page));
+      // Leaving the app saves the current page immediately and closes any
+      // open mazayada session so it cannot keep counting afterwards.
+      _cancelLivePage();
+      unawaited(
+        ref
+            .read(mushafReadingPositionProvider.notifier)
+            .saveNow(_page, waitForUpload: false),
+      );
+      unawaited(_closeMazayadaOnBackground());
+    } else if (state == AppLifecycleState.inactive) {
       _cancelLivePage();
     } else if (state == AppLifecycleState.resumed) {
       _scheduleLivePage(_page);
+    }
+  }
+
+  Future<void> _closeMazayadaOnBackground() async {
+    final assignmentId = widget.assignmentId;
+    if (assignmentId == null) return;
+    try {
+      final provider = mazayadaSessionControllerProvider(assignmentId);
+      if (ref.read(provider) != null) {
+        await ref.read(provider.notifier).end();
+      }
+    } on Object {
+      // Best effort; the next open recovers any persisted open session.
     }
   }
 
@@ -449,16 +499,23 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   Future<void> _remember(int page) =>
       ref.read(mushafReadingPositionProvider.notifier).setPage(page);
 
-  /// Follows the account's position when this device had none of its own: a
-  /// phone that has just been installed opens on the page the member really
-  /// stopped on, not on the default it was handed.
+  /// Follows the account's position when it is newer than this device (a
+  /// second phone, or a fresh install), unless the member already turned a
+  /// page here. One rule for every opening, wird included.
   Future<void> _followAccountPosition() async {
-    if (widget.wirdPages.isNotEmpty) return;
-    final page = await ref
-        .read(mushafReadingPositionProvider.notifier)
-        .reconciled();
-    if (!mounted || page == null || page == _page) return;
-    _goTo(page);
+    final controller = ref.read(mushafReadingPositionProvider.notifier);
+    final page = await controller.reconciled();
+    if (!mounted || _userNavigated) return;
+    final record = controller.cachedRecord();
+    final target = resolveReaderStartPage(
+      savedPage: record?.page ?? page,
+      savedAt: record?.updatedAt,
+      fallbackPage: widget.initialPage,
+      wirdPages: widget.wirdPages,
+      now: DateTime.now(),
+    );
+    if (target == _page) return;
+    _goTo(target);
   }
 
   void _onTransform() {
@@ -651,6 +708,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   /// the member leaves before that — or the page behind the completion window —
   /// is never counted; returning starts the 25 seconds over.
   void _commitPage(int page) {
+    _userNavigated = true;
     final changed = page != _committedPage;
     _committedPage = page;
     if (changed) {
@@ -1219,6 +1277,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       return false;
     }
     final l10n = AppLocalizations.of(context);
+    final sessionController = ref.read(
+      mazayadaSessionControllerProvider(assignmentId),
+    );
+    if (sessionController != null) {
+      // Already in a session: never replace it and lose its pages.
+      return true;
+    }
     setState(() => _startingMazayada = true);
     try {
       await ref.read(todayWirdProvider(groupId).notifier).complete();
@@ -1267,6 +1332,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   Future<void> _endMazayada() async {
     final assignmentId = widget.assignmentId;
     if (assignmentId == null || _endingMazayada) return;
+    _cancelLivePage();
     final l10n = AppLocalizations.of(context);
     setState(() => _endingMazayada = true);
     final result = await ref
@@ -1274,6 +1340,16 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
         .end();
     if (!mounted) return;
     setState(() => _endingMazayada = false);
+    _showMazayadaEndToast(result);
+    if (result.status == MazayadaEnd.saved ||
+        result.status == MazayadaEnd.queued) {
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  void _showMazayadaEndToast(({MazayadaEnd status, int pages}) result) {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     switch (result.status) {
       case MazayadaEnd.saved:
         KhatwaToast.show(
@@ -1281,10 +1357,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
           title: l10n.mazayadaSaved(result.pages),
           icon: LucideIcons.gavel,
         );
-        Navigator.of(context).maybePop();
       case MazayadaEnd.queued:
         KhatwaToast.show(context, title: l10n.mazayadaPendingSync);
-        Navigator.of(context).maybePop();
       case MazayadaEnd.nothingNew:
         KhatwaToast.show(context, title: l10n.mazayadaNothingNew);
       case MazayadaEnd.refused:
@@ -1296,6 +1370,36 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       case MazayadaEnd.none:
         break;
     }
+  }
+
+  /// Every exit (back, close button, system back) saves the current page
+  /// immediately and closes an open mazayada session before popping.
+  Future<void> _leaveReader() async {
+    if (_leavingReader) return;
+    _leavingReader = true;
+    _cancelLivePage();
+    try {
+      await ref
+          .read(mushafReadingPositionProvider.notifier)
+          .saveNow(_page, waitForUpload: false);
+    } on Object {
+      // The page is also written on every settle; keep closing.
+    }
+    final assignmentId = widget.assignmentId;
+    if (assignmentId != null) {
+      try {
+        final provider = mazayadaSessionControllerProvider(assignmentId);
+        if (ref.read(provider) != null) {
+          final result = await ref.read(provider.notifier).end();
+          if (!mounted) return;
+          _showMazayadaEndToast(result);
+        }
+      } on Object {
+        // Closing must not be blocked by a refusal.
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
   }
 
   /// The selection bar's «استماع»: hear the selected ayahs from the first.
@@ -1448,157 +1552,167 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
         if (mounted) _maybePromptCompletion();
       });
     }
-    return KhatwaBackScope(
-      child: Scaffold(
-        // The panels are positioned above the keyboard themselves; resizing
-        // the whole body as well double-counted the inset and pushed the
-        // go-to panel off the top of the screen while typing.
-        resizeToAvoidBottomInset: false,
-        // The letterbox around a page follows the reader-only theme, never the
-        // app's own background.
-        backgroundColor: theme.bg.last,
-        body: Stack(
-          children: <Widget>[
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: barHeight,
-              // The page itself interprets its own taps now: a selection it
-              // owns, and the chrome toggle it hands back up (see QcfPageView).
-              child: _pager(direction),
-            ),
-            if (_chromeVisible) ...<Widget>[
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (KhatwaOverlays.blockingVisible) return;
+        unawaited(_leaveReader());
+      },
+      child: KhatwaBackScope(
+        child: Scaffold(
+          // The panels are positioned above the keyboard themselves; resizing
+          // the whole body as well double-counted the inset and pushed the
+          // go-to panel off the top of the screen while typing.
+          resizeToAvoidBottomInset: false,
+          // The letterbox follows the reader-only theme, never the app's
+          // own background.
+          backgroundColor: theme.bg.last,
+          body: Stack(
+            children: <Widget>[
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: ReaderChromeTopBar(
-                  page: _page,
-                  bookmarked: bookmarked,
-                  menuActive: panel != _ReaderPanel.none,
-                  theme: theme,
-                  onClose: () => Navigator.of(context).maybePop(),
-                  onToggleBookmark: _toggleBookmark,
-                  onShowBookmarks: () => unawaited(_openBookmarks()),
-                  onShare: () => unawaited(_sharePage()),
-                  onOpenMenu: _toggleMenu,
-                ),
+                bottom: barHeight,
+                // The page interprets its own taps now: a selection it owns,
+                // and the chrome toggle it hands back up (see QcfPageView).
+                child: _pager(direction),
               ),
-              Positioned(
-                bottom: chromeBottom,
-                left: 0,
-                right: 0,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (onFinish != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: KhatwaGoldButton(
-                            label: l10n.finishWirdFromReader,
-                            icon: LucideIcons.circleCheck,
-                            onPressed: onFinish,
+              if (_chromeVisible) ...<Widget>[
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: ReaderChromeTopBar(
+                    page: _page,
+                    bookmarked: bookmarked,
+                    menuActive: panel != _ReaderPanel.none,
+                    theme: theme,
+                    onClose: () => Navigator.of(context).maybePop(),
+                    onToggleBookmark: _toggleBookmark,
+                    onShowBookmarks: () => unawaited(_openBookmarks()),
+                    onShare: () => unawaited(_sharePage()),
+                    onOpenMenu: _toggleMenu,
+                  ),
+                ),
+                Positioned(
+                  bottom: chromeBottom,
+                  left: 0,
+                  right: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (onFinish != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: KhatwaGoldButton(
+                              label: l10n.finishWirdFromReader,
+                              icon: LucideIcons.circleCheck,
+                              onPressed: onFinish,
+                            ),
                           ),
+                        ReaderProgressPill(
+                          theme: theme,
+                          page: _page,
+                          onSeek: _goTo,
+                          onSeekStart: _holdChrome,
+                          onSeekEnd: _scheduleHide,
+                          onQuickSettings: () =>
+                              unawaited(_openQuickSettings()),
                         ),
-                      ReaderProgressPill(
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (mazayadaHeight > 0)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: _MazayadaBar(
+                    pages: session?.count ?? 0,
+                    starting: _startingMazayada,
+                    busy: _endingMazayada,
+                    onEnd: () => unawaited(_endMazayada()),
+                  ),
+                ),
+              if (reciting)
+                // The card floats above the page, above the chrome and above
+                // the mazayada strip: a recitation is a state, so nothing may
+                // hide it, its own place is the member's to choose, and a
+                // freshly placed one keeps clear of the strip below.
+                Positioned.fill(
+                  child: RecitationCard(
+                    bottomInset: bottomInset + kReaderBottomBarHeight,
+                  ),
+                ),
+              if (_chromeVisible && panel != _ReaderPanel.none) ...<Widget>[
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _closePanel,
+                  ),
+                ),
+                if (panel == _ReaderPanel.menu)
+                  PositionedDirectional(
+                    top: safeTop + 66,
+                    end: 16,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {},
+                      child: ReaderMenuPanel(
                         theme: theme,
-                        page: _page,
-                        onSeek: _goTo,
-                        onSeekStart: _holdChrome,
-                        onSeekEnd: _scheduleHide,
-                        onQuickSettings: () => unawaited(_openQuickSettings()),
+                        currentThemeLabel: theme.label(l10n),
+                        onAppearance: _openAppearance,
+                        onGoToPage: _openGoToPanel,
+                        onBookmarks: () => unawaited(_openBookmarks()),
+                        onTafsir: () => unawaited(_openTafsirForPage()),
+                        onRecitation: () =>
+                            unawaited(_toggleRecitationForPage()),
+                        onCopyPage: () => unawaited(_copyPage()),
+                        onSettings: () => unawaited(_openQuickSettings()),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+                if (panel == _ReaderPanel.themes)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: panelBottom,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {},
+                      child: ReaderThemePickerPanel(
+                        theme: theme,
+                        selected: theme,
+                        onSelect: (candidate) =>
+                            unawaited(_selectReaderTheme(candidate)),
+                      ),
+                    ),
+                  ),
+                if (panel == _ReaderPanel.goTo)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: panelBottom,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {},
+                      child: ReaderGoToPagePanel(
+                        theme: theme,
+                        currentPage: _page,
+                        onConfirm: _confirmGoTo,
+                        onCancel: _closePanel,
+                      ),
+                    ),
+                  ),
+              ],
             ],
-            if (mazayadaHeight > 0)
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: _MazayadaBar(
-                  pages: session?.count ?? 0,
-                  starting: _startingMazayada,
-                  busy: _endingMazayada,
-                  onEnd: () => unawaited(_endMazayada()),
-                ),
-              ),
-            if (reciting)
-              // The card floats above the page, above the chrome and above
-              // the mazayada strip: a recitation is a state, so nothing may
-              // hide it, its own place is the member's to choose, and a
-              // freshly placed one keeps clear of the strip below.
-              Positioned.fill(
-                child: RecitationCard(
-                  bottomInset: bottomInset + kReaderBottomBarHeight,
-                ),
-              ),
-            if (_chromeVisible && panel != _ReaderPanel.none) ...<Widget>[
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _closePanel,
-                ),
-              ),
-              if (panel == _ReaderPanel.menu)
-                PositionedDirectional(
-                  top: safeTop + 66,
-                  end: 16,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: ReaderMenuPanel(
-                      theme: theme,
-                      currentThemeLabel: theme.label(l10n),
-                      onAppearance: _openAppearance,
-                      onGoToPage: _openGoToPanel,
-                      onBookmarks: () => unawaited(_openBookmarks()),
-                      onTafsir: () => unawaited(_openTafsirForPage()),
-                      onRecitation: () => unawaited(_toggleRecitationForPage()),
-                      onCopyPage: () => unawaited(_copyPage()),
-                      onSettings: () => unawaited(_openQuickSettings()),
-                    ),
-                  ),
-                ),
-              if (panel == _ReaderPanel.themes)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: panelBottom,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: ReaderThemePickerPanel(
-                      theme: theme,
-                      selected: theme,
-                      onSelect: (candidate) =>
-                          unawaited(_selectReaderTheme(candidate)),
-                    ),
-                  ),
-                ),
-              if (panel == _ReaderPanel.goTo)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: panelBottom,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {},
-                    child: ReaderGoToPagePanel(
-                      theme: theme,
-                      currentPage: _page,
-                      onConfirm: _confirmGoTo,
-                      onCancel: _closePanel,
-                    ),
-                  ),
-                ),
-            ],
-          ],
+          ),
         ),
       ),
     );

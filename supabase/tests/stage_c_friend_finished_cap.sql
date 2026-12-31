@@ -78,21 +78,20 @@ begin
   values ('all five finishers were announced', rows_n = 5,
           'finishers announced=' || rows_n);
 
-  -- ---- the first three were pushed --------------------------------------
+  -- ---- a 5-member group (<=10) pushes every finisher --------------------
   select count(distinct n.data ->> 'name') into pushed
   from public.notifications_log n
   where n.group_id = g and n.type = 'friend_finished' and n.push_enabled;
   insert into t_check (name, ok, detail)
-  values ('exactly the first three finishers are pushed', pushed = 3,
+  values ('all five finishers are pushed in a 5-member group', pushed = 5,
           'pushed finishers=' || pushed);
 
-  -- ---- the fourth and fifth are in-app only -----------------------------
   select count(distinct n.data ->> 'name') into in_app
   from public.notifications_log n
   where n.group_id = g and n.type = 'friend_finished' and not n.push_enabled;
   insert into t_check (name, ok, detail)
-  values ('the fourth and fifth finishers are delivered in-app only',
-          in_app = 2, 'in-app finishers=' || in_app);
+  values ('no finisher is inbox-only in a 5-member group',
+          in_app = 0, 'in-app finishers=' || in_app);
 
   -- ---- and the rows really are one per other member ---------------------
   select count(*) into rows_n from public.notifications_log n
@@ -101,14 +100,14 @@ begin
   values ('a finisher still reaches every other member', rows_n = 20,
           'rows=' || rows_n || '/20');
 
-  -- ---- the third is pushed, the fourth is not ---------------------------
+  -- ---- the third and fourth are both pushes in a small group -------------
   select count(*) into rows_n from public.notifications_log n
   where n.group_id = g and n.type = 'friend_finished'
     and n.data ->> 'name' = (select p.display_name from public.profiles p
                              where p.id = uc)
     and n.push_enabled;
   insert into t_check (name, ok, detail)
-  values ('the third finisher is still a push', rows_n = 4, 'rows=' || rows_n);
+  values ('the third finisher is pushed', rows_n = 4, 'rows=' || rows_n);
 
   select count(*) into rows_n from public.notifications_log n
   where n.group_id = g and n.type = 'friend_finished'
@@ -116,7 +115,7 @@ begin
                              where p.id = ud)
     and n.push_enabled;
   insert into t_check (name, ok, detail)
-  values ('the fourth finisher is not', rows_n = 0, 'pushed rows=' || rows_n);
+  values ('the fourth finisher is pushed too', rows_n = 4, 'pushed rows=' || rows_n);
 
   -- ---- other kinds are untouched ----------------------------------------
   insert into public.notifications_log (user_id, group_id, type, dedupe_key, day, data)

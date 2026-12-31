@@ -306,7 +306,7 @@ void main() {
     await settleOverlay(tester);
   });
 
-  testWidgets('a wird opens at the server page, not a stale saved page', (
+  testWidgets('a wird opens on the unified saved page inside it', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -356,11 +356,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(currentPage(tester), 34);
+    expect(currentPage(tester), 89);
     await settleOverlay(tester);
   });
 
-  testWidgets('a wird does not follow a stale account position', (
+  testWidgets('a wird follows the account position when it is newer', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -412,9 +412,121 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(currentPage(tester), 34);
+    expect(currentPage(tester), 89);
     await settleOverlay(tester);
   });
+
+  testWidgets('read now opens page 120 after a mazayada session ended there', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    preferences = await SharedPreferences.getInstance();
+    const userId = 'account-mazayada';
+    final user = User.fromJson(<String, dynamic>{
+      'id': userId,
+      'aud': 'authenticated',
+      'role': 'authenticated',
+      'email': 'mazayada@khatwa.test',
+      'app_metadata': <String, dynamic>{'provider': 'google'},
+      'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
+      'created_at': '2026-12-26T08:00:00.000Z',
+    })!;
+    await MushafPrefsStore(preferences).writePosition(
+      userId,
+      StoredReadingPosition(page: 120, updatedAt: DateTime.now()),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        currentUserProvider.overrideWithValue(user),
+        readingPositionRepositoryProvider.overrideWithValue(
+          _NoopPositionRepository(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MushafReaderScreen(
+            initialPage: 110,
+            wirdPages: <int>[110, 111, 112, 113, 114],
+            wirdStart: 110,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(currentPage(tester), 120);
+    await settleOverlay(tester);
+  });
+
+  testWidgets(
+    'a new day opens on today\'s start after yesterday\'s finished page',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      preferences = await SharedPreferences.getInstance();
+      const userId = 'account-new-day';
+      final user = User.fromJson(<String, dynamic>{
+        'id': userId,
+        'aud': 'authenticated',
+        'role': 'authenticated',
+        'email': 'newday@khatwa.test',
+        'app_metadata': <String, dynamic>{'provider': 'google'},
+        'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
+        'created_at': '2026-12-26T08:00:00.000Z',
+      })!;
+      await MushafPrefsStore(preferences).writePosition(
+        userId,
+        StoredReadingPosition(
+          page: 110,
+          updatedAt: DateTime.now().subtract(const Duration(days: 1)),
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          currentUserProvider.overrideWithValue(user),
+          readingPositionRepositoryProvider.overrideWithValue(
+            _NoopPositionRepository(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MushafReaderScreen(
+              initialPage: 120,
+              wirdPages: <int>[120, 121, 122],
+              wirdStart: 120,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(currentPage(tester), 120);
+      await settleOverlay(tester);
+    },
+  );
 
   testWidgets('picking a reader theme persists it without changing the app', (
     tester,

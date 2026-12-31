@@ -636,10 +636,10 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _goldTile,
     kind: l10n.bidWord,
   ),
-  'daily_winner' => (
+  'season_announcement' => (
     icon: LucideIcons.trophy,
     tile: _goldTile,
-    kind: l10n.notifKindWinner,
+    kind: l10n.notifKindAnnouncement,
   ),
   'group_streak_frozen' ||
   'group_frozen' ||

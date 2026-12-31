@@ -65,7 +65,7 @@ function allowedKinds() {
 /// inserted with `status = 'sent'` and their own title/body, so the drain never
 /// reads them. `app_announcement` is the admin's in-app broadcast modal
 /// (20261211160000_stage_d2_admin_dashboard.sql).
-const IN_APP_ONLY_KINDS = new Set(["app_announcement"]);
+const IN_APP_ONLY_KINDS = new Set(["app_announcement", "season_announcement"]);
 
 /// A rich payload so every kind renders on its own (member names, points, the
 /// usage metric, the announcement body, …) rather than falling back to empty.

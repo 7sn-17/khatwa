@@ -78,15 +78,16 @@ class MyGroups extends _$MyGroups {
     } on Object {
       cache = null;
     }
-    final cached = cache?.readMyGroups();
-    if (cached != null) {
-      // The saved groups paint the real Today/Groups screens immediately,
-      // even on a cold offline launch; the fresh list replaces them silently
-      // when the server answers.
-      unawaited(_refreshFromServer(cache));
-      return cached;
+    try {
+      return await _loadFromServer(cache);
+    } on Object {
+      final cached = cache?.readMyGroups();
+      if (cached != null) {
+        unawaited(ref.read(connectivityProvider.notifier).probe());
+        return cached;
+      }
+      rethrow;
     }
-    return await _loadFromServer(cache);
   }
 
   GroupDayStore? _readCache() {
@@ -102,15 +103,6 @@ class MyGroups extends _$MyGroups {
     ref.read(connectivityProvider.notifier).markOnline();
     await cache?.writeMyGroups(groups);
     return groups;
-  }
-
-  Future<void> _refreshFromServer(GroupDayStore? cache) async {
-    try {
-      final groups = await _loadFromServer(cache);
-      if (!_disposed) state = AsyncData(groups);
-    } on Object {
-      // Keep the cached groups rather than replacing the screen with an error.
-    }
   }
 
   /// Network-first reload for pull-to-refresh; throws on failure so the

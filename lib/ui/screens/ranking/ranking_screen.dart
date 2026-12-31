@@ -9,6 +9,7 @@ import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/ranking_board.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/open_ranking_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/reports_provider.dart';
@@ -123,6 +124,15 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(openRankingProvider, (previous, next) {
+      if (next <= (previous ?? 0)) return;
+      setState(() {
+        _classification = RankingClassification.points;
+        _period = RankingPeriod.allTime;
+        _clockKey = '';
+        _ticker?.cancel();
+      });
+    });
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final period = _effectivePeriod;
@@ -658,7 +668,7 @@ class _Board extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (hasPodium)
-          _Podium(
+          RankingPodium(
             first: podium[1]!,
             second: podium[2]!,
             third: podium[3]!,
@@ -680,8 +690,8 @@ class _Board extends StatelessWidget {
   }
 }
 
-class _Podium extends StatefulWidget {
-  const _Podium({
+class RankingPodium extends StatefulWidget {
+  const RankingPodium({
     required this.first,
     required this.second,
     required this.third,
@@ -689,6 +699,8 @@ class _Podium extends StatefulWidget {
     required this.valueIcon,
     required this.unitLabel,
     required this.onTap,
+    this.topIcon = LucideIcons.hourglass,
+    super.key,
   });
 
   final List<RankingBoardRow> first;
@@ -698,12 +710,14 @@ class _Podium extends StatefulWidget {
   final IconData valueIcon;
   final String unitLabel;
   final ValueChanged<RankingBoardRow> onTap;
+  final IconData topIcon;
 
   @override
-  State<_Podium> createState() => _PodiumState();
+  State<RankingPodium> createState() => _RankingPodiumState();
 }
 
-class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
+class _RankingPodiumState extends State<RankingPodium>
+    with TickerProviderStateMixin {
   late final AnimationController _entrance;
   late final AnimationController _twinkle;
   late final List<Animation<double>> _rises;
@@ -837,10 +851,10 @@ class _PodiumState extends State<_Podium> with TickerProviderStateMixin {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
-                    LucideIcons.hourglass,
+                  Icon(
+                    widget.topIcon,
                     size: 14,
-                    color: Color(0xFFCFE6DA),
+                    color: const Color(0xFFCFE6DA),
                   ),
                   const SizedBox(width: 7),
                   Flexible(

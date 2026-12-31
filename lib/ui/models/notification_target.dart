@@ -10,6 +10,7 @@ class NotificationTarget {
     this.groupId,
     this.openBoard = false,
     this.openReports = false,
+    this.openRanking = false,
   });
 
   /// The group's wird to open, when the notice is about a group.
@@ -22,13 +23,17 @@ class NotificationTarget {
   /// should open the reports desk in the admin dashboard.
   final bool openReports;
 
+  /// Whether the notice should switch to the live points ranking tab.
+  final bool openRanking;
+
   /// Whether a tap leads anywhere at all.
   ///
   /// A notice with no destination — a penalty, an app-wide announcement, an
   /// achievement — is still worth reading; it just does not need to move the
   /// member. Tapping it marks it read and stays put, which is honest, and far
   /// better than inventing a screen it has nothing to do with.
-  bool get opensNothing => groupId == null && !openBoard && !openReports;
+  bool get opensNothing =>
+      groupId == null && !openBoard && !openReports && !openRanking;
 }
 
 /// The destination of a notification of [type], from the row's own fields.
@@ -47,6 +52,8 @@ NotificationTarget notificationTarget(String type, {String? groupId}) {
       // Reports belong to the application administration; the inbox notice
       // takes them to the one reports desk, never to a group's wird.
       return const NotificationTarget(openReports: true);
+    case 'season_announcement':
+      return const NotificationTarget(openRanking: true);
   }
   if (groupId != null) return NotificationTarget(groupId: groupId);
   return const NotificationTarget();

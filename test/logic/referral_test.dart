@@ -73,18 +73,28 @@ void main() {
   });
 
   group('the invitation message', () {
-    test("carries the member's own code where the reader can use it", () {
+    test("matches the owner's exact message with the member's own code", () {
       final text = AppConstants.referralShareAr(referralCode: 'HASA');
-      expect(text, contains('*HASA*'));
-      expect(text, contains('تطبيق خطوة - رفيقك لقراءة القرآن'));
-      expect(text, contains('أهم المزايا'));
-      expect(text, contains('وِرد يومي'));
-      expect(text, contains('المصحف'));
-      expect(text, contains('أذكار الصباح والمساء'));
-      expect(text, contains('مواقيت الصلاة'));
-      expect(text, contains('لوحة ترتيب وشارات'));
-      expect(text, contains('انضم إليّ وابدأ رحلتك'));
-      expect(text, contains(AppConstants.websiteUrl));
+      expect(
+        text,
+        '🌿 *تطبيق خطوة - رفيقك لقراءة القرآن* 🌿\n'
+        '\n'
+        'تطبيق يساعدك على بناء عادة يومية لقراءة القرآن الكريم مع أصدقائك '
+        'في مجموعات تفاعلية.\n'
+        '\n'
+        ' *أهم المزايا:*\n'
+        '• وِرد يومي من القرآن الكريم مع مجموعاتك، ومتابعة الإنجاز والسلسلة.\n'
+        '• المصحف كاملاً بخطوط واضحة مع التفسير والاستماع.\n'
+        '• أذكار الصباح والمساء وأدعية يومية.\n'
+        '• مواقيت الصلاة وتنبيهاتها.\n'
+        '• لوحة ترتيب وشارات وإحصائيات تحفّزك على الاستمرار.\n'
+        '\n'
+        'استخدم كود الدعوة الخاص بي: *HASA*\n'
+        '\n'
+        '🌐 *زُر موقعنا لتحميل التطبيق:*\n'
+        'https://7sn-17.github.io',
+      );
+      expect(text, isNot(contains('انضم إليّ')));
       expect(text, isNot(contains(AppConstants.directDownloadUrl)));
     });
 

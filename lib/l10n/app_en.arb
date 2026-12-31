@@ -2804,19 +2804,19 @@
   "notificationsEncouragement": "التشجيعات",
   "notificationsEncouragementSub": "عندما يشجّعك أحد أفراد مجموعتك",
   "notificationsBidding": "المزايدات",
-  "notificationsBiddingSub": "المزايدات وفائز اليوم",
+  "notificationsBiddingSub": "Bids",
   "notificationsFriends": "الأصدقاء",
   "notificationsFriendsSub": "عندما يُنهي أحد أفراد مجموعتك ورده",
   "notificationsKhatmah": "الختمة",
   "notificationsKhatmahSub": "تقدّم الختمة وإتمامها",
   "notificationsStreak": "السلسلة",
-  "notificationsStreakSub": "Streak, break alerts, freezes and weekly summary",
+  "notificationsStreakSub": "Streak, break alerts and freezes",
   "notificationsPrefsFailed": "تعذّر تحميل إعدادات الإشعارات. حاول مرة أخرى.",
   "notificationsPrefsSaveFailed": "تعذّر حفظ التغيير. حاول مرة أخرى.",
   "notificationsAlwaysOnNote": "التحذيرات وإعلانات المجموعة تصلك دائمًا.",
   "nudgeRecipientMuted": "هذا العضو أوقف إشعارات التشجيع",
   "nudgeAlreadyToday": "لقد شجّعت هذا العضو اليوم — يمكنك تشجيع غدًا",
-  "nudgeRecipientDailyLimit": "هذا الشخص تلقّى تشجيعًا كثيرًا من باقي الأشخاص اليوم",
+  "nudgeRecipientDailyLimit": "This member has reached the daily encouragement limit (5 encouragers)",
   "remindersMasterOffNote": "التذكيرات موقوفة من شاشة الإشعارات.",
   "remindersDayEndHint": "يصلك فقط إن لم تُتمّ وِرد اليوم.",
   "remindersWhyNote": "تذكيراتك تصلك من جهازك في الأوقات التي تختارها.",
@@ -3973,7 +3973,7 @@
   ,"bidFinishSavedOffline": "Your bid finish is saved and will sync automatically when the connection returns."
   ,"bidCancelling": "Cancelling…"
   ,"bidFinishing": "Finishing…"
-  ,"offlineSavedLabel": "Saved data"
+  ,"offlineSavedLabel": "Offline mode (last saved data is shown now)"
   ,"refreshFailed": "Couldn’t refresh data. Please try again."
   ,"offlineWeakTitle": "Weak connection"
   ,"offlineWeakBody": "Still loading your data…"
@@ -3993,4 +3993,17 @@
   ,"adminAdjustAutoPointsAfter": "Wird and extra points are recalculated automatically on the server"
   ,"adminAdjustNextPageShort": "Next: page {page}"
   ,"@adminAdjustNextPageShort": {"placeholders":{"page":{"type":"int"}}}
+  ,"seasonAnnouncementTitleBoth": "Top of the month and week"
+  ,"seasonAnnouncementTitleMonth": "Top of the month"
+  ,"seasonAnnouncementTitleWeek": "Top of the week"
+  ,"seasonAnnouncementMonth": "Top of the finished month"
+  ,"seasonAnnouncementWeek": "Top of the finished week"
+  ,"seasonAnnouncementMonthSub": "The highest points in the finished calendar month"
+  ,"seasonAnnouncementWeekSub": "The highest points in the finished week (Saturday to Friday)"
+  ,"seasonAnnouncementViewRanking": "View ranking"
+  ,"seasonAnnouncementYouTop": "You are in the top three — place {place}"
+  ,"@seasonAnnouncementYouTop": {"placeholders":{"place":{"type":"int"}}}
+  ,"seasonAnnouncementInboxTitle": "Top of the month and week"
+  ,"seasonAnnouncementInboxMonth": "Top of the month"
+  ,"seasonAnnouncementInboxWeek": "Top of the week"
 }

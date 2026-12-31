@@ -3,8 +3,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
+import 'package:khatwa/data/models/ranking_board.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/open_ranking_provider.dart';
+import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +50,15 @@ Future<void> presentWaitingAnnouncements(
 
   for (final announcement in waiting) {
     if (!context.mounted) return;
-    await showAnnouncementPopup(context, announcement: announcement);
+    var viewRanking = false;
+    if (announcement.type == 'season_announcement') {
+      viewRanking = await showSeasonAnnouncementPopup(
+        context,
+        announcement: announcement,
+      );
+    } else {
+      await showAnnouncementPopup(context, announcement: announcement);
+    }
     try {
       await ref
           .read(notificationsRepositoryProvider)
@@ -53,6 +66,10 @@ Future<void> presentWaitingAnnouncements(
     } on Object {
       // Marking failed: it shows once more next time. Losing it would be worse
       // than repeating it.
+    }
+    if (viewRanking && context.mounted) {
+      ref.read(openRankingProvider.notifier).request();
+      return;
     }
   }
 }
@@ -219,4 +236,271 @@ class _AnnouncementCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shows the rich end-of-period announcement (top three points of the month
+/// and/or week). Returns true when the member chose «عرض التصنيف».
+Future<bool> showSeasonAnnouncementPopup(
+  BuildContext context, {
+  required PopupAnnouncement announcement,
+}) async {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final reduce = MediaQuery.disableAnimationsOf(context);
+  final result = await showGeneralDialog<bool>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: AppLocalizations.of(context).close,
+    barrierColor: isDark ? const Color(0x9905140F) : const Color(0x5905140F),
+    transitionDuration: reduce
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    pageBuilder: (dialogContext, _, _) => Material(
+      type: MaterialType.transparency,
+      child: Center(
+        child: _SeasonAnnouncementCard(
+          announcement: announcement,
+          onClose: () => Navigator.of(dialogContext).pop(false),
+          onViewRanking: () => Navigator.of(dialogContext).pop(true),
+        ),
+      ),
+    ),
+    transitionBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+  return result ?? false;
+}
+
+class _SeasonAnnouncementCard extends ConsumerWidget {
+  const _SeasonAnnouncementCard({
+    required this.announcement,
+    required this.onClose,
+    required this.onViewRanking,
+  });
+
+  final PopupAnnouncement announcement;
+  final VoidCallback onClose;
+  final VoidCallback onViewRanking;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final myId = ref.watch(accountUserProvider)?.id ?? '';
+    final periods = _periods(announcement);
+    final hasMonth = periods.any((p) => p['period'] == 'monthly');
+    final hasWeek = periods.any((p) => p['period'] == 'weekly');
+    final title = hasMonth && hasWeek
+        ? l10n.seasonAnnouncementTitleBoth
+        : hasMonth
+        ? l10n.seasonAnnouncementTitleMonth
+        : l10n.seasonAnnouncementTitleWeek;
+    return KhatwaDialogCard(
+      title: title,
+      icon: LucideIcons.trophy,
+      closeLabel: l10n.close,
+      onClose: onClose,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (var i = 0; i < periods.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: 16),
+            _SeasonPeriodSection(period: periods[i], myId: myId),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: KhatwaButton(
+                  label: l10n.close,
+                  kind: KhatwaButtonKind.soft,
+                  height: 46,
+                  fontSize: 13.5,
+                  expand: true,
+                  onPressed: onClose,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: KhatwaButton(
+                  label: l10n.seasonAnnouncementViewRanking,
+                  icon: LucideIcons.trophy,
+                  kind: KhatwaButtonKind.gold,
+                  height: 46,
+                  fontSize: 13.5,
+                  expand: true,
+                  onPressed: onViewRanking,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SeasonPeriodSection extends StatelessWidget {
+  const _SeasonPeriodSection({required this.period, required this.myId});
+
+  final Map<String, Object?> period;
+  final String myId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
+    final monthly = period['period'] == 'monthly';
+    final rows = _topRows(period, myId);
+    final podium = <int, List<RankingBoardRow>>{
+      1: <RankingBoardRow>[],
+      2: <RankingBoardRow>[],
+      3: <RankingBoardRow>[],
+    };
+    RankingBoardRow? mine;
+    for (final row in rows) {
+      if (row.place >= 1 && row.place <= 3) {
+        podium[row.place]!.add(row);
+        if (row.isMe) mine = row;
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          monthly ? l10n.seasonAnnouncementMonth : l10n.seasonAnnouncementWeek,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: t.ink,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          monthly
+              ? l10n.seasonAnnouncementMonthSub
+              : l10n.seasonAnnouncementWeekSub,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 12,
+            height: 1.6,
+            color: t.muted,
+          ),
+        ),
+        if (mine != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: t.gold.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: t.gold.withValues(alpha: 0.55)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(LucideIcons.star, size: 14, color: t.goldText),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      l10n.seasonAnnouncementYouTop(mine.place),
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: t.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        if (rows.isEmpty)
+          Text(
+            l10n.noRankingYet,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 13,
+              color: t.muted,
+            ),
+          )
+        else
+          RankingPodium(
+            first: podium[1]!,
+            second: podium[2]!,
+            third: podium[3]!,
+            topLine: monthly
+                ? l10n.seasonAnnouncementMonth
+                : l10n.seasonAnnouncementWeek,
+            topIcon: LucideIcons.trophy,
+            valueIcon: LucideIcons.star,
+            unitLabel: l10n.rankUnitPoints,
+            onTap: (_) {},
+          ),
+      ],
+    );
+  }
+}
+
+List<Map<String, Object?>> _periods(PopupAnnouncement announcement) {
+  final raw = announcement.data['periods'];
+  if (raw is! List) return const <Map<String, Object?>>[];
+  return <Map<String, Object?>>[
+    for (final item in raw)
+      if (item is Map) Map<String, Object?>.from(item),
+  ];
+}
+
+List<RankingBoardRow> _topRows(Map<String, Object?> period, String myId) {
+  final raw = period['top'];
+  if (raw is! List) return const <RankingBoardRow>[];
+  final rows = <RankingBoardRow>[];
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final map = Map<String, Object?>.from(item);
+    final userId = '${map['user_id'] ?? ''}';
+    rows.add(
+      RankingBoardRow(
+        userId: userId,
+        displayName: '${map['display_name'] ?? ''}',
+        avatarUrl: map['avatar_url'] as String?,
+        place: (map['place'] as num?)?.toInt() ?? 0,
+        value: (map['points'] as num?)?.toInt() ?? 0,
+        movement: 0,
+        activeDays: 0,
+        pages: 0,
+        isMe: userId.isNotEmpty && userId == myId,
+      ),
+    );
+  }
+  rows.sort((a, b) {
+    final byPlace = a.place.compareTo(b.place);
+    if (byPlace != 0) return byPlace;
+    final byValue = b.value.compareTo(a.value);
+    if (byValue != 0) return byValue;
+    return a.userId.compareTo(b.userId);
+  });
+  return rows;
 }

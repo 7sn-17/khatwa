@@ -2,11 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
-import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
-import 'package:khatwa/core/time/damascus_time.dart';
-import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/qcf_text_index.dart';
@@ -14,15 +11,11 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_sheets.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/logic/providers/connectivity_provider.dart';
-import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
-import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
-import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_search_field.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -77,8 +70,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   final TextEditingController _searchController = TextEditingController();
   late final AnimationController _entrance;
 
-  _TodayWirdSummary? _todayWird;
-
   @override
   void initState() {
     super.initState();
@@ -89,122 +80,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     // The first search must not be the one that pays for the index: the pass
     // over the 604 bundled pages starts now, quietly, behind the grid.
     ref.read(qcfSearchWarmupProvider);
-    _readCachedTodayWird();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_refreshTodayWird());
-    });
-  }
-
-  /// Reads today's saved assignment synchronously so the Mushaf screen works
-  /// offline with no spinner or empty state.
-  void _readCachedTodayWird() {
-    try {
-      final store = ref.read(groupDayStoreProvider);
-      final group = _cachedGroup(store);
-      if (group == null) return;
-      final assignment = store.readAssignment(group.id);
-      if (assignment == null) return;
-      if (DamascusTime.dayKey(assignment.assignmentDate) !=
-          DamascusTime.dayKey(DateTime.now())) {
-        return;
-      }
-      _todayWird = _TodayWirdSummary(
-        groupId: group.id,
-        groupName: group.name,
-        assignmentId: assignment.id,
-        fromPage: assignment.currentPage ?? assignment.startPage,
-        toPage: assignment.endPage,
-      );
-    } on Object {
-      // No shared preferences in a widget test / first launch: no card yet.
-    }
-  }
-
-  Group? _cachedGroup(GroupDayStore store) {
-    final groups = store.readMyGroups() ?? const <Group>[];
-    if (groups.isEmpty) return null;
-    final selected = ref.read(selectedGroupIdProvider);
-    for (final group in groups) {
-      if (group.id == selected) return group;
-    }
-    for (final group in groups) {
-      if (!group.isEnded) return group;
-    }
-    return groups.first;
-  }
-
-  Future<void> _refreshTodayWird() async {
-    try {
-      final store = ref.read(groupDayStoreProvider);
-      final group = _cachedGroup(store);
-      if (group == null) return;
-      final view = await ref.read(todayWirdProvider(group.id).future);
-      if (!mounted) return;
-      final assignment = view.assignment;
-      if (assignment == null) {
-        setState(() => _todayWird = null);
-        return;
-      }
-      setState(() {
-        _todayWird = _TodayWirdSummary(
-          groupId: group.id,
-          groupName: group.name,
-          assignmentId: assignment.id,
-          fromPage:
-              assignment.currentPage ?? view.startPage ?? assignment.startPage,
-          toPage: view.endPage ?? assignment.endPage,
-        );
-      });
-    } on Object {
-      unawaited(ref.read(connectivityProvider.notifier).probe());
-      // Offline: keep the saved card rather than replacing it with an error.
-    }
-  }
-
-  Future<void> _refreshForPull() async {
-    await _refreshTodayWird();
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _finishWirdFromReader(String groupId) async {
-    try {
-      await ref.read(todayWirdProvider(groupId).notifier).complete();
-      if (mounted) _readCachedTodayWird();
-    } on WirdException catch (error) {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: wirdErrorMessage(AppLocalizations.of(context), error.error),
-        type: ToastType.error,
-      );
-    } on Object {
-      if (!mounted) return;
-      KhatwaToast.show(
-        context,
-        title: AppLocalizations.of(context).errorGeneric,
-        type: ToastType.error,
-      );
-    }
-  }
-
-  Future<void> _openTodayWirdReader() async {
-    final info = _todayWird;
-    if (info == null) return;
-    await openMushafReader(
-      context,
-      initialPage: info.fromPage,
-      wirdPages: <int>[
-        for (var page = info.fromPage; page <= info.toPage; page++) page,
-      ],
-      wirdStart: info.fromPage,
-      onFinishWird: () => _finishWirdFromReader(info.groupId),
-      assignmentId: info.assignmentId,
-      groupId: info.groupId,
-    );
-    if (!mounted) return;
-    _readCachedTodayWird();
-    setState(() {});
-    unawaited(_refreshTodayWird());
   }
 
   @override
@@ -232,10 +107,26 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   /// when today has no wird, or when it cannot be resolved offline: the
   /// button never invents a page.
   Future<void> _openTodaysWird() async {
-    await _refreshTodayWird();
+    final l10n = AppLocalizations.of(context);
+    String? groupId;
+    String? assignmentId;
+    int? startPage;
+    int? endPage;
+    try {
+      final group = await ref.read(currentGroupProvider.future);
+      if (group != null) {
+        final view = await ref.read(todayWirdProvider(group.id).future);
+        groupId = group.id;
+        assignmentId = view.assignment?.id;
+        startPage = view.assignment?.currentPage ?? view.startPage;
+        endPage = view.endPage;
+      }
+    } on Object {
+      // Offline with nothing cached: fall through to the honest note.
+      startPage = null;
+    }
     if (!mounted) return;
-    if (_todayWird == null) {
-      final l10n = AppLocalizations.of(context);
+    if (startPage == null || groupId == null) {
       KhatwaToast.show(
         context,
         title: l10n.noWirdYet,
@@ -245,7 +136,18 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
       );
       return;
     }
-    await _openTodayWirdReader();
+    final first = startPage;
+    final last = endPage ?? startPage;
+    unawaited(
+      openMushafReader(
+        context,
+        initialPage: first,
+        wirdPages: <int>[for (var page = first; page <= last; page++) page],
+        wirdStart: first,
+        assignmentId: assignmentId,
+        groupId: groupId,
+      ),
+    );
   }
 
   void _openSurah(int surah) {
@@ -361,9 +263,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     // The page the reader last stored, or page 1 (سورة الفاتحة) until the
     // user has read anything here — a real start, never an invented page.
     final currentPage = ref.watch(mushafReadingPositionProvider) ?? 1;
-    ref.listen<bool?>(connectivityProvider, (previous, next) {
-      if (next == true && mounted) unawaited(_refreshTodayWird());
-    });
     final currentJuz = _juzOfPage(currentPage);
     final currentSurah = _surahForPage(currentPage);
     return Scaffold(
@@ -422,189 +321,174 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
               ),
             ),
             Expanded(
-              child: RefreshIndicator(
-                color: KhatwaTokens.of(context).pri,
-                onRefresh: _refreshForPull,
-                child: _section == _BrowseSection.pages
-                    ? _PagesGrid(
-                        onTap: _openPage,
-                        scrollController: widget.scrollController,
-                      )
-                    : ListView(
-                        controller: widget.scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                        children: <Widget>[
-                          _Entrance(
-                            animation: _entrance,
-                            interval: const Interval(0, 0.5),
-                            child: _HeroCard(
-                              currentPage: currentPage,
-                              currentJuz: currentJuz,
-                              surahName:
-                                  '${l10n.surahNamePrefix} '
-                                  '${mushafSurahNames(l10n)[currentSurah - 1]}',
-                              onContinue: () => _openPage(currentPage),
-                              onWirdToday: _openWirdToday,
-                            ),
+              child: _section == _BrowseSection.pages
+                  ? _PagesGrid(
+                      onTap: _openPage,
+                      scrollController: widget.scrollController,
+                    )
+                  : ListView(
+                      controller: widget.scrollController,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                      children: <Widget>[
+                        _Entrance(
+                          animation: _entrance,
+                          interval: const Interval(0, 0.5),
+                          child: _HeroCard(
+                            currentPage: currentPage,
+                            currentJuz: currentJuz,
+                            surahName:
+                                '${l10n.surahNamePrefix} '
+                                '${mushafSurahNames(l10n)[currentSurah - 1]}',
+                            onContinue: () => _openPage(currentPage),
+                            onWirdToday: _openWirdToday,
                           ),
-                          if (_todayWird case final todayWird?) ...<Widget>[
-                            const SizedBox(height: 12),
-                            _TodayWirdCard(
-                              summary: todayWird,
-                              onRead: () => unawaited(_openTodayWirdReader()),
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          _Entrance(
-                            animation: _entrance,
-                            interval: const Interval(0.3, 0.8),
-                            child: _QuickToolsBar(
-                              onBookmark: () => unawaited(
-                                showMushafBookmarksSheet(
-                                  context,
-                                  onOpenPage: _openPage,
-                                  onOpenAyah: (location) =>
-                                      unawaited(_openAyahLocation(location)),
-                                ),
-                              ),
-                              onLastReading: () => _openPage(currentPage),
-                              onSpecificPage: _showGoToSheet,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          if (_section == _BrowseSection.ajza)
-                            _JuzSection(
-                              currentJuz: currentJuz,
-                              onTap: _openJuz,
-                            ),
-                          if (_section == _BrowseSection.surahs) ...<Widget>[
-                            _Entrance(
-                              animation: _entrance,
-                              interval: const Interval(0.45, 1),
-                              child: Column(
-                                children: <Widget>[
-                                  _SurahHead(
-                                    countText: _countText(l10n, surahs.length),
-                                    grid: _grid,
-                                    onToggleGrid: (grid) =>
-                                        setState(() => _grid = grid),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  // Shared KhatwaSearchField — the icon + hint
-                                  // midline is built into that widget once
-                                  // (see its doc); do not build another
-                                  // TextField here. HTML `.searchbox` radius
-                                  // for the mushaf view is 16px.
-                                  KhatwaSearchField(
-                                    controller: _searchController,
-                                    hintText: l10n.searchMushafHint,
-                                    onChanged: (value) =>
-                                        setState(() => _query = value),
-                                    borderRadius: 16,
-                                    showClearButton: true,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  SegTabs(
-                                    labels: <String>[
-                                      l10n.all,
-                                      l10n.makki,
-                                      l10n.madani,
-                                    ],
-                                    index: _SurahFilter.values.indexOf(_filter),
-                                    onChanged: (i) => setState(
-                                      () => _filter = _SurahFilter.values[i],
-                                    ),
-                                    // Chips straight on the screen, 8px apart:
-                                    // the selected one is a single sliding
-                                    // emerald thumb behind the labels.
-                                    trackColor: Colors.transparent,
-                                    padding: 0,
-                                    gap: 8,
-                                    minHeight: 44,
-                                    thumbColor: isDark
-                                        ? KhatwaColors.emeraldDark
-                                        : KhatwaColors.emerald,
-                                    thumbRadius: 999,
-                                    thumbShadow: const <BoxShadow>[],
-                                    segmentColor: isDark
-                                        ? KhatwaColors.darkSoft
-                                        : KhatwaColors.lightSoft,
-                                    selectedColor: isDark
-                                        ? const Color(0xFF07332B)
-                                        : Colors.white,
-                                    unselectedColor: isDark
-                                        ? KhatwaColors.emeraldDark
-                                        : KhatwaColors.emerald,
-                                    labelStyle: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontFamily: AppTheme.fontFamily,
-                                    ),
-                                  ),
-                                ],
+                        ),
+                        const SizedBox(height: 12),
+                        _Entrance(
+                          animation: _entrance,
+                          interval: const Interval(0.3, 0.8),
+                          child: _QuickToolsBar(
+                            onBookmark: () => unawaited(
+                              showMushafBookmarksSheet(
+                                context,
+                                onOpenPage: _openPage,
+                                onOpenAyah: (location) =>
+                                    unawaited(_openAyahLocation(location)),
                               ),
                             ),
-                            const SizedBox(height: 14),
-                            if (reference != null)
-                              reference
-                            else if (_searchesAyahs)
-                              _AyahResults(query: _query, onOpen: _openAyah),
-                            if (reference == null &&
-                                surahs.isEmpty &&
-                                !_searchesAyahs)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 24),
-                                child: KhatwaEmptyState(
-                                  icon: LucideIcons.search,
-                                  title: l10n.search,
-                                  detail: l10n.noSearchResults,
+                            onLastReading: () => _openPage(currentPage),
+                            onSpecificPage: _showGoToSheet,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (_section == _BrowseSection.ajza)
+                          _JuzSection(currentJuz: currentJuz, onTap: _openJuz),
+                        if (_section == _BrowseSection.surahs) ...<Widget>[
+                          _Entrance(
+                            animation: _entrance,
+                            interval: const Interval(0.45, 1),
+                            child: Column(
+                              children: <Widget>[
+                                _SurahHead(
+                                  countText: _countText(l10n, surahs.length),
+                                  grid: _grid,
+                                  onToggleGrid: (grid) =>
+                                      setState(() => _grid = grid),
                                 ),
-                              )
-                            else if (reference == null)
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 220),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeInCubic,
-                                // Fade + a slight scale/rise (~4-8px) so the
-                                // grid <-> list swap is no longer instant; both
-                                // transform-only, so it stays at 60fps.
-                                transitionBuilder: (child, animation) =>
-                                    FadeTransition(
-                                      opacity: animation,
-                                      child: AnimatedBuilder(
-                                        animation: animation,
-                                        builder: (context, inner) =>
-                                            Transform.translate(
-                                              offset: Offset(
-                                                0,
-                                                6 * (1 - animation.value),
-                                              ),
-                                              child: Transform.scale(
-                                                scale:
-                                                    0.985 +
-                                                    0.015 * animation.value,
-                                                child: inner,
-                                              ),
+                                const SizedBox(height: 12),
+                                // Shared KhatwaSearchField — the icon + hint
+                                // midline is built into that widget once
+                                // (see its doc); do not build another
+                                // TextField here. HTML `.searchbox` radius
+                                // for the mushaf view is 16px.
+                                KhatwaSearchField(
+                                  controller: _searchController,
+                                  hintText: l10n.searchMushafHint,
+                                  onChanged: (value) =>
+                                      setState(() => _query = value),
+                                  borderRadius: 16,
+                                  showClearButton: true,
+                                ),
+                                const SizedBox(height: 10),
+                                SegTabs(
+                                  labels: <String>[
+                                    l10n.all,
+                                    l10n.makki,
+                                    l10n.madani,
+                                  ],
+                                  index: _SurahFilter.values.indexOf(_filter),
+                                  onChanged: (i) => setState(
+                                    () => _filter = _SurahFilter.values[i],
+                                  ),
+                                  // Chips straight on the screen, 8px apart:
+                                  // the selected one is a single sliding
+                                  // emerald thumb behind the labels.
+                                  trackColor: Colors.transparent,
+                                  padding: 0,
+                                  gap: 8,
+                                  minHeight: 44,
+                                  thumbColor: isDark
+                                      ? KhatwaColors.emeraldDark
+                                      : KhatwaColors.emerald,
+                                  thumbRadius: 999,
+                                  thumbShadow: const <BoxShadow>[],
+                                  segmentColor: isDark
+                                      ? KhatwaColors.darkSoft
+                                      : KhatwaColors.lightSoft,
+                                  selectedColor: isDark
+                                      ? const Color(0xFF07332B)
+                                      : Colors.white,
+                                  unselectedColor: isDark
+                                      ? KhatwaColors.emeraldDark
+                                      : KhatwaColors.emerald,
+                                  labelStyle: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontFamily: AppTheme.fontFamily,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          if (reference != null)
+                            reference
+                          else if (_searchesAyahs)
+                            _AyahResults(query: _query, onOpen: _openAyah),
+                          if (reference == null &&
+                              surahs.isEmpty &&
+                              !_searchesAyahs)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 24),
+                              child: KhatwaEmptyState(
+                                icon: LucideIcons.search,
+                                title: l10n.search,
+                                detail: l10n.noSearchResults,
+                              ),
+                            )
+                          else if (reference == null)
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              // Fade + a slight scale/rise (~4-8px) so the
+                              // grid <-> list swap is no longer instant; both
+                              // transform-only, so it stays at 60fps.
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                    opacity: animation,
+                                    child: AnimatedBuilder(
+                                      animation: animation,
+                                      builder: (context, inner) =>
+                                          Transform.translate(
+                                            offset: Offset(
+                                              0,
+                                              6 * (1 - animation.value),
                                             ),
-                                        child: child,
-                                      ),
+                                            child: Transform.scale(
+                                              scale:
+                                                  0.985 +
+                                                  0.015 * animation.value,
+                                              child: inner,
+                                            ),
+                                          ),
+                                      child: child,
                                     ),
-                                child: _grid
-                                    ? _SurahGrid(
-                                        key: const ValueKey<String>('grid'),
-                                        surahs: surahs,
-                                        onTap: _openSurah,
-                                      )
-                                    : _SurahList(
-                                        key: const ValueKey<String>('list'),
-                                        surahs: surahs,
-                                        onTap: _openSurah,
-                                      ),
-                              ),
-                          ],
+                                  ),
+                              child: _grid
+                                  ? _SurahGrid(
+                                      key: const ValueKey<String>('grid'),
+                                      surahs: surahs,
+                                      onTap: _openSurah,
+                                    )
+                                  : _SurahList(
+                                      key: const ValueKey<String>('list'),
+                                      surahs: surahs,
+                                      onTap: _openSurah,
+                                    ),
+                            ),
                         ],
-                      ),
-              ),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -715,130 +599,6 @@ class _PressableState extends State<_Pressable> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Today's saved assignment for the Mushaf tab's compact wird card.
-class _TodayWirdSummary {
-  const _TodayWirdSummary({
-    required this.groupId,
-    required this.groupName,
-    required this.assignmentId,
-    required this.fromPage,
-    required this.toPage,
-  });
-
-  final String groupId;
-  final String groupName;
-  final String assignmentId;
-  final int fromPage;
-  final int toPage;
-}
-
-/// The compact «ورد اليوم» card under the hero: shows the saved range and the
-/// one «اقرأ الآن» button, never opening a page directly.
-class _TodayWirdCard extends StatelessWidget {
-  const _TodayWirdCard({required this.summary, required this.onRead});
-
-  final _TodayWirdSummary summary;
-  final VoidCallback onRead;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = KhatwaTokens.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final count = (summary.toPage - summary.fromPage + 1).clamp(1, 604);
-    return Container(
-      key: const ValueKey('mushaf-today-wird-card'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: t.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(LucideIcons.flame, size: 18, color: t.goldText),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  l10n.wirdToday,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: t.ink,
-                    fontFamily: AppTheme.fontFamily,
-                  ),
-                ),
-              ),
-              if (summary.groupName.isNotEmpty)
-                Flexible(
-                  child: Text(
-                    summary.groupName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: t.pri,
-                      fontFamily: AppTheme.fontFamily,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${summary.fromPage} ← ${summary.toPage}',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: t.ink,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '$count ${l10n.pages}',
-            style: TextStyle(
-              fontSize: 12.5,
-              color: t.muted,
-              fontFamily: AppTheme.fontFamily,
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              key: const ValueKey('mushaf-today-wird-read'),
-              onPressed: onRead,
-              icon: const Icon(LucideIcons.bookOpen, size: 19),
-              label: Text(
-                l10n.readNow,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: AppTheme.fontFamily,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: dark ? KhatwaColors.emeraldDark : t.pri,
-                foregroundColor: dark ? const Color(0xFF07332B) : Colors.white,
-                elevation: 0,
-                shadowColor: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1869,7 +1629,6 @@ class _PagesGridState extends State<_PagesGrid> {
         Expanded(
           child: GridView.builder(
             controller: widget.scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               // Three across, one height for every tile: uniform two-line

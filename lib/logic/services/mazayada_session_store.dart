@@ -155,6 +155,20 @@ class MazayadaSessionStore {
     return session;
   }
 
+  /// Every open session still held on this device (used only at cold start
+  /// to close a session left open by a killed process). Expired/corrupt ones
+  /// are removed by [readOpen].
+  List<MazayadaSession> readAllOpen() {
+    final out = <MazayadaSession>[];
+    for (final key in _preferences.getKeys().toList()) {
+      if (!key.startsWith(_openKeyPrefix)) continue;
+      final assignmentId = key.substring(_openKeyPrefix.length);
+      final session = readOpen(assignmentId);
+      if (session != null) out.add(session);
+    }
+    return out;
+  }
+
   /// Stores the open session, under its own assignment.
   Future<void> writeOpen(MazayadaSession session) => _preferences.setString(
     '$_openKeyPrefix${session.assignmentId}',

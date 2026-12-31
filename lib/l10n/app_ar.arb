@@ -2681,19 +2681,19 @@
   "notificationsEncouragement": "التشجيعات",
   "notificationsEncouragementSub": "عندما يشجّعك أحد أفراد مجموعتك",
   "notificationsBidding": "المزايدات",
-  "notificationsBiddingSub": "المزايدات وفائز اليوم",
+  "notificationsBiddingSub": "المزايدات",
   "notificationsFriends": "الأصدقاء",
   "notificationsFriendsSub": "عندما يُنهي أحد أفراد مجموعتك ورده",
   "notificationsKhatmah": "الختمة",
   "notificationsKhatmahSub": "تقدّم الختمة وإتمامها",
   "notificationsStreak": "السلسلة",
-  "notificationsStreakSub": "السلسلة والتنبيه قبل انكسارها والتجميد وحصيلة الأسبوع",
+  "notificationsStreakSub": "السلسلة والتنبيه قبل انكسارها والتجميد",
   "notificationsPrefsFailed": "تعذّر تحميل إعدادات الإشعارات. حاول مرة أخرى.",
   "notificationsPrefsSaveFailed": "تعذّر حفظ التغيير. حاول مرة أخرى.",
   "notificationsAlwaysOnNote": "التحذيرات وإعلانات المجموعة تصلك دائمًا.",
   "nudgeRecipientMuted": "هذا العضو أوقف إشعارات التشجيع",
   "nudgeAlreadyToday": "لقد شجّعت هذا العضو اليوم — يمكنك تشجيع غدًا",
-  "nudgeRecipientDailyLimit": "هذا الشخص تلقّى تشجيعًا كثيرًا من باقي الأشخاص اليوم",
+  "nudgeRecipientDailyLimit": "وصل هذا العضو إلى حدّ التشجيع اليومي (5 مشجّعين)",
   "remindersMasterOffNote": "التذكيرات موقوفة من شاشة الإشعارات.",
   "remindersDayEndHint": "يصلك فقط إن لم تُتمّ وِرد اليوم.",
   "remindersWhyNote": "تذكيراتك تصلك من جهازك في الأوقات التي تختارها.",
@@ -3805,7 +3805,7 @@
   ,"bidFinishSavedOffline": "حُفظ إنهاء مزايدتك وسيُزامن تلقائياً عند عودة الاتصال."
   ,"bidCancelling": "جارٍ الإلغاء…"
   ,"bidFinishing": "جارٍ الإنهاء…"
-  ,"offlineSavedLabel": "بيانات محفوظة"
+  ,"offlineSavedLabel": "وضع عدم اتصال بالإنترنت (آخر بيانات محفوظة تُعرض الآن)"
   ,"refreshFailed": "تعذّر تحديث البيانات. حاول مرة أخرى."
   ,"offlineWeakTitle": "الاتصال ضعيف"
   ,"offlineWeakBody": "ما زلنا نحمّل بياناتك…"
@@ -3825,4 +3825,17 @@
   ,"adminAdjustAutoPointsAfter": "تُحسب نقاط الورد والمزايدة تلقائياً على السيرفر"
   ,"adminAdjustNextPageShort": "التالي: صفحة {page}"
   ,"@adminAdjustNextPageShort": {"placeholders":{"page":{"type":"int"}}}
+  ,"seasonAnnouncementTitleBoth": "أوائل الشهر والأسبوع"
+  ,"seasonAnnouncementTitleMonth": "أوائل الشهر"
+  ,"seasonAnnouncementTitleWeek": "أوائل الأسبوع"
+  ,"seasonAnnouncementMonth": "أوائل الشهر المنتهي"
+  ,"seasonAnnouncementWeek": "أوائل الأسبوع المنتهي"
+  ,"seasonAnnouncementMonthSub": "أعلى النقاط في الشهر الميلادي المنتهي"
+  ,"seasonAnnouncementWeekSub": "أعلى النقاط في الأسبوع المنتهي (السبت إلى الجمعة)"
+  ,"seasonAnnouncementViewRanking": "عرض التصنيف"
+  ,"seasonAnnouncementYouTop": "أنت ضمن الثلاثة الأوائل — المركز {place}"
+  ,"@seasonAnnouncementYouTop": {"placeholders":{"place":{"type":"int"}}}
+  ,"seasonAnnouncementInboxTitle": "إعلان أوائل الشهر والأسبوع"
+  ,"seasonAnnouncementInboxMonth": "أوائل الشهر"
+  ,"seasonAnnouncementInboxWeek": "أوائل الأسبوع"
 }

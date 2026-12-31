@@ -9,7 +9,7 @@ import 'package:khatwa/ui/widgets/design/offline_saved_label.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('offline marker is only the centred saved-data label', (
+  testWidgets('offline marker is the centred explanatory label', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -28,7 +28,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('offline-saved-label')), findsOneWidget);
-    expect(find.text('بيانات محفوظة'), findsOneWidget);
+    expect(
+      find.text('وضع عدم اتصال بالإنترنت (آخر بيانات محفوظة تُعرض الآن)'),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.wifi_off), findsNothing);
     final center = tester.widget<Center>(
       find.byKey(const ValueKey('offline-saved-label')),

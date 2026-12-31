@@ -89,65 +89,14 @@ begin
   insert into public.notification_prefs (user_id, kind, enabled)
   values (ud, 'streak', false);
 
-  -- ============ the weekly summary =======================================
-  created := public.notify_weekly_summaries(we);
-  insert into t_check (name, ok, detail)
-  values ('one summary per member, never one per group', created = 3,
-          'queued=' || created || ' (ua, ub, uc — not ud, who is muted, and '
-          || 'not ue, who read nothing)');
-
-  select count(*) into rows_n from public.notifications_log
-   where type = 'weekly_summary';
-  select count(*) into groups_n from public.notifications_log n
-   where n.type = 'weekly_summary' and n.user_id = ua;
-  insert into t_check (name, ok, detail)
-  values ('the member who read in two groups still has exactly one row',
-          rows_n = 3 and groups_n = 1,
-          'rows=' || rows_n || ' for ua=' || groups_n);
-
-  select jsonb_array_length(n.data -> 'groups') into groups_n
-  from public.notifications_log n
-  where n.type = 'weekly_summary' and n.user_id = ua;
-  select (n.data ->> 'total_pages')::int, (n.data ->> 'total_days')::int
-    into pages, days
-  from public.notifications_log n
-  where n.type = 'weekly_summary' and n.user_id = ua;
-  insert into t_check (name, ok, detail)
-  values ('the two groups are listed and the week''s totals are exact',
-          groups_n = 2 and pages = 8 and days = 2,
-          'groups=' || groups_n || ' pages=' || pages || ' days=' || days);
-
-  select (n.data -> 'groups' -> 0 ->> 'name') into title
-  from public.notifications_log n
-  where n.type = 'weekly_summary' and n.user_id = ua;
-  insert into t_check (name, ok, detail)
-  values ('the biggest group is listed first',
-          title = 'مجموعة الأسبوع', 'first=' || coalesce(title, '-'));
-
-  select count(*) into rows_n from public.notifications_log
-   where type = 'weekly_summary' and user_id = ue;
-  insert into t_check (name, ok, detail)
-  values ('a member who read nothing gets no summary', rows_n = 0,
-          'rows=' || rows_n);
-
-  select count(*) into rows_n from public.notifications_log
-   where type = 'weekly_summary' and user_id = ud;
-  insert into t_check (name, ok, detail)
-  values ('a member who turned «السلسلة» off gets no summary', rows_n = 0,
-          'rows=' || rows_n);
-
-  select bool_and(not n.push_enabled and n.status = 'pending') into pushed
-  from public.notifications_log n where n.type = 'weekly_summary';
-  insert into t_check (name, ok, detail)
-  values ('every summary is in-app only (no push)', pushed,
-          'all in-app and waiting=' || pushed);
-
+  -- ============ the weekly summary is retired ===========================
   created := public.notify_weekly_summaries(we);
   select count(*) into rows_n from public.notifications_log
    where type = 'weekly_summary';
   insert into t_check (name, ok, detail)
-  values ('a second run of the same week queues nothing new',
-          created = 0 and rows_n = 3, 'queued=' || created || ' rows=' || rows_n);
+  values ('weekly summary generates no notification',
+          created = 0 and rows_n = 0,
+          'queued=' || created || ' rows=' || rows_n);
 
   -- ============ the milestones ===========================================
   created := public.notify_streak_milestones(we);
@@ -193,18 +142,18 @@ begin
   from (values ('weekly_summary'), ('achievement')) as k(kind)
   where public.notification_pref_kind(k.kind) = 'streak';
   insert into t_check (name, ok, detail)
-  values ('both kinds belong to the «السلسلة» switch', rows_n = 2,
-          'mapped=' || rows_n || '/2');
+  values ('only achievement belongs to the «السلسلة» switch', rows_n = 1,
+          'mapped=' || rows_n || '/1');
 
   -- ============ the job really calls them ================================
   select count(*) into rows_n
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname = 'run_midnight_job'
     and p.prosrc like '%notify_streak_milestones%'
-    and p.prosrc like '%notify_weekly_summaries%';
+    and p.prosrc not like '%notify_weekly_summaries%';
   insert into t_check (name, ok, detail)
-  values ('the 00:00 job queues both (no new schedule)', rows_n = 1,
-          'calls=' || rows_n);
+  values ('the 00:00 job queues milestones and no weekly summary',
+          rows_n = 1, 'calls=' || rows_n);
 
   -- ============ cleanup ==================================================
   delete from public.notifications_log

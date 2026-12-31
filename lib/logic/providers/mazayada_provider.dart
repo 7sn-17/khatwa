@@ -104,8 +104,10 @@ class MazayadaSessionController extends _$MazayadaSessionController {
     final key =
         '${session.assignmentId}:'
         '${session.startedAt.microsecondsSinceEpoch}';
-    await store.clearOpen(session.assignmentId);
+    // Clear the live state before any await: a concurrent end/exit or a page
+    // dwell callback must see the session as closed immediately.
     state = null;
+    await store.clearOpen(session.assignmentId);
     if (session.pages.isEmpty) {
       return (status: MazayadaEnd.nothingNew, pages: 0);
     }
@@ -145,6 +147,40 @@ class MazayadaSessionController extends _$MazayadaSessionController {
       return (status: MazayadaEnd.queued, pages: session.count);
     }
   }
+}
+
+/// Closes any mazayada session left open on this device by a killed app.
+///
+/// Called once at cold start (and whenever the reader opens). The session is
+/// cleared locally first, then recorded/queued with the same idempotency key
+/// the normal end uses, so a restart can neither lose its pages nor count a
+/// page twice. A session with no pages is simply discarded.
+@riverpod
+Future<int> recoverOpenMazayadaSessions(Ref ref) async {
+  final store = ref.watch(mazayadaSessionStoreProvider);
+  final engine = ref.watch(offlineSyncProvider);
+  var recovered = 0;
+  for (final session in store.readAllOpen()) {
+    await store.clearOpen(session.assignmentId);
+    if (!session.isToday || session.pages.isEmpty) continue;
+    final key =
+        '${session.assignmentId}:'
+        '${session.startedAt.microsecondsSinceEpoch}';
+    try {
+      await engine.recordMazayadaSession(
+        assignmentId: session.assignmentId,
+        groupId: session.groupId,
+        pages: session.pages,
+        startedAt: session.startedAt,
+        idempotencyKey: key,
+      );
+      recovered++;
+    } on Object {
+      // A permanent refusal drops it; a transport failure is already queued by
+      // the engine's own offline path.
+    }
+  }
+  return recovered;
 }
 
 /// Pushes the sessions that ended without the server answering.

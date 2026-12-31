@@ -18,6 +18,7 @@ import 'package:khatwa/logic/providers/open_adhkar_provider.dart';
 import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
+import 'package:khatwa/logic/providers/open_ranking_provider.dart';
 import 'package:khatwa/logic/providers/ranking_provider.dart';
 import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
@@ -571,6 +572,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(openAdhkarProvider, (_, next) {
       if (next == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) => _showAdhkar(next));
+    });
+    // «عرض التصنيف» from the season announcement switches to the live
+    // Ranking tab; the tab resets to all-time points on the request.
+    ref.listen<int>(openRankingProvider, (previous, next) {
+      if (next <= (previous ?? 0)) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onTap(3);
+      });
     });
     // A new-report notice for the app administration opens the reports desk.
     ref.listen(openAdminReportsProvider, (_, next) {

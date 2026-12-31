@@ -114,6 +114,94 @@ void main() {
     });
   });
 
+  group('the one reader start rule', () {
+    final now = DateTime(2026, 12, 31, 10);
+    test('no saved position falls back to the wird start', () {
+      expect(
+        resolveReaderStartPage(
+          savedPage: null,
+          savedAt: null,
+          fallbackPage: 34,
+          wirdPages: <int>[34, 35, 36],
+          now: now,
+        ),
+        34,
+      );
+      expect(
+        resolveReaderStartPage(
+          savedPage: null,
+          savedAt: null,
+          fallbackPage: 300,
+          wirdPages: <int>[34, 35, 36],
+          now: now,
+        ),
+        34,
+      );
+    });
+
+    test('saved page 120 wins over a wird starting at 110', () {
+      expect(
+        resolveReaderStartPage(
+          savedPage: 120,
+          savedAt: DateTime(2026, 12, 31, 9),
+          fallbackPage: 110,
+          wirdPages: <int>[110, 111, 112, 113, 114],
+          now: now,
+        ),
+        120,
+      );
+    });
+
+    test('a same-day backward page is kept for re-reading', () {
+      expect(
+        resolveReaderStartPage(
+          savedPage: 90,
+          savedAt: DateTime(2026, 12, 31, 9),
+          fallbackPage: 110,
+          wirdPages: <int>[110, 111, 112],
+          now: now,
+        ),
+        90,
+      );
+    });
+
+    test('a new day skips a finished page before today\'s start', () {
+      expect(
+        resolveReaderStartPage(
+          savedPage: 110,
+          savedAt: DateTime(2026, 12, 30, 20),
+          fallbackPage: 111,
+          wirdPages: <int>[111, 112, 113],
+          now: now,
+        ),
+        111,
+      );
+      expect(
+        resolveReaderStartPage(
+          savedPage: 120,
+          savedAt: DateTime(2026, 12, 30, 20),
+          fallbackPage: 111,
+          wirdPages: <int>[111, 112, 113],
+          now: now,
+        ),
+        120,
+      );
+    });
+
+    test('clamps to the 604-page khatmah bounds', () {
+      expect(
+        resolveReaderStartPage(
+          savedPage: 900,
+          savedAt: now,
+          fallbackPage: 1,
+          wirdPages: const <int>[],
+          now: now,
+        ),
+        604,
+      );
+    });
+  });
+
   group('the position notifier', () {
     /// A repository that answers without a network, and counts what it was
     /// asked.
@@ -226,6 +314,32 @@ void main() {
       container = build();
       await container.read(mushafReadingPositionProvider.notifier).reconciled();
       expect(repository.saves.map((s) => s.page), <int>[50]);
+      expect(store.readPosition('account-a')!.pending, isFalse);
+    });
+
+    test('saveNow always writes and uploads the current page', () async {
+      await store.writePosition(
+        'account-a',
+        StoredReadingPosition(page: 22, updatedAt: at),
+      );
+      repository.account = AccountReadingPosition(page: 22, updatedAt: at);
+      container = build();
+      await container.read(mushafReadingPositionProvider.notifier).saveNow(120);
+      expect(store.readPosition('account-a')!.page, 120);
+      expect(store.readPosition('account-a')!.pending, isFalse);
+      expect(repository.saves.map((s) => s.page), <int>[120]);
+    });
+
+    test('flushPending sends an offline page on reconnect', () async {
+      container = build();
+      repository.offline = true;
+      await container.read(mushafReadingPositionProvider.notifier).saveNow(120);
+      expect(store.readPosition('account-a')!.pending, isTrue);
+      repository.offline = false;
+      await container
+          .read(mushafReadingPositionProvider.notifier)
+          .flushPending();
+      expect(repository.saves.map((s) => s.page), <int>[120]);
       expect(store.readPosition('account-a')!.pending, isFalse);
     });
 

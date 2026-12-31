@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
+import 'package:khatwa/logic/providers/mazayada_provider.dart';
+import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -45,7 +47,11 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_probe()));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(recoverOpenMazayadaSessionsProvider.future));
+      unawaited(_probe());
+    });
   }
 
   @override
@@ -102,6 +108,9 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
       // Drop the saved-data marker immediately and refresh what is on screen
       // before waiting for the queue to drain.
       KhatwaInvalidation.afterReconnect(ref.invalidate);
+      unawaited(
+        ref.read(mushafReadingPositionProvider.notifier).flushPending(),
+      );
       await _syncAndRefresh(showDone: previous == false);
     }
   }
