@@ -56,10 +56,9 @@ Two halves, and the split is the whole design:
   left-to-right; the isolate keeps the name its own run and the Arabic its own
   direction (owner's report, 2026-12-12). Verified live: the rendered title is
   «⁨John Smith⁩ يقول لك».
-- **The weekly summary is in-app, never a push.** It is one row per member per
-  week listing every group, and it rides the new in-app delivery path — which is
-  what lets the text be a whole week long and costs no push quota at all. A week
-  with nothing read queues nothing: a summary that says "0 صفحة" is a scold.
+- ~~**The weekly summary is in-app, never a push.**~~ **Retired 2026-12-31:**
+  `notify_weekly_summaries` is a no-op and no weekly-summary rows are generated
+  or shown; the weekly/monthly top-three in-app announcement replaces it.
 - **Milestones are personal and told once, ever** — at the highest milestone
   reached and not yet told. A jump from five days to nine congratulates seven
   rather than skipping it; a jump to thirty does not then tell them about seven the
@@ -245,9 +244,10 @@ on purpose.
 7. A sixth sender sees «هذا الشخص تلقّى تشجيعًا كثيرًا من باقي الأشخاص اليوم».
 8. Toggling each switch off stops its server notifications.
 9. Warnings and announcements still arrive with every switch off.
-10. The friend-finished push stops after the third finisher.
+10. The friend-finished push follows the 2026-12-31 group-size rule (≤10 all,
+    11–15 first five, ≥16 first one); the rest are inbox-only.
 11. Changing the phone's timezone still lands the reminder at the Damascus time.
-12. The weekly summary appears in the bell sheet and is never a phone push.
+12. The weekly summary no longer appears; the season announcement does.
 13. **Realtime under 3 seconds** (Part 9): a groupmate finishing updates the
     «لم يُنهوا بعد» row without reopening the screen. *Not verified in this
     checkout — there is no device here. If it exceeds 3 seconds on a phone, it is
