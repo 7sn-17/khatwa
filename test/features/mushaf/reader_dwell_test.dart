@@ -172,6 +172,8 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: MushafReaderScreen(
             initialPage: 1,
+            wirdPages: [1, 2],
+            wirdStart: 1,
             assignmentId: 'assignment-1',
             resumeFromSaved: false,
           ),
@@ -223,6 +225,8 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: MushafReaderScreen(
             initialPage: 1,
+            wirdPages: [1, 2],
+            wirdStart: 1,
             assignmentId: 'assignment-1',
             resumeFromSaved: false,
           ),
