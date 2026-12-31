@@ -11,6 +11,7 @@ import 'package:khatwa/logic/providers/open_ranking_provider.dart';
 import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
+import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 

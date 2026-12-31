@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:khatwa/core/config/app_config.dart';
-import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:khatwa/data/repositories/reading_position_repository.dart';
+import 'package:khatwa/data/supabase/supabase_service.dart';
 import 'package:khatwa/logic/services/mushaf_prefs_store.dart';
 import 'package:khatwa/logic/services/offline_sync_service.dart';
 import 'package:material_ui/material_ui.dart';

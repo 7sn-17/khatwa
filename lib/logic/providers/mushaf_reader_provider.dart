@@ -118,8 +118,8 @@ int resolveReaderStartPage({
   required DateTime now,
 }) {
   int clamp(int page) => page.clamp(1, AppConstants.totalMushafPages);
-  int firstWird = 0;
-  int lastWird = 0;
+  var firstWird = 0;
+  var lastWird = 0;
   if (wirdPages.isNotEmpty) {
     firstWird = wirdPages.reduce((a, b) => a < b ? a : b);
     lastWird = wirdPages.reduce((a, b) => a > b ? a : b);

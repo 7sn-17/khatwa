@@ -448,9 +448,9 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          locale: const Locale('ar'),
-          localizationsDelegates: const [
+        child: const MaterialApp(
+          locale: Locale('ar'),
+          localizationsDelegates: [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
@@ -459,7 +459,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: MushafReaderScreen(
             initialPage: 110,
-            wirdPages: <int>[110, 111, 112, 113, 114],
+            wirdPages: [110, 111, 112, 113, 114],
             wirdStart: 110,
           ),
         ),
@@ -471,7 +471,7 @@ void main() {
   });
 
   testWidgets(
-    'a new day opens on today\'s start after yesterday\'s finished page',
+    "a new day opens on today's start after yesterday's finished page",
     (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       preferences = await SharedPreferences.getInstance();
@@ -505,9 +505,9 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
-            locale: const Locale('ar'),
-            localizationsDelegates: const [
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            localizationsDelegates: [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
@@ -516,7 +516,7 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: MushafReaderScreen(
               initialPage: 120,
-              wirdPages: <int>[120, 121, 122],
+              wirdPages: [120, 121, 122],
               wirdStart: 120,
             ),
           ),

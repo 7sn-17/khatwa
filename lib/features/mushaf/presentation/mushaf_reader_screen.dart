@@ -246,6 +246,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   /// Guard for the exit path that saves the page and closes an open session.
   bool _leavingReader = false;
 
+  late final MushafReadingPosition _positionController;
+  MazayadaSessionController? _mazayadaController;
+
   /// How far the current gesture has travelled along that axis.
   ///
   /// The pager itself never receives the gesture: the zoomable page above it
@@ -293,6 +296,13 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _positionController = ref.read(mushafReadingPositionProvider.notifier);
+    final initialAssignment = widget.assignmentId;
+    if (initialAssignment != null) {
+      _mazayadaController = ref.read(
+        mazayadaSessionControllerProvider(initialAssignment).notifier,
+      );
+    }
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
     // One reading position for every entry point: the last page the member
@@ -390,22 +400,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _warmGeneration++;
     // Last-chance fallback for a route removed without the exit handler: keep
     // the current page locally and close an open mazayada session.
-    try {
-      unawaited(
-        ref
-            .read(mushafReadingPositionProvider.notifier)
-            .saveNow(_page, waitForUpload: false),
-      );
-      final assignmentId = widget.assignmentId;
-      if (assignmentId != null) {
-        final provider = mazayadaSessionControllerProvider(assignmentId);
-        if (ref.read(provider) != null) {
-          unawaited(ref.read(provider.notifier).end());
-        }
-      }
-    } on Object {
-      // Best effort while the widget tree is going away.
-    }
+    unawaited(_positionController.saveNow(_page, waitForUpload: false));
+    unawaited(_mazayadaController?.end());
     _transform
       ..removeListener(_onTransform)
       ..dispose();
@@ -421,11 +417,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       // Leaving the app saves the current page immediately and closes any
       // open mazayada session so it cannot keep counting afterwards.
       _cancelLivePage();
-      unawaited(
-        ref
-            .read(mushafReadingPositionProvider.notifier)
-            .saveNow(_page, waitForUpload: false),
-      );
+      unawaited(_positionController.saveNow(_page, waitForUpload: false));
       unawaited(_closeMazayadaOnBackground());
     } else if (state == AppLifecycleState.inactive) {
       _cancelLivePage();
@@ -1333,7 +1325,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     final assignmentId = widget.assignmentId;
     if (assignmentId == null || _endingMazayada) return;
     _cancelLivePage();
-    final l10n = AppLocalizations.of(context);
     setState(() => _endingMazayada = true);
     final result = await ref
         .read(mazayadaSessionControllerProvider(assignmentId).notifier)
@@ -1556,7 +1547,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (KhatwaOverlays.blockingVisible) return;
+        if (KhatwaOverlays.blockingVisible.value) return;
         unawaited(_leaveReader());
       },
       child: KhatwaBackScope(

@@ -165,7 +165,7 @@ void main() {
       );
     });
 
-    test('a new day skips a finished page before today\'s start', () {
+    test("a new day skips a finished page before today's start", () {
       expect(
         resolveReaderStartPage(
           savedPage: 110,
