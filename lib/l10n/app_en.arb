@@ -3782,7 +3782,33 @@
   "profileBadgeEarned": "Earned",
   "pointsSourcesTitle": "Points source",
   "pointsSourceWird": "Wird",
-  "pointsSourceExtra": "Extra",
+  "pointsSourceExtra": "Mazayada",
+  "pointsSourceLegacy": "Earlier points",
+  "pointsRewardsDetailsTitle": "Reward details",
+  "pointsRewardsToday": "Today's rewards",
+  "pointsRewardsAll": "All rewards",
+  "pointsRewardsAchievement": "Achievement rewards",
+  "pointsRewardsEncouragement": "Encouragement rewards",
+  "pointsRewardFullWeek": "Full week completed",
+  "pointsRewardKhatmah": "Khatmah completed",
+  "pointsRewardLegacySpeed": "Earlier achievement reward",
+  "pointsRewardsEmpty": "No rewards in this period.",
+  "pointsDeductionsDetailsTitle": "Deduction details",
+  "pointsDeductionsToday": "Today's deductions",
+  "pointsDeductionsAll": "All deductions",
+  "pointsDeductionAbsence": "Missed daily wird",
+  "pointsDeductionFreeze": "Freeze day",
+  "pointsDeductionAdjustment": "Administrative deduction",
+  "pointsDeductionsEmpty": "No deductions in this period.",
+  "pointsLossAmount": "{count, plural, one{− 1 point} other{− {count} points}}",
+  "@pointsLossAmount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifKindPoints": "Points deduction",
   "pointsSourceAdhkar": "Adhkar",
   "pointsSourceStreak": "Streak",
   "pointsSourceRewards": "Rewards",

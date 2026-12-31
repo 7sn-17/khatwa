@@ -6,6 +6,7 @@ import 'package:khatwa/core/router/app_router.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
+import 'package:khatwa/logic/providers/open_points_deductions_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
@@ -67,6 +68,15 @@ class _PushNotificationsState extends ConsumerState<PushNotifications> {
     // value the shell consumes, so a cold start works too.
     if (message.type == 'report_received') {
       ref.read(openAdminReportsProvider.notifier).request();
+      ref.read(appRouterProvider).go('/');
+      return;
+    }
+
+    // A points-deduction notice opens the points source on its deductions
+    // detail, not a group's wird.
+    if (message.type == 'points_deduction' ||
+        message.type == 'points_deduction_admin') {
+      ref.read(openPointsDeductionsProvider.notifier).request();
       ref.read(appRouterProvider).go('/');
       return;
     }

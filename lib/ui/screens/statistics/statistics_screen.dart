@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ import 'package:khatwa/ui/widgets/design/badge_stats_grid.dart';
 import 'package:khatwa/ui/widgets/design/freeze_card.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_group_avatar.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/design/points_details_sheet.dart';
 import 'package:khatwa/ui/widgets/design/points_sources_card.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -108,11 +110,20 @@ class StatisticsScreen extends ConsumerStatefulWidget {
     this.onGroupTap,
     this.onCreateGroup,
     this.onDiscoverGroups,
+    this.initialPointsPeriod,
+    this.openDeductionsOnStart = false,
   });
 
   final ValueChanged<UiGroup>? onGroupTap;
   final VoidCallback? onCreateGroup;
   final VoidCallback? onDiscoverGroups;
+
+  /// Initial «يومي / الكل» selection for «مصدر النقاط» (notification taps open
+  /// it on all-time so every deduction is visible).
+  final PointsSourcesPeriod? initialPointsPeriod;
+
+  /// Whether to open the deductions detail sheet as soon as the screen builds.
+  final bool openDeductionsOnStart;
 
   @override
   ConsumerState<StatisticsScreen> createState() => _StatisticsScreenState();
@@ -121,6 +132,25 @@ class StatisticsScreen extends ConsumerStatefulWidget {
 class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
   _Period _period = _Period.week;
   PointsSourcesPeriod _pointsPeriod = PointsSourcesPeriod.today;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialPointsPeriod;
+    if (initial != null) _pointsPeriod = initial;
+    if (widget.openDeductionsOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(showPointsDeductionsDetails(context, period: _pointsPeriod));
+      });
+    }
+  }
+
+  Future<void> _showRewards() =>
+      showPointsRewardsDetails(context, period: _pointsPeriod);
+
+  Future<void> _showDeductions() =>
+      showPointsDeductionsDetails(context, period: _pointsPeriod);
 
   /// Re-reads every provider the screen draws from (the error state's retry).
   void _retry() {
@@ -436,6 +466,8 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                   : sources,
               period: _pointsPeriod,
               onPeriodChanged: (value) => setState(() => _pointsPeriod = value),
+              onRewardsTap: _showRewards,
+              onDeductionsTap: _showDeductions,
             ),
           )
           ..add(AdhkarConsistencyCard(stats: myAdhkarStats))

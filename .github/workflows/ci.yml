@@ -1135,6 +1135,7 @@ jobs:
           LC_ALL: C.UTF-8
           LANG: C.UTF-8
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLATFORMS: ${{ inputs.platforms }}
         run: |
           set -euo pipefail
           release="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
@@ -1143,6 +1144,34 @@ jobs:
           arm32=false
           if [ -f release-assets/Khatwa.apk ]; then arm64=true; fi
           if [ -f release-assets/Khatwa-armeabi-v7a.apk ]; then arm32=true; fi
+
+          # Catalog semantics for a 32-bit-only refresh of the existing release:
+          # the plain Flutter build's Android versionCode is 1000 + build number
+          # (1.3.5+39 -> 1039), while the arm64 host keeps its own (36). The
+          # catalog must advertise the 32-bit APK's real code so 32-bit phones
+          # actually update, and keep `ota: true` + the host code so arm64
+          # phones stay on the OTA track and `patch.yml` keeps its real target.
+          catalog_version_code="$VERSION_CODE"
+          catalog_ota="${OTA_HOST:-false}"
+          catalog_host_code=""
+          if [ "${PLATFORMS:-}" = "arm32-only" ]; then
+            major="${VERSION_NAME%%.*}"
+            catalog_version_code=$((10#$major * 1000 + 10#$VERSION_CODE))
+            catalog_ota=true
+            existing_update="$(curl -fsSL \
+              "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/updates/update.json" \
+              2>/dev/null || true)"
+            if [ -z "$existing_update" ]; then
+              existing_update="$(curl -fsSL "${release}/update.json" 2>/dev/null || true)"
+            fi
+            catalog_host_code="$(printf '%s' "$existing_update" \
+              | jq -r '.otaHostVersionCode // .versionCode // empty' 2>/dev/null || true)"
+            test -n "$catalog_host_code" || {
+              echo "::error::32-bit-only release has no existing arm64 host code in update.json."
+              exit 1
+            }
+            echo "32-bit-only catalog: versionCode ${catalog_version_code}, host ${catalog_host_code}."
+          fi
 
           # `apkUrl` is the **legacy** field. The only clients that read it
           # without `apkUrls` are older than 1.0.2, and every one of them is
@@ -1171,7 +1200,7 @@ jobs:
           # The map being present is what makes it authoritative (apkFor).
           jq -n \
             --arg versionName "$VERSION_NAME" \
-            --argjson versionCode "$VERSION_CODE" \
+            --argjson versionCode "$catalog_version_code" \
             --argjson pubspecVersionCode "$VERSION_CODE" \
             --rawfile notes release_notes/ar.txt \
             --arg apkUrl "$APK_URL" \
@@ -1179,9 +1208,10 @@ jobs:
             --arg arm64 "$arm64" \
             --arg arm32 "$arm32" \
             --arg pageUrl "$PAGE_URL" \
-            --argjson ota "${OTA_HOST:-false}" \
+            --argjson ota "$catalog_ota" \
+            --argjson hostCode "${catalog_host_code:-0}" \
             --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{versionName:$versionName,versionCode:$versionCode,pubspecVersionCode:$pubspecVersionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,apkUrls:((if $arm64 == "true" then {"arm64-v8a":$apkUrl} else {} end) + (if $arm32 == "true" then {"armeabi-v7a":$apkUrlArm32} else {} end)),pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt}' \
+            '{versionName:$versionName,versionCode:$versionCode,pubspecVersionCode:$pubspecVersionCode,notes:($notes | rtrimstr("\n")),apkUrl:$apkUrl,apkUrls:((if $arm64 == "true" then {"arm64-v8a":$apkUrl} else {} end) + (if $arm32 == "true" then {"armeabi-v7a":$apkUrlArm32} else {} end)),pageUrl:$pageUrl,ota:$ota,publishedAt:$publishedAt} + (if $hostCode > 0 then {otaHostVersionCode:$hostCode} else {} end)' \
             > build/app/outputs/flutter-apk/update.json
           cat build/app/outputs/flutter-apk/update.json
 

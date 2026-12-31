@@ -80,9 +80,39 @@ Daily points (per member, once per day across all groups):
   server-side with the same MWL/majority method.
 - **Points sources:** `my_points_sources` and `my_points_sources_today` name
   every source/deduction (wird, backlog, extra, morning/evening/sleep/after-prayer/waking
-  adhkar, streak, weekly rewards, invitations, positive adjustments, losses) and
-  its total equals the adjusted ranking day row exactly; legacy columns stay for
-  old clients. `global_points_days` stores the adhkar breakdown per day.
+  adhkar, streak, rewards, invitations, positive adjustments, losses, and any
+  legacy remainder) and its total equals the adjusted ranking day row and the
+  exact itemized sum; legacy columns stay for old clients.
+  `global_points_days` stores the adhkar breakdown per day.
+- **Points source redesign (2026-12-31):** «مصدر النقاط» renders only non-zero
+  rows (no `+0` rows and no earning-method rows; those live in the points
+  explanation), with a sliding «يومي / الكل» selector, an animated donut/count
+  with the total at its centre, circular library icons and coloured values, and
+  a gold total bar at the bottom. Rewards appear once and open
+  `my_points_reward_details`: achievement rewards (khatmah, legacy speed) and
+  encouragement rewards (full week), each with reason, value and Damascus date
+  and a sum equal to the rewards row. Deductions render with an explicit minus
+  (`−20`, never `+−20`) and open `my_points_deduction_details`: absence, freeze,
+  or administrative adjustment with reason, value and date, filtered to today
+  in «يومي» and all deductions in «الكل», summing exactly to the losses row.
+  Detail RPCs read the same `weekly_bonuses`/`khatmah_bonuses`/
+  `member_adjustments` rows the source totals use, and historical `reward_points`
+  (pre-ranking speed bonuses) are itemized as achievement rewards rather than
+  hidden; any unallocated legacy total is shown as «نقاط سابقة» only when
+  non-zero. Tests: `points_source_details_test.sql`, `backlog_points_test.sql`,
+  `points_sources_complete.sql`, `test/ui/ranking_v2_test.dart`,
+  `test/ui/points_details_sheet_test.dart`.
+- **Deduction notices (2026-12-31):** any negative `member_adjustments` insert
+  queues one immediate, deduped notification (`points_deduction` for
+  absence/freeze, `points_deduction_admin` for administrative deductions,
+  dedupe key `points_deduction:<adjustment id>`) through the existing outbox and
+  `send-notifications`; absence/freeze notices ride the member's existing
+  «السلسلة» switch, administrative notices have no switch and always deliver.
+  The copy states the amount and cause plainly with no blame; tapping it (push
+  or inbox) opens Statistics → «مصدر النقاط» on the deductions detail. Clearing
+  a deduction (late offline finish) removes its notice. Tests:
+  `points_source_details_test.sql`, `send-notifications/render_test.mjs`,
+  `test/ui/notification_target_test.dart`.
 - **V3 audit and repair:** only completed assignments/bids count (pending and
   frozen days cannot leak pages), a frozen day cannot be completed, streak
   counters stay live on the board whenever a day/streak is recomputed, and

@@ -11,6 +11,7 @@ class NotificationTarget {
     this.openBoard = false,
     this.openReports = false,
     this.openRanking = false,
+    this.openPointsDeductions = false,
   });
 
   /// The group's wird to open, when the notice is about a group.
@@ -26,6 +27,9 @@ class NotificationTarget {
   /// Whether the notice should switch to the live points ranking tab.
   final bool openRanking;
 
+  /// Whether tapping the notice opens «مصدر النقاط» on the deductions detail.
+  final bool openPointsDeductions;
+
   /// Whether a tap leads anywhere at all.
   ///
   /// A notice with no destination — a penalty, an app-wide announcement, an
@@ -33,7 +37,11 @@ class NotificationTarget {
   /// member. Tapping it marks it read and stays put, which is honest, and far
   /// better than inventing a screen it has nothing to do with.
   bool get opensNothing =>
-      groupId == null && !openBoard && !openReports && !openRanking;
+      groupId == null &&
+      !openBoard &&
+      !openReports &&
+      !openRanking &&
+      !openPointsDeductions;
 }
 
 /// The destination of a notification of [type], from the row's own fields.
@@ -54,6 +62,9 @@ NotificationTarget notificationTarget(String type, {String? groupId}) {
       return const NotificationTarget(openReports: true);
     case 'season_announcement':
       return const NotificationTarget(openRanking: true);
+    case 'points_deduction':
+    case 'points_deduction_admin':
+      return const NotificationTarget(openPointsDeductions: true);
   }
   if (groupId != null) return NotificationTarget(groupId: groupId);
   return const NotificationTarget();

@@ -468,6 +468,31 @@ function render(row: PendingRow): { title: string; body: string } {
           : "أُزيلت شارة التوثيق من حسابك.",
       };
     }
+    case "points_deduction":
+    case "points_deduction_admin": {
+      // A points deduction the member must be able to understand without
+      // hunting: amount and reason in plain words, no blame. Absence/freeze
+      // deductions name the day; other deductions keep the admin's own reason.
+      const amount = Number(d.amount);
+      const amountText = Number.isFinite(amount) && amount > 0
+        ? `${amount} ${amount === 1 ? "نقطة" : "نقاط"}`
+        : "نقاط";
+      const kind = typeof d.kind === "string" ? d.kind : "adjustment";
+      const rawReason = typeof d.reason === "string" ? d.reason.trim() : "";
+      let body =
+        `خُصم من رصيدك ${amountText}. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+      if (kind === "absence") {
+        body =
+          `خُصم من رصيدك ${amountText} عن يوم غياب عن الورد. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+      } else if (kind === "freeze") {
+        body =
+          `خُصم من رصيدك ${amountText} عن يوم تجميد. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+      } else if (rawReason.length > 0 && rawReason !== "absence_penalty") {
+        body =
+          `خُصم من رصيدك ${amountText}. السبب: ${fill("{reason}", { reason: rawReason })}. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+      }
+      return { title: "تحديث رصيد النقاط", body };
+    }
     case "penalty": {
       // A decision about this member — a warning, a mute, a points deduction,
       // a pages/streak reset, a group/app ban, or a suspension. No switch owns

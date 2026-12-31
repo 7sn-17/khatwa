@@ -5,6 +5,7 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
+import 'package:khatwa/logic/providers/open_points_deductions_provider.dart';
 import 'package:khatwa/logic/providers/open_ranking_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
@@ -107,6 +108,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
       ref.read(openSuggestionProvider.notifier).requestBoard();
     } else if (target.openRanking) {
       ref.read(openRankingProvider.notifier).request();
+    } else if (target.openPointsDeductions) {
+      ref.read(openPointsDeductionsProvider.notifier).request();
     } else if (target.groupId != null) {
       ref.read(openTodayProvider.notifier).request(groupId: target.groupId);
     } else {
