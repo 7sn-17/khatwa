@@ -387,8 +387,9 @@ class GroupDay extends _$GroupDay {
     // A foreground notification about this group means the same thing.
     ref.listen(foregroundMessagesProvider, (previous, next) {
       if (next.value?.groupId == groupId) {
-        ref.invalidate(groupBidsProvider(groupId));
-        ref.invalidate(groupsTodayProvider);
+        ref
+          ..invalidate(groupBidsProvider(groupId))
+          ..invalidate(groupsTodayProvider);
         unawaited(_refresh());
       }
     });
@@ -410,8 +411,9 @@ class GroupDay extends _$GroupDay {
     if (patched.isNotEmpty && !_disposed) state = AsyncData(patched);
     // A finish may also confirm that member's bid; refresh both the bidders
     // row and the Today group totals rather than leaving stale numbers.
-    ref.invalidate(groupBidsProvider(groupId));
-    ref.invalidate(groupsTodayProvider);
+    ref
+      ..invalidate(groupBidsProvider(groupId))
+      ..invalidate(groupsTodayProvider);
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(seconds: 2), () {
       unawaited(_refresh());
