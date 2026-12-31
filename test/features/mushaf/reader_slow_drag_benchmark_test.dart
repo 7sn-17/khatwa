@@ -126,6 +126,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(milliseconds: 800));
+    // Flush the engine's asynchronous system-font notification before the
+    // measured drag and before teardown so no transient callback leaks.
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    });
+    await tester.pump();
 
     final width = tester.getSize(find.byType(PageView)).width;
     final gesture = await tester.startGesture(
@@ -153,6 +159,10 @@ void main() {
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pump(const Duration(seconds: 5));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    });
+    await tester.pump();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 500));
     downloader.dispose();
