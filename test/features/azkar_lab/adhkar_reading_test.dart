@@ -531,6 +531,8 @@ void main() {
         progressCategory: AdhkarCategoryId.sleep,
         windowClock: clock,
       );
+      await tester.ensureVisible(find.byKey(const ValueKey('repeat_b')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('repeat_b')));
       await tester.pump();
       expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
