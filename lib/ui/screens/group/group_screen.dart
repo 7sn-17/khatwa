@@ -8,11 +8,14 @@ import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/models/group_role.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/clock_label.dart';
+import 'package:khatwa/data/models/group.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/khatmah_celebration_provider.dart';
@@ -136,6 +139,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
   /// while the server (or the offline queue) answers.
   bool _finished = false;
   bool _optimisticFinished = false;
+
+  /// Last loaded group row, kept on screen if a pull-to-refresh fails.
+  Group? _lastRealGroup;
 
   bool _showAllBidders = false;
   _FxData? _fx;
@@ -1119,6 +1125,39 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     );
   }
 
+  /// Pull-to-refresh: waits for every fresh network answer the screen shows,
+  /// keeps the old rows on failure, and says plainly that the refresh failed.
+  Future<void> _refresh() async {
+    final groupId = widget.group.id;
+    final l10n = AppLocalizations.of(context);
+    ref
+      ..invalidate(groupProvider(groupId))
+      ..invalidate(groupLeaderboardProvider(groupId, 'day'))
+      ..invalidate(myFreezeProvider)
+      ..invalidate(khatmahsProvider(groupId));
+    try {
+      await Future.wait<Object?>(<Future<Object?>>[
+        ref.read(myGroupsProvider.notifier).reload(),
+        ref.read(todayWirdProvider(groupId).notifier).reload(),
+        ref.read(groupDayProvider(groupId).notifier).reload(),
+        ref.read(weekSummaryProvider(groupId).notifier).reload(),
+        ref.read(groupBidsProvider(groupId).notifier).reload(),
+        ref.read(groupsTodayProvider.notifier).reload(),
+        ref.read(groupProvider(groupId).future),
+        ref.read(groupLeaderboardProvider(groupId, 'day').future),
+        ref.read(myFreezeProvider.future),
+      ]);
+    } on Object {
+      unawaited(ref.read(connectivityProvider.notifier).probe());
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.refreshFailed,
+        type: ToastType.error,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1132,7 +1171,9 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // The real data for this group, once per build: the group row, today's
     // wird, the day view, the week's points and today's counts. The demo stores
     // this screen used to read are gone; nothing below is invented.
-    final realGroup = ref.watch(groupProvider(widget.group.id)).value;
+    final realGroup =
+        ref.watch(groupProvider(widget.group.id)).value ?? _lastRealGroup;
+    if (realGroup != null) _lastRealGroup = realGroup;
     final dayRows =
         ref.watch(groupDayProvider(widget.group.id)).value ?? const [];
     final wird = ref.watch(todayWirdProvider(widget.group.id)).value;
@@ -1271,7 +1312,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            widget.group.name,
+                            headerGroup.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1409,6 +1450,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                       children: <Widget>[
                         _WirdTab(
                           group: headerGroup,
+                          onRefresh: _refresh,
                           today: today,
                           isAdmin: _isAdmin,
                           finished: _finished,
@@ -1431,6 +1473,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         ),
                         _MembersTab(
                           members: _members,
+                          onRefresh: _refresh,
                           doneCount: _doneCount,
                           encourageOn: _encourageOn,
                           nudgedOutIds: _nudgedOut,
@@ -1454,6 +1497,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                         else
                           _RankingTab(
                             entries: _rankedEntries,
+                            onRefresh: _refresh,
                             rankVisible: _rankingOn,
                             onMemberTap: _openReadOnlyProfile,
                           ),
@@ -1872,6 +1916,7 @@ class _GroupTabButton extends StatelessWidget {
 class _WirdTab extends StatelessWidget {
   const _WirdTab({
     required this.group,
+    required this.onRefresh,
     required this.today,
     required this.isAdmin,
     required this.finished,
@@ -1892,6 +1937,7 @@ class _WirdTab extends StatelessWidget {
   });
 
   final UiGroup group;
+  final Future<void> Function() onRefresh;
   final TodayWirdView today;
 
   /// Whether the signed-in user is this group's admin; gates the khatmah
@@ -1918,34 +1964,39 @@ class _WirdTab extends StatelessWidget {
   final bool finishingBid;
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: <Widget>[
-        _HeroWirdCard(
-          today: today,
-          finished: finished,
-          undoing: undoing,
-          rewound: rewound,
-          myBid: myBid,
-          bidAwarded: bidAwarded,
-          biddingOn: biddingOn,
-          onFinish: onFinish,
-          onUndo: onUndo,
-          onReadNow: onReadNow,
-          onBid: onBid,
-          onFinishBid: onFinishBid,
-          finishingBid: finishingBid,
-        ),
-        const SizedBox(height: 14),
-        if (biddingOn)
-          _BiddersCard(
-            bidders: bidders,
-            showAll: showAllBidders,
-            onToggleShowAll: onToggleShowAll,
+    return RefreshIndicator(
+      color: KhatwaTokens.of(context).pri,
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: <Widget>[
+          _HeroWirdCard(
+            today: today,
+            finished: finished,
+            undoing: undoing,
+            rewound: rewound,
+            myBid: myBid,
+            bidAwarded: bidAwarded,
+            biddingOn: biddingOn,
+            onFinish: onFinish,
+            onUndo: onUndo,
+            onReadNow: onReadNow,
             onBid: onBid,
+            onFinishBid: onFinishBid,
+            finishingBid: finishingBid,
           ),
-        _KhatmahCard(group: group, today: today, isAdmin: isAdmin),
-      ],
+          const SizedBox(height: 14),
+          if (biddingOn)
+            _BiddersCard(
+              bidders: bidders,
+              showAll: showAllBidders,
+              onToggleShowAll: onToggleShowAll,
+              onBid: onBid,
+            ),
+          _KhatmahCard(group: group, today: today, isAdmin: isAdmin),
+        ],
+      ),
     );
   }
 }
@@ -3177,6 +3228,7 @@ class _KhDivider extends StatelessWidget {
 class _MembersTab extends StatelessWidget {
   const _MembersTab({
     required this.members,
+    required this.onRefresh,
     required this.doneCount,
     required this.encourageOn,
     required this.nudgedOutIds,
@@ -3185,6 +3237,7 @@ class _MembersTab extends StatelessWidget {
   });
 
   final List<UiMember> members;
+  final Future<void> Function() onRefresh;
   final int doneCount;
 
   /// Admin kill-switch: encouraging off hides every شجّعه button.
@@ -3202,69 +3255,79 @@ class _MembersTab extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? KhatwaColors.darkCard : Colors.white;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Text(
-              l10n.membersToday,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                fontFamily: AppTheme.fontFamily,
-              ),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-              decoration: BoxDecoration(
-                color: isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                // HTML `#gdDoneCount`: "5/8 أنجزوا" — the arb
-                // `doneOfTotal` says "أنهوا" instead.
-                l10n.doneOfTotalFinished(doneCount, members.length),
-                style: TextStyle(
-                  fontSize: 12.5,
+    return RefreshIndicator(
+      color: KhatwaTokens.of(context).pri,
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Text(
+                l10n.membersToday,
+                style: const TextStyle(
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: isDark
-                      ? KhatwaColors.emeraldDark
-                      : KhatwaColors.emerald,
                   fontFamily: AppTheme.fontFamily,
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: line),
-          ),
-          child: Column(
-            children: <Widget>[
-              for (int i = 0; i < members.length; i++) ...<Widget>[
-                if (i > 0) Divider(height: 1, color: line),
-                _MemberRow(
-                  member: members[i],
-                  encourageOn: encourageOn,
-                  encouraged:
-                      members[i].nudgesToday >= 1 ||
-                      nudgedOutIds.contains(members[i].id),
-                  canNudge: members[i].canNudge,
-                  onTap: () => onMemberTap(members[i]),
-                  onEncourage: () => onEncourage(members[i]),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 6,
                 ),
-              ],
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? KhatwaColors.darkSoft
+                      : KhatwaColors.lightSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  // HTML `#gdDoneCount`: "5/8 أنجزوا" — the arb
+                  // `doneOfTotal` says "أنهوا" instead.
+                  l10n.doneOfTotalFinished(doneCount, members.length),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark
+                        ? KhatwaColors.emeraldDark
+                        : KhatwaColors.emerald,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: line),
+            ),
+            child: Column(
+              children: <Widget>[
+                for (int i = 0; i < members.length; i++) ...<Widget>[
+                  if (i > 0) Divider(height: 1, color: line),
+                  _MemberRow(
+                    member: members[i],
+                    encourageOn: encourageOn,
+                    encouraged:
+                        members[i].nudgesToday >= 1 ||
+                        nudgedOutIds.contains(members[i].id),
+                    canNudge: members[i].canNudge,
+                    onTap: () => onMemberTap(members[i]),
+                    onEncourage: () => onEncourage(members[i]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -3634,11 +3697,13 @@ class _RankingError extends StatelessWidget {
 class _RankingTab extends StatelessWidget {
   const _RankingTab({
     required this.entries,
+    required this.onRefresh,
     required this.rankVisible,
     required this.onMemberTap,
   });
 
   final List<UiRankingEntry> entries;
+  final Future<void> Function() onRefresh;
 
   /// Admin kill-switch: ranking hidden → no rows at all, just the
   /// admin's note (the tab button is hidden too, see build()).
@@ -3649,36 +3714,71 @@ class _RankingTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     if (!rankVisible) {
-      return Center(
-        child: Text(
-          l10n.rankingHiddenByAdmin,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, fontFamily: AppTheme.fontFamily),
+      return RefreshIndicator(
+        color: KhatwaTokens.of(context).pri,
+        onRefresh: onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: <Widget>[
+            SizedBox(
+              height: 240,
+              child: Center(
+                child: Text(
+                  l10n.rankingHiddenByAdmin,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
     final ranked = entries;
     if (ranked.isEmpty) {
-      return Center(child: Text(l10n.noRankingYet));
+      return RefreshIndicator(
+        color: KhatwaTokens.of(context).pri,
+        onRefresh: onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: <Widget>[
+            SizedBox(
+              height: 240,
+              child: Center(child: Text(l10n.noRankingYet)),
+            ),
+          ],
+        ),
+      );
     }
     final myIndex = ranked.indexWhere((e) => e.isCurrentUser);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: <Widget>[
-        _RankHead(myRank: myIndex >= 0 ? myIndex + 1 : null),
-        const SizedBox(height: 12),
-        for (final UiRankingEntry entry in ranked)
-          Padding(
-            // The first-place card sits 16px above the second
-            // row, not 8: its dark emerald card must not press
-            // on — or read as a shadow over — the second place.
-            // The card itself is flat (boxShadow: null in
-            // _GroupRankRow); the extra gap is what keeps the
-            // two cards visually separate in both themes.
-            padding: EdgeInsets.only(bottom: entry.rank == 1 ? 16 : 8),
-            child: _GroupRankRow(entry: entry, onTap: () => onMemberTap(entry)),
-          ),
-      ],
+    return RefreshIndicator(
+      color: KhatwaTokens.of(context).pri,
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: <Widget>[
+          _RankHead(myRank: myIndex >= 0 ? myIndex + 1 : null),
+          const SizedBox(height: 12),
+          for (final UiRankingEntry entry in ranked)
+            Padding(
+              // The first-place card sits 16px above the second
+              // row, not 8: its dark emerald card must not press
+              // on — or read as a shadow over — the second place.
+              // The card itself is flat (boxShadow: null in
+              // _GroupRankRow); the extra gap is what keeps the
+              // two cards visually separate in both themes.
+              padding: EdgeInsets.only(bottom: entry.rank == 1 ? 16 : 8),
+              child: _GroupRankRow(
+                entry: entry,
+                onTap: () => onMemberTap(entry),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -167,6 +167,14 @@ void main() {
     expect(days.single.status, DayStatus.pending);
   });
 
+  test('myGroups paints the cached groups when the network fails', () async {
+    final c = makeContainer();
+    await c.read(groupDayStoreProvider).writeMyGroups(const <Group>[group]);
+    when(() => repository.fetchMyGroups()).thenThrow(Exception('offline'));
+    final groups = await c.read(myGroupsProvider.future);
+    expect(groups.single.id, 'g1');
+  });
+
   test('GroupMemberDay maps a raw row, including a missing assignment', () {
     final day = GroupMemberDay.fromJson(<String, Object?>{
       'user_id': 'u2',

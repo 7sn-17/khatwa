@@ -2938,8 +2938,15 @@ Owner's second pass over the invitation work, in the same session.
   sheet, realtime/pull refresh fixes, increase/new-session notifications,
   admin adjust safe pointer/optional reason/result UI, kick wording already
   done, full ordered offline queue + background WorkManager sync + server
-  late-action window + offline Today card. Migrations
-  `20261231100000_mazayada_pages_admin_audit.sql` and
-  `20261231110000_offline_sync_server.sql`; tests `mazayada_audit.sql`,
-  `offline_sync.sql`, `offline_sync_test.dart`, `offline_today_card_test.dart`,
-  updated dwell/admin/render tests; docs `docs/offline-mode.md`.
+  late-action window. Offline keeps the same screen/design with saved data and
+  only a centred «بيانات محفوظة» label on Today's wird card (no offline card,
+  strip or announcement; deleted permanently). Mushaf tab shows today's wird
+  card with «اقرأ الآن»; Group screen (all tabs) and the remaining dynamic
+  screens gained pull-to-refresh with a clear failure toast and old data kept.
+  Migrations `20261231100000_mazayada_pages_admin_audit.sql`,
+  `20261231110000_offline_sync_server.sql` and
+  `20261231120000_pointer_sync_and_session_refresh.sql`; tests
+  `mazayada_audit.sql`, `offline_sync.sql`, `offline_sync_test.dart`,
+  `offline_saved_label_test.dart`, updated dwell/admin/render tests; docs
+  `docs/offline-mode.md`, `docs/loading-and-caching.md`,
+  `docs/mushaf-reader.md`.

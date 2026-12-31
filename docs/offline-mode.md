@@ -66,12 +66,13 @@ and idempotency key, then synced in order when a connection returns.
   run on first frame, on resume, and on a single adaptive retry timer while
   confirmed offline (8/16/32/60s; cancelled on pause/dispose/online). No
   polling while online, no periodic UI ticker, no connectivity plugin.
-- `ConnectivityWatch` reacts to confirmed offline/online transitions: it
-  announces offline once per quiet episode, schedules the retry timer, and on
-  reconnect runs the queue sync, bumps the offline revision, invalidates all
-  dynamic providers (`KhatwaInvalidation.afterReconnect`) so the real screens
-  update without a tap, and shows a small completion toast only if actions
-  were waiting.
+- `ConnectivityWatch` reacts to confirmed offline/online transitions without
+  showing any offline card/toast: it schedules the retry timer, and on
+  reconnect immediately invalidates all dynamic providers
+  (`KhatwaInvalidation.afterReconnect`) so the saved-data label disappears and
+  the screens update without a tap, then drains the queue and bumps the offline
+  revision. A small completion toast appears only if actions were waiting and
+  the shell route is current (never over the reader).
 - WorkManager: `OfflineWorkScheduler` registers one periodic task
   (`khatwa.offline.sync`, 15min, unique name) only while the queue is
   non-empty and cancels it when empty. The shared background dispatcher
@@ -81,21 +82,24 @@ and idempotency key, then synced in order when a connection returns.
 
 ## Offline UI
 
-- **Today** (`OfflineTodayCard`): shown only when `connectivityProvider ==
-  false` (confirmed offline, never while unknown/online and not a repeated
-  modal). It shows the saved today wird range from the device cache, what works
-  offline, pending-saved line, and three buttons: المصحف (opens the real reader
-  at the saved range with the finish callback), الأذكار (real landing screen),
-  and مواقيت الصلاة (real prayer entry). If no assignment was cached yet, it
-  says so honestly. Weak loading (DNS still not confirmed offline) never shows
-  the card; instead a small top toast appears after 2s while loading.
-- When online with queued actions, a compact `OfflinePendingStrip` says they
-  are saved and will sync automatically.
-- Caches: `GroupDayStore` now also caches my groups, today counts and group
-  bids; `MyGroups`, `groupsToday`, `GroupDay`, `TodayWird`, `WeekSummary` and
-  `groupBids` fall back to cache offline. Pull-to-refresh awaits fresh
-  network-first reloads (`TodayWird.reload`, `GroupDay.reload`,
-  `WeekSummary.reload`, refreshed bids) rather than returning cached rows.
+- **No offline card, strip or announcement.** Offline keeps the exact same
+  Today/Group/Mushaf/Adhkar/Prayer screens and design with the saved data or
+  the correct current-day data. The only marker is a small centred
+  `OfflineSavedLabel` («بيانات محفوظة») at the top of Today's wird card while
+  `connectivityProvider == false`; it disappears the moment the connection
+  returns and the screen refreshes. Weak loading (DNS still not confirmed
+  offline) keeps its small top notice; there is no empty screen or loading
+  skeleton over saved data.
+- **Mushaf entry:** the Mushaf tab opens `MushafScreen` first, showing today's
+  saved wird card (range + group) with one «اقرأ الآن» button underneath; it
+  never jumps straight into the reader or last page.
+- **Caches:** `GroupDayStore` also caches my groups, today counts and group
+  bids; `MyGroups` paints cached groups immediately and refreshes silently,
+  `groupsToday`, `GroupDay`, `TodayWird`, `WeekSummary` and `groupBids` fall
+  back to cache offline. Pull-to-refresh on Today, Groups, Group (all tabs:
+  members/done, bids, group streak, khatmah), Ranking, Profile, Statistics,
+  Mushaf and the notifications/group-log sheets awaits real network reloads
+  and shows «تعذّر تحديث البيانات» on failure while keeping the old data.
 - Reader: every page uses one cancellable 25-second Timer (see
   `docs/mushaf-reader.md`); offline reads queue through the same ordered queue;
   reconnecting never closes or interrupts the reader.
@@ -138,5 +142,6 @@ and idempotency key, then synced in order when a connection returns.
 - `test/logic/offline_sync_test.dart`: ordered drain, stop on retryable,
   permanent drop continues, overlay active/complete/cancel, corrupted queue.
 - `test/features/mushaf/reader_dwell_test.dart`: 25s dwell, cancel/restart.
-- `test/ui/offline_today_card_test.dart`: offline card copy/range/shortcuts.
+- `test/ui/offline_saved_label_test.dart`: the single centred «بيانات محفوظة»
+  marker (no card, no icon, no extra explanation).
 - `supabase/functions/send-notifications/render_test.mjs`: addition wording.

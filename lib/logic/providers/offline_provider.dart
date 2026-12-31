@@ -74,6 +74,7 @@ OfflineSyncEngine offlineSync(Ref ref) {
   return OfflineSyncEngine(
     ref.watch(sharedPreferencesProvider),
     onChanged: (groupId) {
+      ref.read(connectivityProvider.notifier).markOnline();
       ref.read(offlineRevisionProvider.notifier).bump();
       KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
       unawaited(

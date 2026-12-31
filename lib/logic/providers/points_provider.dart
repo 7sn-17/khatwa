@@ -30,40 +30,78 @@ PointsRepository pointsRepository(Ref ref) => PointsRepository();
 /// with `completeBid` (in the same press when a bid is pending), and whichever
 /// write lands invalidates this, so the row and every badge are the server's.
 @riverpod
-Future<List<GroupBid>> groupBids(Ref ref, String groupId) async {
-  ref.watch(offlineRevisionProvider);
-  GroupDayStore? cache;
-  OfflineSyncEngine? engine;
-  try {
-    cache = GroupDayStore(ref.watch(sharedPreferencesProvider));
-    engine = ref.watch(offlineSyncProvider);
-  } on Object {
-    cache = null;
-    engine = null;
-  }
-  final user = ref.watch(accountUserProvider);
-  final offline = ref.watch(connectivityProvider) == false;
-  List<GroupBid> rows;
-  if (offline && cache != null) {
-    rows = cache.readGroupBids(groupId) ?? const <GroupBid>[];
-  } else {
+class GroupBids extends _$GroupBids {
+  bool _disposed = false;
+
+  @override
+  Future<List<GroupBid>> build(String groupId) async {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    ref.watch(offlineRevisionProvider);
+    GroupDayStore? cache;
+    OfflineSyncEngine? engine;
     try {
-      rows = await ref.watch(pointsRepositoryProvider).fetchGroupBids(groupId);
-      await cache?.writeGroupBids(groupId, rows);
+      cache = GroupDayStore(ref.watch(sharedPreferencesProvider));
+      engine = ref.watch(offlineSyncProvider);
     } on Object {
-      final cached = cache?.readGroupBids(groupId);
-      if (cached == null) rethrow;
-      rows = cached;
+      cache = null;
+      engine = null;
     }
+    final user = ref.watch(accountUserProvider);
+    final offline = ref.watch(connectivityProvider) == false;
+    List<GroupBid> rows;
+    if (offline && cache != null) {
+      rows = cache.readGroupBids(groupId) ?? const <GroupBid>[];
+    } else {
+      try {
+        rows = await ref.read(pointsRepositoryProvider).fetchGroupBids(groupId);
+        ref.read(connectivityProvider.notifier).markOnline();
+        await cache?.writeGroupBids(groupId, rows);
+      } on Object {
+        final cached = cache?.readGroupBids(groupId);
+        if (cached == null) rethrow;
+        rows = cached;
+      }
+    }
+    if (engine == null) return rows;
+    return engine.applyBidOverlay(
+      groupId,
+      rows,
+      userId: user?.id ?? '',
+      displayName: user?.name ?? '',
+      avatarUrl: user?.avatarUrl,
+    );
   }
-  if (engine == null) return rows;
-  return engine.applyBidOverlay(
-    groupId,
-    rows,
-    userId: user?.id ?? '',
-    displayName: user?.name ?? '',
-    avatarUrl: user?.avatarUrl,
-  );
+
+  /// Network-first reload for pull-to-refresh; throws on failure so the
+  /// caller can tell the member and keep the old rows.
+  Future<void> reload() async {
+    final rows = await ref
+        .read(pointsRepositoryProvider)
+        .fetchGroupBids(groupId);
+    ref.read(connectivityProvider.notifier).markOnline();
+    GroupDayStore? cache;
+    OfflineSyncEngine? engine;
+    try {
+      cache = GroupDayStore(ref.read(sharedPreferencesProvider));
+      engine = ref.read(offlineSyncProvider);
+    } on Object {
+      cache = null;
+      engine = null;
+    }
+    await cache?.writeGroupBids(groupId, rows);
+    final user = ref.read(accountUserProvider);
+    final result = engine == null
+        ? rows
+        : engine.applyBidOverlay(
+            groupId,
+            rows,
+            userId: user?.id ?? '',
+            displayName: user?.name ?? '',
+            avatarUrl: user?.avatarUrl,
+          );
+    if (!_disposed) state = AsyncData(result);
+  }
 }
 
 /// The caller's own lifetime totals (points and pages read) — one small read.

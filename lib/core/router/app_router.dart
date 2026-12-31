@@ -691,7 +691,16 @@ class _AppShellState extends ConsumerState<AppShell> {
         // the same read a reopen makes — one small call, never a poll.
         onRefresh: () async {
           ref.invalidate(myNotificationsProvider);
-          await ref.read(myNotificationsProvider.future);
+          try {
+            await ref.read(myNotificationsProvider.future);
+          } on Object {
+            if (!context.mounted) return;
+            KhatwaToast.show(
+              context,
+              title: AppLocalizations.of(context).refreshFailed,
+              type: ToastType.error,
+            );
+          }
         },
       ),
     );

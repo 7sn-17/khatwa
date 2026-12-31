@@ -110,28 +110,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Pull-to-refresh: the profile card, the streak, the points and the group
   /// are re-read; nothing on this screen is painted stale.
   Future<void> _refresh() async {
+    final l10n = AppLocalizations.of(context);
     ref
       ..invalidate(profileControllerProvider)
       ..invalidate(myTotalsProvider)
       ..invalidate(myFreezeProvider)
-      ..invalidate(myGroupsProvider)
       // The invitation facts are the member's own too: the gift's
       // gift-or-checkmark state comes from them, so a pull re-reads it with the
       // rest of the profile.
       ..invalidate(referralStatsProvider);
     final groupId = ref.read(currentGroupProvider).value?.id;
-    if (groupId != null) ref.invalidate(groupDayProvider(groupId));
     try {
       await Future.wait<Object?>(<Future<Object?>>[
         ref.read(profileControllerProvider.future),
         ref.read(myTotalsProvider.future),
         ref.read(myFreezeProvider.future),
-        ref.read(myGroupsProvider.future),
+        ref.read(myGroupsProvider.notifier).reload(),
         ref.read(referralStatsProvider.future),
-        if (groupId != null) ref.read(groupDayProvider(groupId).future),
+        if (groupId != null)
+          ref.read(groupDayProvider(groupId).notifier).reload(),
       ]);
     } on Object {
-      // The cards state their own failure; the gesture only re-reads.
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.refreshFailed,
+        type: ToastType.error,
+      );
     }
   }
 

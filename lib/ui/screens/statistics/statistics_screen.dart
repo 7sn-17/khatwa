@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/models/day_status.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
@@ -133,6 +134,43 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
       ..invalidate(pointsSourcesProvider)
       ..invalidate(pointsSourcesTodayProvider)
       ..invalidate(myAdhkarStatsProvider);
+  }
+
+  /// Pull-to-refresh: waits for the fresh answers, keeping the old data on
+  /// failure and telling the member plainly.
+  Future<void> _refresh() async {
+    final l10n = AppLocalizations.of(context);
+    ref
+      ..invalidate(myTotalsProvider)
+      ..invalidate(myFreezeProvider)
+      ..invalidate(myStatsProvider(_statsDays))
+      ..invalidate(badgeStatsProvider)
+      ..invalidate(pointsSourcesProvider)
+      ..invalidate(pointsSourcesTodayProvider)
+      ..invalidate(myAdhkarStatsProvider);
+    final current = ref.read(currentGroupProvider).value;
+    try {
+      await Future.wait<Object?>(<Future<Object?>>[
+        ref.read(myGroupsProvider.notifier).reload(),
+        ref.read(groupsTodayProvider.notifier).reload(),
+        ref.read(myTotalsProvider.future),
+        ref.read(myFreezeProvider.future),
+        ref.read(myStatsProvider(_statsDays).future),
+        ref.read(badgeStatsProvider.future),
+        ref.read(pointsSourcesProvider.future),
+        ref.read(pointsSourcesTodayProvider.future),
+        ref.read(myAdhkarStatsProvider.future),
+        if (current != null)
+          ref.read(groupDayProvider(current.id).notifier).reload(),
+      ]);
+    } on Object {
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.refreshFailed,
+        type: ToastType.error,
+      );
+    }
   }
 
   @override
@@ -505,9 +543,14 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     return KhatwaBackScope(
       child: Scaffold(
         body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
-            children: rows,
+          child: RefreshIndicator(
+            color: KhatwaTokens.of(context).pri,
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
+              children: rows,
+            ),
           ),
         ),
       ),

@@ -16,7 +16,6 @@ import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
-import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
@@ -34,11 +33,9 @@ import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
-import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
-import 'package:khatwa/ui/screens/adhkar/adhkar_landing_screen.dart';
 import 'package:khatwa/ui/screens/adhkar/open_adhkar_category.dart';
 // The bell badge's unread count is still the demo store (notifications are a
 // separate B.1 item); the import is prefixed so the presentation models come
@@ -54,7 +51,7 @@ import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
-import 'package:khatwa/ui/widgets/design/offline_today_card.dart';
+import 'package:khatwa/ui/widgets/design/offline_saved_label.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
@@ -654,84 +651,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     }
   }
 
-  ({int from, int to, String groupName, String groupId, String assignmentId})?
-  _offlineWirdInfo() {
-    GroupDayStore store;
-    try {
-      store = ref.read(groupDayStoreProvider);
-    } on Object {
-      return null;
-    }
-    final cachedGroups = store.readMyGroups() ?? const [];
-    final current = ref.read(currentGroupProvider).value;
-    final selected = ref.read(selectedGroupIdProvider);
-    final groupId =
-        selected ??
-        current?.id ??
-        (cachedGroups.isEmpty ? null : cachedGroups.first.id);
-    if (groupId == null) return null;
-    final assignment = store.readAssignment(groupId);
-    if (assignment == null) return null;
-    var name = current?.id == groupId ? current?.name ?? '' : '';
-    if (name.isEmpty) {
-      for (final group in cachedGroups) {
-        if (group.id == groupId) {
-          name = group.name;
-          break;
-        }
-      }
-    }
-    return (
-      from: assignment.currentPage ?? assignment.startPage,
-      to: assignment.endPage,
-      groupName: name,
-      groupId: groupId,
-      assignmentId: assignment.id,
-    );
-  }
-
-  void _openOfflineMushaf() {
-    final info = _offlineWirdInfo();
-    if (info == null) {
-      unawaited(openMushafReader(context, initialPage: 1));
-      return;
-    }
-    unawaited(
-      openMushafReader(
-        context,
-        initialPage: info.from,
-        wirdPages: <int>[
-          for (var page = info.from; page <= info.to; page++) page,
-        ],
-        wirdStart: info.from,
-        assignmentId: info.assignmentId,
-        groupId: info.groupId,
-        onFinishWird: () async {
-          try {
-            await ref.read(todayWirdProvider(info.groupId).notifier).complete();
-          } on WirdException catch (error) {
-            if (mounted) _showWirdError(error);
-          }
-        },
-      ),
-    );
-  }
-
-  void _openOfflineAdhkar() {
-    Navigator.of(context).push(
-      KhatwaSubRoute<void>(
-        builder: (_) => AdhkarLandingScreen(
-          progressService: ref.read(adhkarProgressProvider),
-        ),
-      ),
-    );
-  }
-
-  void _openOfflinePrayer() {
-    Navigator.of(context)
-        .push(KhatwaSubRoute<void>(builder: (_) => const PrayerEntryScreen()));
-  }
-
   void _scheduleWeakNotice() {
     if (_weakShown || _weakTimer != null) return;
     _weakTimer = Timer(const Duration(seconds: 2), () {
@@ -762,39 +681,33 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// is left to the providers, which state themselves with «إعادة المحاولة»
   /// rather than taking the screen down.
   Future<void> _refresh() async {
+    final l10n = AppLocalizations.of(context);
     ref
-      ..invalidate(myGroupsProvider)
-      ..invalidate(groupsTodayProvider)
-      ..invalidate(unreadNotificationsProvider);
+      ..invalidate(unreadNotificationsProvider)
+      ..invalidate(myFreezeProvider);
     final groupId = ref.read(currentGroupProvider).value?.id;
-    if (groupId != null) {
-      ref
-        ..invalidate(todayWirdProvider(groupId))
-        ..invalidate(groupDayProvider(groupId))
-        ..invalidate(weekSummaryProvider(groupId))
-        ..invalidate(groupBidsProvider(groupId))
-        ..invalidate(myFreezeProvider);
-    }
-    KhatwaInvalidation.afterPoints(
-      ref.invalidate,
-      groupId: groupId,
-      includeWird: false,
-    );
+    KhatwaInvalidation.afterPoints(ref.invalidate);
     try {
       await Future.wait<Object?>(<Future<Object?>>[
-        ref.read(myGroupsProvider.future),
-        ref.read(groupsTodayProvider.future),
+        ref.read(myGroupsProvider.notifier).reload(),
+        ref.read(groupsTodayProvider.notifier).reload(),
         ref.read(unreadNotificationsProvider.future),
         if (groupId != null) ...<Future<Object?>>[
           ref.read(todayWirdProvider(groupId).notifier).reload(),
           ref.read(groupDayProvider(groupId).notifier).reload(),
           ref.read(weekSummaryProvider(groupId).notifier).reload(),
-          ref.read(groupBidsProvider(groupId).future),
+          ref.read(groupBidsProvider(groupId).notifier).reload(),
           ref.read(myFreezeProvider.future),
         ],
       ]);
     } on Object {
-      // The screen already shows the provider's own error state (or its cache).
+      unawaited(ref.read(connectivityProvider.notifier).probe());
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.refreshFailed,
+        type: ToastType.error,
+      );
     }
   }
 
@@ -809,7 +722,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final groupsAsync = ref.watch(myGroupsProvider);
     final connectivity = ref.watch(connectivityProvider);
     final confirmedOffline = connectivity == false;
-    final pendingOffline = ref.watch(offlinePendingCountProvider);
     if (!confirmedOffline && groupsAsync.isLoading && !groupsAsync.hasValue) {
       _scheduleWeakNotice();
     } else {
@@ -919,7 +831,6 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
       }
     }
     final display = built;
-    final offlineInfo = _offlineWirdInfo();
     _today = display;
     final prayerController = display == null
         ? null
@@ -989,22 +900,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                 ),
               ),
               const SizedBox(height: 9),
-              if (confirmedOffline) ...<Widget>[
-                OfflineTodayCard(
-                  fromPage: offlineInfo?.from,
-                  toPage: offlineInfo?.to,
-                  groupName: offlineInfo?.groupName,
-                  pendingCount: pendingOffline,
-                  onMushaf: _openOfflineMushaf,
-                  onAdhkar: _openOfflineAdhkar,
-                  onPrayer: _openOfflinePrayer,
-                ),
-                const SizedBox(height: 10),
-              ] else if (pendingOffline > 0) ...<Widget>[
-                OfflinePendingStrip(count: pendingOffline),
-                const SizedBox(height: 10),
-              ],
-              if (!groupsKnown && !confirmedOffline)
+              if (!groupsKnown)
                 // Nothing at all for the first 300 ms, then the skeleton: a
                 // quick read shows no loading UI, and a failed one says so with
                 // a Retry instead of leaving the page blank.
@@ -1013,7 +909,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   skeleton: const _TodaySkeleton(),
                   onRetry: () => ref.invalidate(myGroupsProvider),
                 )
-              else if (_groups.isEmpty && !confirmedOffline)
+              else if (_groups.isEmpty)
                 // The shared empty state, rendered inside the shell so
                 // the bottom nav stays visible — never a bare card.
                 // Centred vertically in the middle of the screen:
@@ -1080,6 +976,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                 const SuspensionNotice(),
                 _WirdCard(
                   today: display,
+                  savedOffline: confirmedOffline,
                   finished: display.finished,
                   undoing: _undoing,
                   finishKey: _finishKey,
@@ -2227,6 +2124,7 @@ class _BidRoundButton extends StatelessWidget {
 class _WirdCard extends StatelessWidget {
   const _WirdCard({
     required this.today,
+    required this.savedOffline,
     required this.finished,
     required this.undoing,
     required this.finishKey,
@@ -2239,6 +2137,9 @@ class _WirdCard extends StatelessWidget {
   });
 
   final TodayWirdView today;
+
+  /// Confirmed offline: show the single centred saved-data marker.
+  final bool savedOffline;
   final bool finished;
 
   /// The done box is playing its undo-out animation.
@@ -2312,6 +2213,10 @@ class _WirdCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  if (savedOffline) ...<Widget>[
+                    const OfflineSavedLabel(),
+                    const SizedBox(height: 4),
+                  ],
                   if (portion != null)
                     Text(
                       switch (portion) {

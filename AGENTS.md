@@ -303,13 +303,18 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   assignment when a late pointer moved. Foreground: adaptive single DNS retry
   while confirmed offline (8/16/32/60s, cancelled on pause/online), auto sync +
   provider invalidation on reconnect; WorkManager periodic 15min only while the
-  queue is non-empty and cancelled when empty. Today shows an offline card only
-  after confirmed offline (saved wird range + Mushaf/Adhkar/Prayer shortcuts;
-  weak loading shows a small top notice, never the card); pending changes show
-  a subtle saved strip; group bids cache + overlay optimistic bid state; pulls
-  reload network-first; group/day/week caches back offline opens; sign-out
-  clears the queue. Tests: `offline_sync.sql`, `offline_sync_test.dart`,
-  `offline_today_card_test.dart`, updated `reader_dwell_test.dart`.
+  queue is non-empty and cancelled when empty. **There is no offline card and
+  no offline announcement toast/strip:** offline keeps the exact same screen
+  and design with the saved/correct data; only the top of Today's wird card
+  shows a centred «بيانات محفوظة» label (removed immediately on reconnect,
+  without interrupting the reader). MyGroups paints cached groups immediately
+  (silent refresh online); group bids cache + overlay optimistic bid state;
+  pulls reload network-first and show «تعذّر تحديث البيانات» on failure while
+  keeping old data; group/day/week caches back offline opens; sign-out clears
+  the queue. Mushaf tab shows today's saved wird card with «اقرأ الآن» (the
+  Mushaf entry opens the screen first, never the reader directly). Tests:
+  `offline_sync.sql`, `offline_sync_test.dart`, `offline_saved_label_test.dart`,
+  updated `reader_dwell_test.dart`.
 - **Caching/loading/empty:** hybrid — dynamic reads (wird/day view/leaderboards/
   groups) network-first, never stale; own facts cache-first, silent refresh.
   `GroupDayStore` offline fallback only for today's row. `KhatwaLoadGate` /
@@ -318,7 +323,10 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   geometry. Buttons waiting on server take `busy`/`busyLabel`, dead + spinner
   inside; only exception «أنهيت وردي» offline queue shows «سيُزامَن». Every
   empty list uses `KhatwaEmptyState` (SVG tinted emerald; action way out);
-  dynamic screens pull-to-refresh awaiting providers. See
+  dynamic screens pull-to-refresh awaiting providers: Today, Groups, Group
+  (all three tabs: members/done, bids, group streak, khatmah), Ranking, Profile,
+  Statistics, Mushaf tab and the notifications/group-log sheets; a failed pull
+  shows one clear toast and keeps the old data. See
   `docs/loading-and-caching.md`.
 - **No visual-only controls:** every control writes server/SharedPreferences
   and invalidates; unbuilt features are removed or behind off-by-default

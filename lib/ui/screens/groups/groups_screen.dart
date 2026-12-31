@@ -187,21 +187,24 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   /// requests are all network-first, so invalidating is the whole job and the
   /// spinner stays up until the fresh answers land.
   Future<void> _refresh() async {
+    final l10n = AppLocalizations.of(context);
     ref
-      ..invalidate(myGroupsProvider)
       ..invalidate(publicGroupsProvider)
-      ..invalidate(myJoinRequestsProvider)
-      ..invalidate(groupsTodayProvider);
+      ..invalidate(myJoinRequestsProvider);
     try {
       await Future.wait<Object?>(<Future<Object?>>[
-        ref.read(myGroupsProvider.future),
+        ref.read(myGroupsProvider.notifier).reload(),
+        ref.read(groupsTodayProvider.notifier).reload(),
         ref.read(publicGroupsProvider.future),
         ref.read(myJoinRequestsProvider.future),
-        ref.read(groupsTodayProvider.future),
       ]);
     } on Object {
-      // Each list states its own failure with a retry; the gesture only
-      // re-reads.
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.refreshFailed,
+        type: ToastType.error,
+      );
     }
   }
 

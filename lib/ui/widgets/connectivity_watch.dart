@@ -33,9 +33,7 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
   bool _probing = false;
   int _retryAttempt = 0;
   Timer? _retryTimer;
-  DateTime? _announcedAt;
 
-  static const Duration _quietFor = Duration(minutes: 2);
   static const List<Duration> _retryDelays = <Duration>[
     Duration(seconds: 8),
     Duration(seconds: 16),
@@ -95,15 +93,15 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
     _last = online;
     if (!online) {
       _scheduleRetry();
-      if (changed || fromProbe) {
-        _announceOfflineIfQuiet(previous: previous);
-      }
       return;
     }
     _retryTimer?.cancel();
     _retryTimer = null;
     _retryAttempt = 0;
     if (changed || fromProbe) {
+      // Drop the saved-data marker immediately and refresh what is on screen
+      // before waiting for the queue to drain.
+      KhatwaInvalidation.afterReconnect(ref.invalidate);
       await _syncAndRefresh(showDone: previous == false);
     }
   }
@@ -128,7 +126,9 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
           .syncSchedule(engine.pendingCount);
       if (!mounted) return;
       final hadPending = before > 0 || summary.hadWork;
-      if (showDone && hadPending) {
+      if (showDone &&
+          hadPending &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
         final l10n = AppLocalizations.of(context);
         KhatwaToast.show(
           context,
@@ -141,24 +141,6 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
       // Offline/weak network: keep the queue and let the next trigger retry.
       if (mounted) _scheduleRetry();
     }
-  }
-
-  void _announceOfflineIfQuiet({required bool? previous}) {
-    if (!mounted) return;
-    if (!shouldAnnounceOffline(previous: previous, online: false)) return;
-    final now = DateTime.now();
-    final last = _announcedAt;
-    if (last != null && now.difference(last) < _quietFor) return;
-    _announcedAt = now;
-    final l10n = AppLocalizations.of(context);
-    KhatwaToast.show(
-      context,
-      title: l10n.offlineTitle,
-      detail: l10n.offlineBody,
-      icon: LucideIcons.wifiOff,
-      type: ToastType.warning,
-      blocksBack: false,
-    );
   }
 
   @override

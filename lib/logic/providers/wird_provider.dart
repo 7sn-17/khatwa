@@ -8,6 +8,7 @@ import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/daily_assignment.dart';
 import 'package:khatwa/data/models/week_day_summary.dart';
 import 'package:khatwa/data/repositories/wird_repository.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
@@ -99,6 +100,7 @@ class TodayWird extends _$TodayWird {
     final pending = store.forGroup(groupId);
     try {
       final assignment = await repository.fetchToday(groupId);
+      ref.read(connectivityProvider.notifier).markOnline();
       await cache.writeAssignment(groupId, assignment);
       final view = WirdView(assignment: assignment, pending: pending);
       _reconcileReminders(groupId, view);
@@ -362,6 +364,7 @@ class WeekSummary extends _$WeekSummary {
     GroupDayStore cache,
   ) async {
     final days = await repository.fetchWeekSummary(groupId);
+    ref.read(connectivityProvider.notifier).markOnline();
     await cache.writeWeekSummary(groupId, days);
     return days;
   }

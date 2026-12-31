@@ -32,6 +32,13 @@ class Connectivity extends _$Connectivity {
     state = false;
   }
 
+  /// Called after any successful server read/write while the device was
+  /// marked offline: the connection is back, so the saved-data marker can go
+  /// immediately and the retry timer can stop.
+  void markOnline() {
+    if (state == false) state = true;
+  }
+
   /// Probes once and stores the answer.
   ///
   /// Any failure — a timeout, an empty answer, a lookup error — is "offline",

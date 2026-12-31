@@ -88,7 +88,12 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     try {
       await ref.read(rankingBoardProvider(key).future);
     } on Object {
-      // The screen's own error state reports the failure.
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).refreshFailed,
+        type: ToastType.error,
+      );
     }
   }
 

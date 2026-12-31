@@ -816,6 +816,16 @@ the old 30-second rule were backfilled by migration `20261226010000`.
 - Battery/CPU: no periodic timer, no rebuild per second; the only work is one
   Timer per page and one network write on expiry (queued offline).
 
+## 2026-12-31 — Mushaf tab today's wird card
+
+- The Mushaf tab always opens `MushafScreen` first (never the reader or last
+  page directly). Below the hero it shows a compact today's-wird card with the
+  saved range/group and one «اقرأ الآن» button; the button opens the one reader
+  on that range with the finish callback.
+- The card reads the device cache synchronously (offline works with no spinner)
+  and refreshes silently when online; the Mushaf tab also supports pull-to-
+  refresh for today's wird and reading position.
+
 ## 2026-12-27 — tafsir across the Quran, chrome press feedback, appearance grid
 
 * **Tafsir sheet navigation is no longer limited to one page.** The sheet loads

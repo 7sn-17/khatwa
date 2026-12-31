@@ -13,6 +13,7 @@ import 'package:khatwa/data/models/pending_join_request.dart';
 import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
@@ -65,23 +66,61 @@ Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) {
 /// even though the server action had succeeded.
 @Riverpod(keepAlive: true)
 class MyGroups extends _$MyGroups {
+  bool _disposed = false;
+
   @override
   Future<List<Group>> build() async {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
     GroupDayStore? cache;
     try {
       cache = ref.watch(groupDayStoreProvider);
     } on Object {
       cache = null;
     }
-    try {
-      final groups = await ref.watch(groupRepositoryProvider).fetchMyGroups();
-      await cache?.writeMyGroups(groups);
-      return groups;
-    } on Object {
-      final cached = cache?.readMyGroups();
-      if (cached != null) return cached;
-      rethrow;
+    final cached = cache?.readMyGroups();
+    if (cached != null) {
+      // The saved groups paint the real Today/Groups screens immediately,
+      // even on a cold offline launch; the fresh list replaces them silently
+      // when the server answers.
+      unawaited(_refreshFromServer(cache));
+      return cached;
     }
+    return _loadFromServer(cache);
+  }
+
+  GroupDayStore? _readCache() {
+    try {
+      return ref.read(groupDayStoreProvider);
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<List<Group>> _loadFromServer(GroupDayStore? cache) async {
+    final groups = await ref.read(groupRepositoryProvider).fetchMyGroups();
+    ref.read(connectivityProvider.notifier).markOnline();
+    await cache?.writeMyGroups(groups);
+    return groups;
+  }
+
+  Future<void> _refreshFromServer(GroupDayStore? cache) async {
+    try {
+      final groups = await _loadFromServer(cache);
+      if (!_disposed) state = AsyncData(groups);
+    } on Object {
+      // Keep the cached groups rather than replacing the screen with an error.
+    }
+  }
+
+  /// Network-first reload for pull-to-refresh; throws on failure so the
+  /// caller can tell the member instead of stopping silently.
+  Future<void> reload() async {
+    final cache = _readCache();
+    final groups = await ref.read(groupRepositoryProvider).fetchMyGroups();
+    ref.read(connectivityProvider.notifier).markOnline();
+    await cache?.writeMyGroups(groups);
+    if (!_disposed) state = AsyncData(groups);
   }
 
   /// Creates a group and returns it. [type] is private (default) or public;
@@ -269,18 +308,15 @@ class MyGroups extends _$MyGroups {
     // today's counts (a group just joined or created has real members and a
     // real 0 finished — never a 0 that nothing measured). One helper, one small
     // call each, never a call per card (see KhatwaInvalidation).
-    //
-    // `invalidateSelf` first, because *this* provider cannot invalidate
-    // itself through the helper (`self: false`): afterMembership refreshes the
-    // lists that describe the write, and invalidateSelf re-reads this list.
-    ref.invalidateSelf();
     KhatwaInvalidation.afterMembership(
       ref.invalidate,
       groupId: groupId,
       self: false,
     );
     try {
-      await future;
+      final cache = _readCache();
+      final groups = await _loadFromServer(cache);
+      if (!_disposed) state = AsyncData(groups);
     } on Object {
       // The write that brought us here *did* happen — the server answered.
       // Letting a re-read that fails afterwards throw turned a successful
@@ -335,8 +371,11 @@ Future<List<LeaderboardRow>> groupLeaderboard(
 
 /// A single group by id.
 @riverpod
-Future<Group?> group(Ref ref, String groupId) =>
-    ref.watch(groupRepositoryProvider).fetchGroup(groupId);
+Future<Group?> group(Ref ref, String groupId) async {
+  final group = await ref.watch(groupRepositoryProvider).fetchGroup(groupId);
+  ref.read(connectivityProvider.notifier).markOnline();
+  return group;
+}
 
 /// Today's member and done counts for the caller's groups — the Today screen's
 /// groups card ("5/8 أنهوا" on each tile).
@@ -346,16 +385,34 @@ Future<Group?> group(Ref ref, String groupId) =>
 /// (`docs/free-plan-exit-plan.md`). Finishing changes a count, so `TodayWird`
 /// invalidates this right after a complete or an undo.
 @riverpod
-Future<List<GroupTodayCounts>> groupsToday(Ref ref) async {
-  final cache = ref.watch(groupDayStoreProvider);
-  try {
-    final counts = await ref.watch(groupRepositoryProvider).fetchGroupsToday();
+class GroupsToday extends _$GroupsToday {
+  bool _disposed = false;
+
+  @override
+  Future<List<GroupTodayCounts>> build() async {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    final cache = ref.watch(groupDayStoreProvider);
+    try {
+      final counts = await ref.read(groupRepositoryProvider).fetchGroupsToday();
+      ref.read(connectivityProvider.notifier).markOnline();
+      await cache.writeGroupsToday(counts);
+      return counts;
+    } on Object {
+      final cached = cache.readGroupsToday();
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
+
+  /// Network-first reload for pull-to-refresh; throws on failure so the
+  /// caller can tell the member and keep the old counts.
+  Future<void> reload() async {
+    final counts = await ref.read(groupRepositoryProvider).fetchGroupsToday();
+    ref.read(connectivityProvider.notifier).markOnline();
+    final cache = ref.read(groupDayStoreProvider);
     await cache.writeGroupsToday(counts);
-    return counts;
-  } on Object {
-    final cached = cache.readGroupsToday();
-    if (cached != null) return cached;
-    rethrow;
+    if (!_disposed) state = AsyncData(counts);
   }
 }
 
@@ -424,6 +481,7 @@ class GroupDay extends _$GroupDay {
     final members = await ref
         .read(groupRepositoryProvider)
         .fetchDayView(groupId);
+    ref.read(connectivityProvider.notifier).markOnline();
     await ref.read(groupDayStoreProvider).writeDayView(groupId, members);
     return members;
   }
@@ -487,7 +545,20 @@ class GroupLog extends _$GroupLog {
     final events = await ref
         .watch(groupRepositoryProvider)
         .fetchGroupLog(groupId);
+    ref.read(connectivityProvider.notifier).markOnline();
     return GroupLogPage(events: events, hasMore: events.length >= pageSize);
+  }
+
+  /// Network-first reload for pull-to-refresh; throws on failure so the
+  /// caller can tell the member and keep the loaded rows.
+  Future<void> reload() async {
+    final events = await ref
+        .read(groupRepositoryProvider)
+        .fetchGroupLog(groupId);
+    ref.read(connectivityProvider.notifier).markOnline();
+    state = AsyncData(
+      GroupLogPage(events: events, hasMore: events.length >= pageSize),
+    );
   }
 
   /// Appends the next (older) page. Returns whether anything was added.

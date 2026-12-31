@@ -142,7 +142,12 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen>
         ref.read(suggestionStatsProvider.future),
       ]);
     } on Object {
-      // The screen states a failed read itself; the gesture only re-reads.
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: AppLocalizations.of(context).refreshFailed,
+        type: ToastType.error,
+      );
     }
   }
 
