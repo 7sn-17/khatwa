@@ -1864,27 +1864,25 @@ Notes:
 | `20261231100000_mazayada_pages_admin_audit.sql` | Uncapped mazayada points and counted pages; 25s-dwell-compatible `record_mazayada_session` (accepts live-credited pages, marks non-live, shrinks/cancels pledge, syncs both pointers); `place_bid` notices first/increase delta/new session with no decrease/cancel notice (`notice_seq` event keys); `group_bids` exposes active bid range/pages; undo keeps live pages and never moves the pointer forward; admin adjustment optional reason + explicit safe reading position (`admin_apply_safe_pointer`, legacy engine kept for old callers) with before/after result. Tests: `mazayada_audit.sql`, `admin_adjust_user_totals.sql`, `admin_adjust_ranking_fixes.sql`, full harness |
 | `20261231110000_offline_sync_server.sql` | Full offline server support: `offline_client_time` (15min future guard), `complete_wird`/`undo_wird`/`place_bid`/`cancel_bid`/`complete_mazayada` optional `p_client_time` up to 7 days on the real assignment day, late frozen/missed repair (restore freeze, clear absence penalty, re-finalize group day), late page/adhkar within 7 days, pointer-driven refresh of today's assignment. Test: `offline_sync.sql` |
 | `20261231120000_pointer_sync_and_session_refresh.sql` | Pointer consistency: `on_completion_inserted` and legacy `complete_bid` now advance `user_progress.page_pointer` as well as the group membership pointer; a late offline measured mazayada on a past day refreshes today's pending assignment after its pointer moved. Test: `offline_sync.sql` (1.1 pointer check). |
-
-| `20261231130000_fix_wajed_mazayada.sql` | Initial guarded repair of Wajed Shaker's accidental 25-page mazayada (kept 117-119 = +3, pointer 120, removed pages 120-141, recomputed day points). |
 | `20261231140000_group_notifications_announcements.sql` | Group-size finish/bid push rules (≤10 all, 11–15 first 5, ≥16 first 1), first-bid rank + delta increases, undo dedupe; removes `winner` and `weekly_summary`; adds `season_announcement` combined weekly/monthly top-three in-app popup/inbox; nudge limits (unlimited ≤10, first 5 >10); 7-day retention; popup read includes `data`. Test: `group_notification_rules.sql`. |
-| `20261231150000_wajed_mazayada_correction_final.sql` | Final targeted Wajed correction after stale-client writes: completed bids = only 117-119 (+3), all others cancelled, pages 120-141 removed, pointer 120 (next wird 121), recomputed points/streak. |
-| `20261231160000_wajed_page_120_final.sql` | Owner-requested final Wajed correction: counts page 120 today as a live extra page (today 108-120 = 13 pages, extra 8, day points 20), keeps only the +3 bid (117-119), sets group/user pointer and saved reading position to 120 (next wird starts 121), and tops up the durable pages total to 120. |
+
+- **One-time Wajed Shaker production repair (2026-12-31):** applied directly to
+  the remote project as temporary data-only migrations and then removed from
+  the repo (the production migration history keeps the applied versions) so a
+  fresh local/CI database can never edit that member repeatedly. Live state:
+  reading position 120, pages total 120, today's pages 13 (108-120) with page
+  120 counted, extra 8, one completed +3 bid (117-119), day points 20, total
+  points 130, streak 3, next wird base 120 (starts 121).
 
 - **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-31**:
   `20261231100000_mazayada_pages_admin_audit.sql`,
   `20261231110000_offline_sync_server.sql`,
   `20261231120000_pointer_sync_and_session_refresh.sql`,
-  `20261231130000_fix_wajed_mazayada.sql`,
-  `20261231140000_group_notifications_announcements.sql`,
-  `20261231150000_wajed_mazayada_correction_final.sql`,
-  `20261231160000_wajed_page_120_final.sql`. Verified live:
+  `20261231140000_group_notifications_announcements.sql`. Verified live:
   `bids.notice_seq` exists, `place_bid` is 3-arg with default client time,
   `admin_adjust_user_totals` is 6-arg with reading page, `offline_client_time` exists,
   and completion/session refresh update the account pointer. Edge
   `send-notifications` v34 deployed (`verify_jwt: false`) after the notification rules migration.
   These backend changes are live for the owner's experimental APK; the source
   lives on `fix/mazayada-audit` until owner approval (nothing was released or
-  merged). Wajed Shaker verified live after
-  `20261231160000_wajed_page_120_final.sql`: reading position 120, pages total
-  120, today's pages 13 (108-120) with page 120 counted, extra 8, day points
-  20, total points 130, streak 3, next wird base 120 (starts 121).
+  merged).
