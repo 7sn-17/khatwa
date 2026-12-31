@@ -759,10 +759,11 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   - **Wird:** 2 points per **due** page up to 20 (cap 40; no completion bonus
     since owner removed it 2026-12-26 evening). Completion still unlocks extra
     and streak points; adhkar still count while unfinished. Backlog/late pages
-    count in the pages total (no daily cap) but earn **0 points**; points use
-    only the due portion (or the member's own next pages when ahead). **Extra:**
+    count in the pages total (no daily cap) and earn **1 point per two backlog
+    pages per day** (odd page waits for the same day); due points use only the
+    due portion (or the member's own next pages when ahead). **Extra:**
     1/counted page, **no daily cap**. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
-    half 5; sleep or prayer group 5 once daily (cap 25). **Streak:** unlimited,
+    half 5; sleep 5 once daily; after-prayer 1 per prayer ×5 max; cap 30. **Streak:** unlimited,
     sublinear `ceil(sqrt(streak days))` on wird completion day (never flat
     1/day). **Rewards:** +15 full week (7/7 Friday), +100 completed khatmah.
     **Base without mazayada 65** (wird 40 + adhkar 25) + unlimited mazayada +

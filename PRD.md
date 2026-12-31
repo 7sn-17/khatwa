@@ -396,8 +396,8 @@ Daily points (per member, once per day across all groups):
 
 **Billable pages (for points):** today's due portion (or the member's own next
 pages when ahead), capped at 20 pages/40 points per day, plus any extra pages
-of a completed bid. Backlog/late pages count on the pages board but earn 0
-points; each distinct page is credited once per reading cycle (never twice
+of a completed bid. Backlog/late pages count on the pages board and earn 1 point per two backlog
+pages per day; each distinct page is credited once per reading cycle (never twice
 across a transfer/bidder exception/re-read; a new khatmah cycle is new
 reading) and pages have no daily cap.
 

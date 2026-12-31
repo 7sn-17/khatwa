@@ -26,7 +26,7 @@ forward use this one.
 Daily points (per member, once per day across all groups):
   Wird      2 points per due page, up to 20 pages (cap 40; no completion
             bonus); live-read pages count immediately, backlog/late pages
-            count for pages only, 0 points
+            earn 1 point per two pages per day
   Extra     1 point per counted page (mazayada), NO daily cap
   Adhkar    morning 10 (Fajr–noon, half 5)
             evening 10 (Asr–midnight, half 5)
@@ -55,9 +55,9 @@ Daily points (per member, once per day across all groups):
   every live-read page and drops completion-credited ones.
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
   only same-day completion. A completed assignment credits its full range for
-  the pages board (no daily cap) but backlog/late pages earn 0 points; due pages
-  (or the member's own next pages when ahead) earn 2 points up to 20 pages/40
-  points per day. Streak points are unlimited but sublinear
+  the pages board (no daily cap); backlog/late pages earn 1 point per two pages
+  per day (odd page waits for the same day); due pages (or the member's own next
+  pages when ahead) earn 2 points up to 20 pages/40 points per day. Streak points are unlimited but sublinear
   (`ceil(sqrt(days))`), and the full-week bonus is 15.
 - **Completing the wird or a bid credits its pages immediately**, however the
   member read (own mushaf or in-app). A completed assignment credits every page
