@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -27,8 +26,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// time of each of the first twelve 16 ms frames of a slow drag (the first
 /// 192 ms), so the same measurement can be compared before and after a fix.
 class _MemoryFontStore extends QcfPackStore {
-  _MemoryFontStore(Directory directory, this._bytes)
-    : super(directory, expected: const <int, QcfFontEntry>{});
+  _MemoryFontStore(super.directory, this._bytes)
+    : super(expected: const <int, QcfFontEntry>{});
 
   final Uint8List _bytes;
 
@@ -99,7 +98,9 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         currentUserProvider.overrideWithValue(null),
-        qcfRuntimeProvider.overrideWith((ref) => Future.value(runtime)),
+        qcfRuntimeProvider.overrideWith(
+          (ref) => Future<QcfRuntime>.syncValue(runtime),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -107,7 +108,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: const MaterialApp(
           locale: const Locale('ar'),
           localizationsDelegates: const [
             AppLocalizations.delegate,
@@ -143,6 +144,7 @@ void main() {
     final average = times.reduce((a, b) => a + b) ~/ times.length;
     final p90 =
         sorted[(sorted.length * 0.9).floor().clamp(0, sorted.length - 1)];
+    // The benchmark prints its measurement line for CI comparison.
     // ignore: avoid_print
     print(
       'BENCH_SLOW_DRAG_FIRST_200MS_US=$times '
