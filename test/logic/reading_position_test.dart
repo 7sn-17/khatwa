@@ -383,7 +383,7 @@ void main() {
       () async {
         await store.writePosition(
           'account-a',
-          const StoredReadingPosition(page: 77, updatedAt: at),
+          StoredReadingPosition(page: 77, updatedAt: at),
         );
         repository.account = AccountReadingPosition(page: 77, updatedAt: later);
         container = build();

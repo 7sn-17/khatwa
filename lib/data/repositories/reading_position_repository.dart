@@ -84,7 +84,7 @@ class ReadingPositionRepository {
       await _rpc('set_reading_position', <String, Object?>{
         'p_page': page,
         'p_updated_at': at.toUtc().toIso8601String(),
-        if (scope != null) 'p_scope': scope,
+        'p_scope': ?scope,
       }),
     );
   }

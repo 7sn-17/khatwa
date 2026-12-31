@@ -260,7 +260,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   /// Guard for the exit path that saves the page and closes an open session.
   bool _leavingReader = false;
 
-  late final MushafReadingPosition _positionController;
   late final OfflineSyncEngine _offlineEngine;
   MazayadaSession? _latestSession;
 
@@ -1105,8 +1104,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   /// Marks [page] as the computed reading position after its 25-second dwell.
   ///
   /// Page turns alone only move [MushafBrowsingPosition]; they never reach
-  /// this method. [assignmentId] scopes the record so a new day/group/khatmah
-  /// falls back to its own start instead of carrying an old assignment's page.
+  /// this method. The assignment id scopes the record so a new day/group/
+  /// khatmah falls back to its own start instead of an old assignment's page.
   Future<void> _markReadPage(int page) {
     return ref
         .read(mushafReadingPositionProvider.notifier)

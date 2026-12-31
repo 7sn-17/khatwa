@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
-import 'package:khatwa/data/repositories/points_repository.dart';
-import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/data/models/adhkar_stats.dart';
+import 'package:khatwa/data/repositories/points_repository.dart';
 import 'package:khatwa/data/repositories/reading_activity_repository.dart';
-import 'package:khatwa/logic/providers/points_provider.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -115,7 +115,7 @@ void main() {
       expect(merged.morningToday, isTrue);
       expect(merged.eveningDays, 0);
       // Once the server has counted today, the overlay never double counts.
-      final serverDone = AdhkarStats(
+      const serverDone = AdhkarStats(
         morningStreak: 1,
         morningDays: 1,
         eveningStreak: 0,

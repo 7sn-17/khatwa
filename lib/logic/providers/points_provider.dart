@@ -1,12 +1,12 @@
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/adhkar_stats.dart';
-import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
 import 'package:khatwa/data/repositories/points_repository.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
