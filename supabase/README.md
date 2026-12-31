@@ -1871,6 +1871,6 @@ Notes:
   `admin_adjust_user_totals` is 6-arg with reading page, `offline_client_time` exists,
   and completion/session refresh update the account pointer. Edge
   `send-notifications` v33 deployed (`verify_jwt: false`) with addition wording.
-  Production is synced with `origin/main`? No: these live on
-  `fix/mazayada-audit` until owner approval; only the backend is live for the
-  experimental APK.
+  These backend changes are live for the owner's experimental APK; the source
+  lives on `fix/mazayada-audit` until owner approval (nothing was released or
+  merged).
