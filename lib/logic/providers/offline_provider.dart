@@ -71,8 +71,7 @@ class OfflineWorkScheduler {
 /// The one offline-aware repository facade used by all screens/providers.
 @Riverpod(keepAlive: true)
 OfflineSyncEngine offlineSync(Ref ref) {
-  late final OfflineSyncEngine engine;
-  engine = OfflineSyncEngine(
+  return OfflineSyncEngine(
     ref.watch(sharedPreferencesProvider),
     onChanged: (groupId) {
       ref.read(offlineRevisionProvider.notifier).bump();
@@ -80,12 +79,11 @@ OfflineSyncEngine offlineSync(Ref ref) {
       unawaited(
         ref
             .read(offlineWorkSchedulerProvider)
-            .syncSchedule(engine.pendingCount),
+            .syncSchedule(ref.read(offlineSyncProvider).pendingCount),
       );
     },
     onOffline: () => ref.read(connectivityProvider.notifier).markOffline(),
   );
-  return engine;
 }
 
 /// Pending offline actions count (drives small "saved, will sync" notices).

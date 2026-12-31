@@ -495,7 +495,7 @@ MyBidView? uiMyBid(Iterable<GroupBid> bids) {
         startPage:
             bid.activeStartPage ??
             bid.startPage ??
-            (((bid.endPage ?? 0) - bid.extraPages + 1).clamp(1, 604) as int),
+            ((bid.endPage ?? 0) - bid.extraPages + 1).clamp(1, 604),
         endPage: bid.endPage,
         activePages: activePages,
         activeStartPage: bid.activeStartPage,

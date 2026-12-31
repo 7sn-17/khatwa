@@ -65,7 +65,7 @@ enum OfflineActionKind {
   recordPage('record_page'),
   recordAdhkar('record_adhkar');
 
-  const OfflineActionKind(this.wire);
+  OfflineActionKind(this.wire);
   final String wire;
 
   static OfflineActionKind parse(String? raw) {
@@ -264,8 +264,8 @@ class OfflineSyncEngine {
       'assignment_id': assignmentId,
       'extra_pages': extraPages,
       'client_time': clientTime.toUtc().toIso8601String(),
-      if (startPage != null) 'start_page': startPage,
-      if (endPage != null) 'end_page': endPage,
+      'start_page': ?startPage,
+      'end_page': ?endPage,
     },
   );
 
@@ -281,7 +281,7 @@ class OfflineSyncEngine {
     data: <String, Object?>{
       'bid_id': bidId,
       'client_time': clientTime.toUtc().toIso8601String(),
-      if (assignmentId != null) 'assignment_id': assignmentId,
+      'assignment_id': ?assignmentId,
     },
   );
 
@@ -393,6 +393,13 @@ class OfflineSyncEngine {
     required String groupId,
     required String assignmentId,
   }) async {
+    if (bidId.startsWith('offline:')) {
+      // A bid created only on this device: cancelling it simply removes the
+      // queued creation instead of sending a server id it never had.
+      await removeQueuedPlaceBids(groupId, assignmentId);
+      onChanged?.call(groupId);
+      return const OfflineMutationResult(queued: true);
+    }
     final now = DateTime.now();
     try {
       await _points.cancelBid(bidId, clientTime: now);
@@ -401,19 +408,13 @@ class OfflineSyncEngine {
     } on PointsException catch (error) {
       if (error.error != PointsError.offline) rethrow;
       onOffline?.call();
-      if (bidId.startsWith('offline:')) {
-        // A bid created only on this device: cancelling it simply removes the
-        // queued creation instead of sending a server id it never had.
-        await removeQueuedPlaceBids(groupId, assignmentId);
-      } else {
-        await removeQueuedPlaceBids(groupId, assignmentId);
-        await queueCancelBid(
-          bidId: bidId,
-          groupId: groupId,
-          assignmentId: assignmentId,
-          clientTime: now,
-        );
-      }
+      await removeQueuedPlaceBids(groupId, assignmentId);
+      await queueCancelBid(
+        bidId: bidId,
+        groupId: groupId,
+        assignmentId: assignmentId,
+        clientTime: now,
+      );
       onChanged?.call(groupId);
       return const OfflineMutationResult(queued: true);
     }
@@ -540,7 +541,7 @@ class OfflineSyncEngine {
     switch (action.kind) {
       case OfflineActionKind.completeWird:
         await _wird.complete(
-          assignmentId: d['assignment_id']! as String,
+          assignmentId: d['assignment_id'] as String,
           idempotencyKey: d['idempotency_key']! as String,
           clientTime: DateTime.parse(d['client_time']! as String),
         );
@@ -551,7 +552,7 @@ class OfflineSyncEngine {
         );
       case OfflineActionKind.placeBid:
         await _points.placeBid(
-          assignmentId: d['assignment_id']! as String,
+          assignmentId: d['assignment_id'] as String,
           extraPages: (d['extra_pages'] as num).toInt(),
           clientTime: DateTime.parse(d['client_time']! as String),
         );
@@ -567,7 +568,7 @@ class OfflineSyncEngine {
         );
       case OfflineActionKind.recordMazayadaSession:
         await _points.recordMazayada(
-          assignmentId: d['assignment_id']! as String,
+          assignmentId: d['assignment_id'] as String,
           pages: <int>[
             for (final p in (d['pages'] as List<dynamic>? ?? const []))
               (p as num).toInt(),
@@ -577,7 +578,7 @@ class OfflineSyncEngine {
         );
       case OfflineActionKind.recordPage:
         await _reading.recordReadingPage(
-          assignmentId: d['assignment_id']! as String,
+          assignmentId: d['assignment_id'] as String,
           page: (d['page'] as num).toInt(),
           shownAt: DateTime.tryParse('${d['shown_at']}'),
         );
@@ -604,7 +605,7 @@ class OfflineSyncEngine {
             _assignmentOf(a) == assignment,
       );
       return !hasEarlierFinish &&
-          _pendingWird.forGroup(action.groupId ?? '').assignmentId !=
+          _pendingWird.forGroup(action.groupId ?? '')?.assignmentId !=
               assignment;
     }
     return false;
@@ -739,8 +740,8 @@ class OfflineSyncEngine {
     if (actions.isEmpty) return serverRows;
 
     final rows = <GroupBid>[...serverRows];
-    var index = rows.indexWhere((b) => b.isMe && !b.isTransfer);
-    GroupBid? mine = index >= 0 ? rows[index] : null;
+    final index = rows.indexWhere((b) => b.isMe && !b.isTransfer);
+    final mine = index >= 0 ? rows[index] : null;
 
     var completed = mine?.countedPages ?? 0;
     var active = mine?.activePages ?? 0;
@@ -750,7 +751,7 @@ class OfflineSyncEngine {
     var totalEnd = mine?.endPage;
     var activeId = mine?.activeBidId;
     var finishedAt = mine?.finishedAt;
-    var rowId = mine?.id ?? 'offline:me:$groupId';
+    final rowId = mine?.id ?? 'offline:me:$groupId';
 
     for (final action in actions) {
       final d = action.data;
@@ -771,10 +772,10 @@ class OfflineSyncEngine {
           }
           totalStart = totalStart == null
               ? activeStart
-              : (activeStart! < totalStart ? activeStart : totalStart);
+              : (activeStart < totalStart ? activeStart : totalStart);
           totalEnd = totalEnd == null
               ? activeEnd
-              : (activeEnd! > totalEnd ? activeEnd : totalEnd);
+              : (activeEnd > totalEnd ? activeEnd : totalEnd);
           finishedAt = null;
         case OfflineActionKind.cancelBid:
           if (activeStart != null &&
@@ -809,7 +810,10 @@ class OfflineSyncEngine {
             totalEnd = totalEnd == null ? hi : (hi > totalEnd ? hi : totalEnd);
             finishedAt = action.at;
           }
-        default:
+        case OfflineActionKind.completeWird:
+        case OfflineActionKind.undoWird:
+        case OfflineActionKind.recordPage:
+        case OfflineActionKind.recordAdhkar:
           break;
       }
     }

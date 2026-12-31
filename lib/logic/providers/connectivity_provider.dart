@@ -18,7 +18,7 @@ part 'connectivity_provider.g.dart';
 ///
 /// The state is `null` until the first probe: unknown is not offline, and the
 /// app never claims offline from a guess.
-@riverpod
+@Riverpod(keepAlive: true)
 class Connectivity extends _$Connectivity {
   /// How long one probe may take before the answer is "no".
   static const Duration probeTimeout = Duration(seconds: 4);

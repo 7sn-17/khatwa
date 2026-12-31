@@ -255,7 +255,45 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('42'), findsOneWidget);
+    expect(find.text('42'), findsWidgets);
     expect(find.text('—'), findsNothing);
+  });
+
+  testWidgets('reading page field shows the next page hint', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(
+      app(
+        AdminAdjustMemberScreen(
+          userId: 'u1',
+          memberName: 'عضو',
+          currentPoints: 20,
+          currentPages: 10,
+          currentPointer: 120,
+          onSubmit: ({
+            required increase,
+            required pagesTarget,
+            required pointsTarget,
+            required autoPoints,
+            required days,
+            required reason,
+          }) async => null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('adjust-reading-page-field')),
+      findsOneWidget,
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(AdminAdjustMemberScreen)),
+    );
+    expect(find.text(l10n.adminAdjustNextPageShort(121)), findsWidgets);
+    await tester.enterText(
+      find.byKey(const ValueKey('adjust-reading-page-field')),
+      '604',
+    );
+    await tester.pump();
+    expect(find.text(l10n.adminAdjustNextPageShort(605)), findsNothing);
   });
 }

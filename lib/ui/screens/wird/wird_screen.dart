@@ -13,14 +13,14 @@ import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
-import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
+import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
-import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
@@ -51,6 +51,7 @@ import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
 import 'package:khatwa/ui/widgets/design/offline_today_card.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
@@ -1629,8 +1630,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
 
   MyBidView? _live(MyBidView? initial) {
     final rows =
-        ref.watch(groupBidsProvider(widget.today.group.id)).value ??
-        const <GroupBid>[];
+        ref.watch(groupBidsProvider(widget.today.group.id)).value ?? const [];
     return uiMyBid(rows) ?? initial;
   }
 

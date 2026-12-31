@@ -9,11 +9,11 @@ import 'package:khatwa/logic/services/offline_sync_service.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockWird extends Mock implements WirdRepository {}
+class _MockWird extends Mock implements WirdRepository;
 
-class _MockPoints extends Mock implements PointsRepository {}
+class _MockPoints extends Mock implements PointsRepository;
 
-class _MockReading extends Mock implements ReadingActivityRepository {}
+class _MockReading extends Mock implements ReadingActivityRepository;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -81,21 +81,11 @@ void main() {
           clientTime: any(named: 'clientTime'),
         ),
       );
-
-      when(
-        () => wird.complete(
-          assignmentId: any(named: 'assignmentId'),
-          idempotencyKey: any(named: 'idempotencyKey'),
-          clientTime: any(named: 'clientTime'),
-        ),
-      ).thenAnswer((_) async => throw UnimplementedError());
-      // The mock's generic return type is DailyAssignment; use a real-ish stub
-      // via thenAnswer after resetting with a no-throw future.
     },
   );
 
   test(
-    'a successful sync runs complete, bid, complete-mazayada in order',
+    'a permanent refusal drops one action and later actions continue in order',
     () async {
       final sync = engine();
       await sync.queueCompleteWird(
@@ -115,15 +105,13 @@ void main() {
         groupId: 'g1',
         clientTime: DateTime(2026, 12, 30, 23, 52),
       );
-      // Use mocktail fallback: we cannot construct DailyAssignment easily, so
-      // only verify the bid calls after marking the first as dropped.
       when(
         () => wird.complete(
           assignmentId: any(named: 'assignmentId'),
           idempotencyKey: any(named: 'idempotencyKey'),
           clientTime: any(named: 'clientTime'),
         ),
-      ).thenThrow(Exception('expired'));
+      ).thenThrow(const WirdException(WirdError.wrongDay));
       when(
         () => points.placeBid(
           assignmentId: any(named: 'assignmentId'),
@@ -151,7 +139,6 @@ void main() {
         () =>
             points.completeMazayada('a1', clientTime: any(named: 'clientTime')),
       ]);
-      // Replaying an empty queue never calls the server again.
       final again = await sync.syncNow();
       expect(again.hadWork, isFalse);
     },
@@ -175,8 +162,6 @@ void main() {
       ).thenThrow(const PointsException(PointsError.offline));
 
       var offlineCalled = 0;
-      final sync = engine(onChanged: (_) {});
-      sync.onOffline;
       final e = OfflineSyncEngine(
         preferences,
         wirdRepository: wird,
@@ -295,10 +280,12 @@ void main() {
 
   test('queue skips corrupted storage entries and keeps order', () async {
     final store = OfflineQueueStore(preferences);
+    const validEntry =
+        '{"id":"x","kind":"record_page","seq":2,'
+        '"at":"2026-12-30T20:00:00Z","data":{"page":2}}';
     await preferences.setStringList('khatwa.offline.actions.v1', <String>[
       'not json',
-      '{"id":"x","kind":"record_page","seq":2,'
-          '"at":"2026-12-30T20:00:00Z","data":{"page":2}}',
+      validEntry,
     ]);
     final all = store.readAll();
     expect(all, hasLength(1));

@@ -126,6 +126,7 @@ class _ConnectivityWatchState extends ConsumerState<ConnectivityWatch>
       await ref
           .read(offlineWorkSchedulerProvider)
           .syncSchedule(engine.pendingCount);
+      if (!mounted) return;
       final hadPending = before > 0 || summary.hadWork;
       if (showDone && hadPending) {
         final l10n = AppLocalizations.of(context);

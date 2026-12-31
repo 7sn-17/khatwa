@@ -4,7 +4,6 @@ import 'package:khatwa/core/errors/points_exception.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
-import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/services/mazayada_session_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
