@@ -240,6 +240,7 @@ void main() {
       container.read(mazayadaSessionControllerProvider('assignment-1'))!.pages,
       <int>[80],
     );
+    await tester.pump();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 50));
     expect(points.recorded.map((r) => r.pages), <List<int>>[

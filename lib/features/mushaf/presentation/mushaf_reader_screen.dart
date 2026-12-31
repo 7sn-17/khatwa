@@ -251,6 +251,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
 
   late final MushafReadingPosition _positionController;
   late final OfflineSyncEngine _offlineEngine;
+  MazayadaSession? _latestSession;
 
   /// How far the current gesture has travelled along that axis.
   ///
@@ -403,8 +404,15 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     if (assignmentId != null) {
       try {
         final store = MazayadaSessionStore(_offlineEngine.preferences);
-        final session = store.readOpen(assignmentId);
-        if (session != null) {
+        final stored = store.readOpen(assignmentId);
+        if (stored != null) {
+          final live = _latestSession;
+          final session =
+              live != null &&
+                  live.assignmentId == assignmentId &&
+                  live.pages.length >= stored.pages.length
+              ? live
+              : stored;
           unawaited(store.clearOpen(assignmentId));
           if (session.isToday && session.pages.isNotEmpty) {
             final key =
@@ -1511,6 +1519,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     final session = assignmentId == null
         ? null
         : ref.watch(mazayadaSessionControllerProvider(assignmentId));
+    _latestSession = session;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final safeTop = MediaQuery.viewPaddingOf(context).top;
