@@ -247,7 +247,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   bool _leavingReader = false;
 
   late final MushafReadingPosition _positionController;
-  MazayadaSessionController? _mazayadaController;
+  ProviderContainer? _providerContainer;
 
   /// How far the current gesture has travelled along that axis.
   ///
@@ -297,12 +297,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _positionController = ref.read(mushafReadingPositionProvider.notifier);
-    final initialAssignment = widget.assignmentId;
-    if (initialAssignment != null) {
-      _mazayadaController = ref.read(
-        mazayadaSessionControllerProvider(initialAssignment).notifier,
-      );
-    }
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
     // One reading position for every entry point: the last page the member
@@ -391,6 +385,12 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _providerContainer ??= ProviderScope.containerOf(context, listen: false);
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
@@ -401,7 +401,18 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // Last-chance fallback for a route removed without the exit handler: keep
     // the current page locally and close an open mazayada session.
     unawaited(_positionController.saveNow(_page, waitForUpload: false));
-    unawaited(_mazayadaController?.end());
+    final assignmentId = widget.assignmentId;
+    if (assignmentId != null) {
+      try {
+        unawaited(
+          _providerContainer
+              ?.read(mazayadaSessionControllerProvider(assignmentId).notifier)
+              .end(),
+        );
+      } on Object {
+        // Best effort while the widget tree is going away.
+      }
+    }
     _transform
       ..removeListener(_onTransform)
       ..dispose();

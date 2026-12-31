@@ -241,7 +241,7 @@ void main() {
       <int>[80],
     );
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(points.recorded.map((r) => r.pages), <List<int>>[
       <int>[80],
     ]);
