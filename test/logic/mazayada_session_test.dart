@@ -83,7 +83,7 @@ void main() {
     test(
       'readAllOpen lists every open session for cold-start recovery',
       () async {
-        await store.writeOpen(session(pages: const <int>[9]));
+        await store.writeOpen(session());
         await store.writeOpen(
           MazayadaSession(
             assignmentId: 'a2',

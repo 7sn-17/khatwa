@@ -32,7 +32,7 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v30** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v34** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
   > `message.token` — and delivers a row that cannot be pushed into the inbox
   > instead of losing it: no registered device, a dead FID FCM answers
@@ -44,7 +44,9 @@ Crashlytics only; never Firestore, never Firebase Auth.
   > adds the `verification_badge` grant/change/removal text; v29 added
   > `admin_transferred`/`group_migrated`; v30 adds app-admin `report_received`
   > group/global copy, per-type `penalty` notices with amount/duration, and
-  > names «إدارة التطبيق» for `app_warning`). The version
+  > names «إدارة التطبيق» for `app_warning`; v33 adds bid-addition wording;
+  > v34 removes the retired daily-winner and weekly-summary render cases and
+  > keeps the 2026-12-31 rules). The version
   > and `verify_jwt` setting are shown by `list_edge_functions`; a deployed
   > change must be made **with** the deploy, never by editing the repo file
   > alone, or the repo and the live function disagree.
@@ -1877,7 +1879,7 @@ Notes:
   `bids.notice_seq` exists, `place_bid` is 3-arg with default client time,
   `admin_adjust_user_totals` is 6-arg with reading page, `offline_client_time` exists,
   and completion/session refresh update the account pointer. Edge
-  `send-notifications` v33 deployed (`verify_jwt: false`) with addition wording.
+  `send-notifications` v34 deployed (`verify_jwt: false`) after the notification rules migration.
   These backend changes are live for the owner's experimental APK; the source
   lives on `fix/mazayada-audit` until owner approval (nothing was released or
   merged).

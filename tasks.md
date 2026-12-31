@@ -2950,3 +2950,13 @@ Owner's second pass over the invitation work, in the same session.
   `offline_saved_label_test.dart`, updated dwell/admin/render tests; docs
   `docs/offline-mode.md`, `docs/loading-and-caching.md`,
   `docs/mushaf-reader.md`.
+
+- 2026-12-31 (addendum): offline card deleted permanently (skeleton first, then
+  same screen with saved data and centred offline label), Mushaf screen reverted
+  to pre-card state, Wajed Shaker mazayada corrected to +3 with pointer 120
+  (next start 121), large-bid audit, mazayada session auto-close on reader/app
+  exit/kill with 25s last-page rule, group-size finish/bid push rules, nudge
+  limits, removal of daily-winner and weekly-summary notifications, weekly/
+  monthly top-three season announcement popup, 7-day notification retention,
+  unified reading position for every reader entry with immediate exit save and
+  offline upload, and exact owner share message.
