@@ -140,9 +140,9 @@ void main() {
       // The forward swipe of this mode: down = swipe up, right = swipe right,
       // left = swipe left.
       final forward = switch (direction) {
-        ReadingDirection.down => const Offset(0, -320),
-        ReadingDirection.right => const Offset(320, 0),
-        ReadingDirection.left => const Offset(-320, 0),
+        ReadingDirection.down => const Offset(0, -400),
+        ReadingDirection.right => const Offset(500, 0),
+        ReadingDirection.left => const Offset(-500, 0),
       };
       await tester.drag(find.byType(PageView), forward);
       await settleTurn(tester);
@@ -221,7 +221,7 @@ void main() {
     expect(zoomed, isTrue, reason: 'pinch must scale the page');
 
     // A one-finger drag still pages while the page is zoomed.
-    await tester.drag(find.byType(PageView), const Offset(320, 0));
+    await tester.drag(find.byType(PageView), const Offset(500, 0));
     await settleTurn(tester);
     expect(currentPage(tester), 5);
     await settleOverlay(tester);
@@ -233,11 +233,11 @@ void main() {
 
     // Nothing stored: the default is swipe-right, so a left swipe must NOT
     // advance.
-    await tester.drag(find.byType(PageView), const Offset(-320, 0));
+    await tester.drag(find.byType(PageView), const Offset(-500, 0));
     await settleTurn(tester);
     expect(currentPage(tester), 1);
 
-    await tester.drag(find.byType(PageView), const Offset(320, 0));
+    await tester.drag(find.byType(PageView), const Offset(500, 0));
     await settleTurn(tester);
     expect(currentPage(tester), 2);
 

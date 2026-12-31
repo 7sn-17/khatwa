@@ -131,7 +131,7 @@ void main() {
 
       // Turn away before the 25-second mark (the default reading direction
       // advances with a rightward swipe): page 80 is never credited.
-      await tester.drag(find.byType(PageView), const Offset(320, 0));
+      await tester.drag(find.byType(PageView), const Offset(500, 0));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1200));
       expect(sync.recorded, isEmpty);
