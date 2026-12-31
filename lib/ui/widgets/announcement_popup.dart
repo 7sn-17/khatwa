@@ -11,7 +11,6 @@ import 'package:khatwa/logic/providers/open_ranking_provider.dart';
 import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
-import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -299,6 +298,7 @@ class _SeasonAnnouncementCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final t = KhatwaTokens.of(context);
     final myId = ref.watch(accountUserProvider)?.id ?? '';
     final periods = _periods(announcement);
     final hasMonth = periods.any((p) => p['period'] == 'monthly');
@@ -308,20 +308,88 @@ class _SeasonAnnouncementCard extends ConsumerWidget {
         : hasMonth
         ? l10n.seasonAnnouncementTitleMonth
         : l10n.seasonAnnouncementTitleWeek;
-    return KhatwaDialogCard(
-      title: title,
-      icon: LucideIcons.trophy,
-      closeLabel: l10n.close,
-      onClose: onClose,
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      constraints: BoxConstraints(maxWidth: 380, maxHeight: maxHeight),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x6105140F),
+            blurRadius: 56,
+            offset: Offset(0, 24),
+          ),
+        ],
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (var i = 0; i < periods.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(height: 16),
-            _SeasonPeriodSection(period: periods[i], myId: myId),
-          ],
-          const SizedBox(height: 16),
+          Row(
+            children: <Widget>[
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: t.soft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(LucideIcons.trophy, size: 20, color: t.pri),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: t.ink,
+                    height: 1.35,
+                    fontFamily: AppTheme.fontFamily,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 34,
+                height: 34,
+                child: Material(
+                  color: t.soft,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onClose,
+                    child: Semantics(
+                      button: true,
+                      label: l10n.close,
+                      child: Icon(LucideIcons.x, size: 16, color: t.muted),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (var i = 0; i < periods.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(height: 16),
+                    _SeasonPeriodSection(period: periods[i], myId: myId),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: <Widget>[
               Expanded(
