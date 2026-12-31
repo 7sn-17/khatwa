@@ -514,6 +514,49 @@ void main() {
   });
 
   testWidgets(
+    'sleep partial progress resumes in the same window after midnight',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final service = AdhkarProgressService(AdhkarProgressStore(prefs));
+      var wallNow = DateTime(2026, 12, 31, 23, 50);
+      final base = fixedAdhkarWindowClock(wallNow);
+      final clock = AdhkarWindowClock(
+        now: () => wallNow,
+        timesFor: base.timesFor,
+      );
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: clock,
+      );
+      await tester.tap(find.byKey(const ValueKey('repeat_b')));
+      await tester.pump();
+      expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
+
+      wallNow = DateTime(2027, 1, 1, 0, 10);
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: clock,
+      );
+      expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('repeat_a')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('repeat_a')));
+      await tester.pump();
+      await tester.pump();
+      KhatwaCelebration.dismiss();
+      await tester.pump();
+      final anchor = DateTime(2026, 12, 31);
+      expect(service.progressFor(anchor, 'sleep').isCompleted, isTrue);
+      service.dispose();
+    },
+  );
+
+  testWidgets(
     'sleep completed before midnight stays complete after midnight until Fajr',
     (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
