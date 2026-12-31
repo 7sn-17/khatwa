@@ -568,8 +568,9 @@ String? _weekPeriodLabel(List<Map<String, Object?>> periods) {
     if (period['period'] != 'weekly') continue;
     final start = GregorianDate.parseDay(period['start_day']);
     final end = GregorianDate.parseDay(period['end_day']);
-    if (start != null && end != null)
+    if (start != null && end != null) {
       return GregorianDate.dateRange(start, end);
+    }
   }
   return null;
 }

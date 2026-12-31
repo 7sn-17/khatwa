@@ -27,10 +27,10 @@ void main() {
 
     expect(active('sleep', DateTime(2027, 1, 1, 5, 29)), isNotNull);
     expect(active('sleep', DateTime(2027, 1, 1, 5, 30)), isNull);
-    expect(active('sleep', DateTime(2027, 1, 1, 12, 0)), isNull);
+    expect(active('sleep', DateTime(2027, 1, 1, 12)), isNull);
     final nextNight = active('sleep', DateTime(2027, 1, 1, 19, 16));
     expect(nextNight!.windowKey, 'sleep:2027-01-01');
-    expect(nextNight.anchorDay, DateTime(2027, 1, 1));
+    expect(nextNight.anchorDay, DateTime(2027));
   });
 
   test('waking ends at 09:00, morning at 18:00, evening crosses midnight', () {
@@ -42,21 +42,21 @@ void main() {
       active('waking', DateTime(2026, 12, 31, 8, 59))?.windowKey,
       'waking:2026-12-31',
     );
-    expect(active('waking', DateTime(2026, 12, 31, 9, 0)), isNull);
+    expect(active('waking', DateTime(2026, 12, 31, 9)), isNull);
 
     expect(
-      active('morning', DateTime(2026, 12, 31, 9, 0))?.windowKey,
+      active('morning', DateTime(2026, 12, 31, 9))?.windowKey,
       'morning:2026-12-31',
     );
     expect(
       active('morning', DateTime(2026, 12, 31, 17, 59))?.windowKey,
       'morning:2026-12-31',
     );
-    expect(active('morning', DateTime(2026, 12, 31, 18, 0)), isNull);
+    expect(active('morning', DateTime(2026, 12, 31, 18)), isNull);
 
     expect(active('evening', DateTime(2026, 12, 31, 17, 59)), isNull);
     expect(
-      active('evening', DateTime(2026, 12, 31, 18, 0))?.windowKey,
+      active('evening', DateTime(2026, 12, 31, 18))?.windowKey,
       'evening:2026-12-31',
     );
     expect(
@@ -139,7 +139,6 @@ void main() {
       '${afterMidnight.anchorDay.month.toString().padLeft(2, '0')}-'
       '${afterMidnight.anchorDay.day.toString().padLeft(2, '0')}',
     );
-    expect(raw, isNotNull);
-    expect(raw!, contains('"completed":1'));
+    expect(raw, contains('"completed":1'));
   });
 }

@@ -650,7 +650,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         // sleep/Isha keep their anchor across midnight and after-prayer follows
         // the current prayer.
         prayerKey: slot.prayerKey,
-        windowClock: adhkarWindowClockFor(widget.controller),
+        windowClock: adhkarWindowClockFor(prayer),
       );
     } on Object {
       if (!mounted) return;

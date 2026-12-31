@@ -265,22 +265,34 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   their real entries. Other mushaf paths open reader directly. Tab icon
   `kUddaTabIcon` (backpack default) in `navigation_and_feedback.dart`. New
   bundled assets ⇒ full APK release, never OTA.
-- **Adhkar card schedule/points (2026-12-31):** Today card shows waking
-  (Fajr–09:00), morning (from 09:00 / secondary), evening (from 18:00), sleep
-  (after Isha's after-prayer window until Fajr), and per-prayer after-prayer
-  windows (Fajr→sunrise, others adhan+60min) via pure `adhkarCardSlotFor`;
-  time-specific windows outrank waking/sleep and secondary morning/evening;
-  completing shows the completed look ~2.2s then advances. A completed dhikr
-  is final for the day (tapping does nothing, no reset/haptic). After-prayer
-  local keys `after_prayer:<prayer>` send `<prayer>:<item>` and pay 1 point per
-  completed prayer set (max 5/day, idempotent); sleep 5, morning/evening 10/10,
-  adhkar cap 30. `record_adhkar_item` human floor 50ms/repeat; local progress
-  uses Damascus day; `my_adhkar_stats` returns today + per-prayer flags merged
-  with local completion; itemized `my_points_sources(_today)` name every source
+- **Adhkar card schedule/points/windows (2026-12-31, windows 2027-01-01):**
+  Today card shows waking (Fajr–09:00), morning (secondary after waking to
+  18:00), evening (from 18:00), sleep (after Isha's display window until Fajr),
+  and per-prayer after-prayer display windows (Fajr→sunrise, others
+  adhan+60min) via pure `adhkarCardSlotFor`; time-specific windows outrank
+  waking/sleep and secondary morning/evening; completing shows the completed
+  look ~2.2s then advances. **Counting windows** (`adhkar_windows.dart`,
+  `adhkar_window_for`): waking Fajr–09:00, morning Fajr–18:00, evening
+  18:00→next Fajr, sleep Isha→next Fajr, each after-prayer prayer→next prayer
+  (Fajr→Dhuhr→Asr→Maghrib→Isha→next Fajr); each window anchors to the date it
+  starts so sleep/Isha/evening completed before midnight stay complete after
+  midnight until Fajr; after Fajr a new window starts. Local progress is keyed
+  by window anchor; readings outside the agreed window are not saved/recorded
+  or counted; partial progress resumes in the same window; crossing a prayer
+  boundary in the open screen drops the old prayer's partial and starts the
+  new prayer. After-prayer local keys `after_prayer:<prayer>` send
+  `<prayer>:<item>` and pay 1 point per completed prayer set (max 5/day,
+  idempotent; pre-prayer readings never count for that prayer, and retries in
+  the same window never pay twice). Sleep 5, morning/evening 10/10, adhkar cap
+  30. `record_adhkar_item` human floor 50ms/repeat, stores `window_key` and
+  window anchor `day`, offline sync uses real completion time/window;
+  `my_adhkar_stats` today flags are active-window based (sleep/Isha before Fajr
+  use yesterday's anchor), streaks/days count completed anchors; local merge
+  uses window anchors. Itemized `my_points_sources(_today)` name every source
   incl. adhkar groups, streak, rewards, invitations, adjustments, losses,
   backlog and any legacy remainder, total = adjusted ranking total and exact
-  itemized sum. Backlog pages = 1 point per two
-  completed backlog pages per day (odd waits same day).
+  itemized sum. Backlog pages = 1 point per two completed backlog pages per day
+  (odd waits same day).
 - **Adhkar** (`docs/adhkar-screen.md`, `docs/azkar-reading-screen.md`): bundled
   content `assets/adhkar_content/` (411 items: morning 29, evening 30, sleep 15,
   after-prayer 13, waking 3 from Athkari 4.0.10; duas 105 in 13 doors; daily
@@ -599,7 +611,15 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   are one in-app popup (`season_announcement`) on first entry after period end,
   combined with month first when both end together, idempotent per period/user,
   kept in inbox, using the existing ranking podium/tie sheet; «عرض التصنيف»
-  switches to the live all-time points ranking. **Encouragement limit:** ≤10
+  switches to the live all-time points ranking. Announcement copy uses the
+  standard Gregorian Arabic months (يناير…ديسمبر) with year and week dates
+  (`أوائل شهر ديسمبر 2026`, week range) and never «الشهر المنتهي» or Levantine
+  month names; penalty notification dates also use those month names.
+  **Deduction notices:** title exactly «تم خصم من نقاطك», body
+  «تم خصم <مقدار بالعربية> بسبب <السبب>» (no review sentence), one notice per
+  negative `member_adjustments` row, and partial report deductions emit only
+  the `points_deduction_admin` notice (no duplicate legacy penalty row).
+  **Encouragement limit:** ≤10
   members unlimited received per recipient/day; >10 members first five senders
   delivered, later refused with `recipient_daily_limit`. Retention is **7 days**
   (`notification_retention_days()`), bounded batches. Achievements personal once

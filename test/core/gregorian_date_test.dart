@@ -39,7 +39,7 @@ void main() {
       '24 – 30 أبريل 2026',
     );
     expect(
-      GregorianDate.dateRange(DateTime(2026, 12, 26), DateTime(2027, 1, 1)),
+      GregorianDate.dateRange(DateTime(2026, 12, 26), DateTime(2027)),
       '26 ديسمبر 2026 – 1 يناير 2027',
     );
     expect(

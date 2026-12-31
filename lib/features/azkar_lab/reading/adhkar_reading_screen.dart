@@ -48,6 +48,7 @@ class AdhkarReadingScreen extends StatefulWidget {
     this.progressCategory,
     this.progressKey,
     this.progressDay,
+    this.windowClock,
   });
 
   final String title;

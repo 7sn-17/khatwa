@@ -197,15 +197,11 @@ AdhkarStats mergeAdhkarStatsWithLocal(
     sleepToday: server.sleepToday || local('sleep'),
     afterPrayerToday: server.afterPrayerToday || local('after_prayer'),
     wakingToday: server.wakingToday || local('waking'),
-    afterPrayerFajrToday:
-        server.afterPrayerFajrToday || local('after_prayer:fajr'),
-    afterPrayerDhuhrToday:
-        server.afterPrayerDhuhrToday || local('after_prayer:dhuhr'),
-    afterPrayerAsrToday:
-        server.afterPrayerAsrToday || local('after_prayer:asr'),
+    afterPrayerFajrToday: server.afterPrayerFajrToday || localPrayer('fajr'),
+    afterPrayerDhuhrToday: server.afterPrayerDhuhrToday || localPrayer('dhuhr'),
+    afterPrayerAsrToday: server.afterPrayerAsrToday || localPrayer('asr'),
     afterPrayerMaghribToday:
-        server.afterPrayerMaghribToday || local('after_prayer:maghrib'),
-    afterPrayerIshaToday:
-        server.afterPrayerIshaToday || local('after_prayer:isha'),
+        server.afterPrayerMaghribToday || localPrayer('maghrib'),
+    afterPrayerIshaToday: server.afterPrayerIshaToday || localPrayer('isha'),
   );
 }

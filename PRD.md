@@ -378,9 +378,14 @@ Daily points (per member, once per day across all groups):
   or re-sync; a new khatmah cycle earns again); offline completion is accepted
   within the existing window. There is no page-display timer;
   `record_page_display` is a legacy no-op.
-- **A dhikr counts on counter completion** (`record_adhkar_item`); half/full
-  state is derived server-side from canonical category totals, inhumanly fast
-  taps are refused, and replays are idempotent.
+- **A dhikr counts on counter completion** (`record_adhkar_item`) inside its
+  agreed time window, anchored to the day the window started so sleep/Isha/
+  evening cross midnight until Fajr without resetting; waking Fajr–09:00,
+  morning Fajr–18:00, evening 18:00–Fajr, sleep Isha–Fajr, after-prayer each
+  prayer→next prayer (Fajr→Dhuhr→Asr→Maghrib→Isha→next Fajr; five prayers max,
+  pre-prayer readings never count). Half/full state is derived server-side from
+  canonical category totals, inhumanly fast taps are refused, replays are
+  idempotent, and local/offline sync resolves the real completion window.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
   matters. Backlog pages count in the pages total and earn 1 point per two backlog
   pages per day; due pages (or the member's own next pages when ahead) earn 2
@@ -451,7 +456,7 @@ All notifications mentioned from the start of the project until now, collected h
 ### 12.2 Group Notifications
 5. **A friend finished:** "X finished their wird today". Push rule by current group size: ≤10 members every finisher; 11–15 first five finishers; ≥16 first finisher only; the rest inbox-only (`push_enabled=false`). Finisher never receives self; undo removes unsent rows and sent rows stay deduped.
 6. **A friend bid:** "X bid +5 pages". Same group-size rule/ranks (≤10 all bidders; 11–15 first five bidders; ≥16 first bidder), ranked by each person's first bid that day; increase keeps rank and announces delta only; decrease/cancel silent; retries/replays deduped.
-7. ~~Today's winner~~ **removed 2026-12-31** (never generated/sent/shown). Instead an in-app `season_announcement` popup on first entry after a week (Sat–Fri) and/or month ends announces the top three points, monthly section first when both end together, idempotent once per period/user, stays in inbox, uses the ranking podium/tie sheet; «عرض التصنيف» opens the live all-time points ranking.
+7. ~~Today's winner~~ **removed 2026-12-31** (never generated/sent/shown). Instead an in-app `season_announcement` popup on first entry after a week (Sat–Fri) and/or month ends announces the top three points, monthly section first when both end together, idempotent once per period/user, stays in inbox, uses the ranking podium/tie sheet; «عرض التصنيف» opens the live all-time points ranking. Copy names the month/year (`أوائل شهر ديسمبر 2026`) and the week's two dates with standard Gregorian Arabic month names (يناير…ديسمبر), never «الشهر المنتهي» or Levantine names.
 8. **Joining or leaving:** "X joined the group" / "X left the group" / "X was kicked".
 9. **Khatmah approaching:** When 10 pages remain, and when the khatmah finishes.
 
@@ -466,6 +471,7 @@ All notifications mentioned from the start of the project until now, collected h
     notice per member per group whose personal streak broke, carrying the group
     name and the streak length.
 12. **Freeze earned / used:** one push notification when a freeze is earned by commitment days and one when a freeze is consumed automatically on an absence (with the 10-point deduction when any).
+12b. **Points deduction:** any negative points adjustment queues one immediate, deduped notice (`points_deduction` for absence/freeze on the «السلسلة» switch; `points_deduction_admin` always delivered) titled «تم خصم من نقاطك» and stating the amount and cause plainly, also in inbox; tapping opens Statistics → «مصدر النقاط» on the deductions detail. Partial report deductions produce only this notice, never a duplicate penalty row; clearing the deduction removes its notice.
 13. **Group streak broken:** when a group's streak breaks above zero, one
     `group_broken` notice per member carrying the group name and the old streak
     length.
@@ -489,7 +495,7 @@ All notifications mentioned from the start of the project until now, collected h
 - Three device-local daily reminders: morning adhkar (07:00), evening adhkar (17:00) and sleep adhkar (21:30) in Damascus wall-clock time.
 - One persisted «تذكير الأذكار» switch in Settings → الإشعارات turns all three on or off together; there are no custom times or per-category switches. It works offline and uses the existing notification permission flow.
 - Tapping each reminder opens the matching adhkar reading section (morning, evening or sleep).
-- The Statistics screen shows adhkar consistency for every dhikr category except du'a (morning, evening, sleep, after prayer, waking): current consecutive completed days (Damascus days; a day counts only when every canonical item of that category was recorded; today-incomplete keeps a live streak, a missed yesterday resets it) and total completed days, read from `my_adhkar_stats()` in one compact table.
+- The Statistics screen shows adhkar consistency for every dhikr category except du'a (morning, evening, sleep, after prayer, waking): current consecutive completed windows (anchored to the window start date; sleep/Isha before Fajr stay on yesterday's anchor; a window counts only when every canonical item was recorded) and total completed windows, read from `my_adhkar_stats()` in one compact table; today flags follow the active window.
 
 ### 12.7 Local Return Reminder
 - One device-local «تذكير بالعودة» channel (`return_reminders_v1`, system settings only — no app switch or settings mention).

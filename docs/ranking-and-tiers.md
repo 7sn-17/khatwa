@@ -80,6 +80,12 @@
   is labelled السبت…الجمعة (green check = done, x = missed, gold clock = today,
   future days empty) with no summary sentence; badges section after rows shows
   **earned badges only** with ×N/الآن/مكتسبة, never locked/progress.
+- **Season announcements (2027-01-01):** the in-app weekly/monthly top-three
+  popup names the actual month and year (`أوائل شهر ديسمبر 2026`), shows the
+  week's two dates (`26 ديسمبر 2026 – 1 يناير 2027`) using standard Gregorian
+  Arabic month names (يناير…ديسمبر, never Levantine names), and removes the
+  repeated «الشهر المنتهي» from title/section/subtitle/podium; inbox/notification
+  title/body carry the same dated wording and month/week labels.
 - **Statistics — «مصدر النقاط» (redesigned 2026-12-31):** a sliding
   **«يومي» / «الكل»** selector; an animated donut with the total at its centre;
   only non-zero rows with circular library icons, coloured values and a gold

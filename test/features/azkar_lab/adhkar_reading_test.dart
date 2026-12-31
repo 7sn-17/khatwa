@@ -572,10 +572,7 @@ void main() {
         windowClock: liveClock,
       );
       expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
-      expect(
-        service.progressFor(DateTime(2027, 1, 1), 'sleep').isCompleted,
-        isFalse,
-      );
+      expect(service.progressFor(DateTime(2027), 'sleep').isCompleted, isFalse);
       service.dispose();
     },
   );

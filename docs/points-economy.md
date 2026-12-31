@@ -77,7 +77,18 @@ Daily points (per member, once per day across all groups):
   are refused at **50 ms/repeat** (`too_fast`), a client start older than the
   7-day offline window is bounded, replays are idempotent, and offline sync is
   accepted within 7 days on its real day. Damascus Fajr/Asr windows are computed
-  server-side with the same MWL/majority method.
+  server-side with the same MWL/majority method; all five prayer hours
+  (Fajr/Dhuhr/Asr/Maghrib/Isha) now drive the adhkar windows: waking
+  Fajr–09:00, morning Fajr–18:00, evening 18:00–next Fajr, sleep Isha–next
+  Fajr, after-prayer prayer→next prayer. `adhkar_window_for` maps a completion
+  timestamp to its anchor day/window; sleep/Isha/evening completed before
+  midnight keep the same anchor after midnight until Fajr, after Fajr a new
+  window starts; pre-prayer after-prayer readings never count; repeated items
+  and retries in the same window are idempotent; after-prayer is max 5 points
+  (one per prayer). Local progress/offline sync use the same window anchor and
+  the real completion timestamp; `my_adhkar_stats` today flags follow the active
+  window (night anchor yesterday before Fajr) while streaks/days count completed
+  anchors.
 - **Points sources:** `my_points_sources` and `my_points_sources_today` name
   every source/deduction (wird, backlog, extra, morning/evening/sleep/after-prayer/waking
   adhkar, streak, rewards, invitations, positive adjustments, losses, and any
@@ -108,9 +119,14 @@ Daily points (per member, once per day across all groups):
   dedupe key `points_deduction:<adjustment id>`) through the existing outbox and
   `send-notifications`; absence/freeze notices ride the member's existing
   «السلسلة» switch, administrative notices have no switch and always deliver.
-  The copy states the amount and cause plainly with no blame; tapping it (push
-  or inbox) opens Statistics → «مصدر النقاط» on the deductions detail. Clearing
-  a deduction (late offline finish) removes its notice. Tests:
+  The copy title is exactly «تم خصم من نقاطك» and the body is
+  «تم خصم <المقدار بالعربية> بسبب <السبب>» (plain, no blame, no review
+  sentence); tapping it (push or inbox) opens Statistics → «مصدر النقاط» on the
+  deductions detail. Partial points deductions from reports emit only this
+  `points_deduction_admin` notice (the legacy penalty row is suppressed), so the
+  same deduction never appears twice. Clearing a deduction (late offline finish)
+  removes its notice. Announcement and penalty dates use standard Gregorian
+  Arabic month names (يناير…ديسمبر). Tests:
   `points_source_details_test.sql`, `send-notifications/render_test.mjs`,
   `test/ui/notification_target_test.dart`.
 - **V3 audit and repair:** only completed assignments/bids count (pending and

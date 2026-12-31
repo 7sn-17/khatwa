@@ -213,3 +213,28 @@ Text, prefix, reference and note follow the picked font; counters and UI labels
 stay in the UI font. Licences sit beside each TTF and
 are kept in the ARB strings for the website; the in-app About sources
 section was removed.
+
+## Time windows (2027-01-01)
+
+Each group is counted once per agreed window, not per calendar day:
+
+- Waking: Fajr → 09:00; morning: Fajr → 18:00 (secondary after waking);
+  evening: 18:00 → next Fajr; sleep: Isha → next Fajr.
+- After-prayer: each prayer → the next prayer (Fajr→Dhuhr→Asr→Maghrib→Isha→next
+  Fajr). Pre-prayer readings never count for that prayer; each prayer scores
+  once (five per day max), and opening a screen across a prayer boundary drops
+  the old partial and starts the new prayer.
+- A window anchors to the date it started. Sleep/Isha/evening completed before
+  midnight keep the same anchor after midnight until Fajr; after Fajr a new
+  window starts. Local progress (`AdhkarProgressStore`) and the server
+  (`adhkar_window_for`, `window_key`) use the same anchor; partial progress
+  resumes inside the window, outside-window reads do not count, and offline
+  sync uses the real completion timestamp/window. Local progress is compatible
+  with existing per-day keys (anchor date = calendar key).
+- Today card and consistency stats project local completion by window anchor;
+  `my_adhkar_stats` today flags follow the active window (night-crossing groups
+  use yesterday's anchor before Fajr), while streaks/days count completed
+  anchors.
+- Tests: `test/features/adhkar/adhkar_windows_test.dart`,
+  `test/features/azkar_lab/adhkar_reading_test.dart`,
+  `supabase/tests/adhkar_windows_test.sql`.
