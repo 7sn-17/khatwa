@@ -39,7 +39,9 @@ Two halves, and the split is the whole design:
 > finish/bid push rules are now group-size based (≤10 all, 11–15 first 5,
 > ≥16 first 1), nudge limit is unlimited ≤10 / first 5 >10, and retention is
 > 7 days. Weekly/monthly top-three points use an in-app `season_announcement`
-> popup. See AGENTS.md and `20261231140000_group_notifications_announcements.sql`.
+> popup; copy names the Gregorian month/year and week dates using standard
+> Arabic month names (يناير…ديسمبر), never «الشهر المنتهي».
+> See AGENTS.md and `20261231140000_group_notifications_announcements.sql`.
 
 - **`winner` shares the bidding switch.** The day's leaderboard and the bids are
   the same competitive corner of the app, and the product owner's mapping says so.
@@ -106,9 +108,12 @@ group too:
   «السلسلة» switch, and distinguished as absence vs freeze from the day's
   assignment) and `points_deduction_admin` for administrative/other deductions
   (no switch, always delivered). The statement-level poke sends it immediately
-  through `send-notifications` v35 with a simple blame-free amount/reason body;
-  the same row is in the inbox. Tapping a push or inbox row opens Statistics →
-  «مصدر النقاط» (all-time) with the deductions detail sheet already open.
+  through `send-notifications` with title «تم خصم من نقاطك» and body
+  «تم خصم <المقدار بالعربية> بسبب <السبب>» (simple, blame-free, no review
+  sentence); the same row is in the inbox. Partial report deductions suppress
+  the legacy `penalty` row so one deduction produces one notice. Tapping a push
+  or inbox row opens Statistics → «مصدر النقاط» (all-time) with the deductions
+  detail sheet already open. Inbox kind pill is «خصم».
 - A late offline finish that clears an absence penalty deletes its adjustment
   and its notice, so no stale deduction remains. Repeated sync/retry cannot
   duplicate a notice: the adjustment insert itself is idempotent and the unique

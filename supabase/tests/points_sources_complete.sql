@@ -73,22 +73,22 @@ begin
   execute 'set local role authenticated';
   select public.record_adhkar_item(
     'after_prayer', 'fajr-1', 1, 13,
-    (d + time '12:00') at time zone 'Asia/Damascus',
-    (d + time '12:01') at time zone 'Asia/Damascus'
+    (d - 1 + time '12:00') at time zone 'Asia/Damascus',
+    (d - 1 + time '12:01') at time zone 'Asia/Damascus'
   ) into b;
   begin
     perform public.record_adhkar_item(
       'waking', 'fast', 33, 3,
-      (d + time '12:00') at time zone 'Asia/Damascus',
-      (d + time '12:00:01') at time zone 'Asia/Damascus'
+      (d - 1 + time '08:00') at time zone 'Asia/Damascus',
+      (d - 1 + time '08:00:01') at time zone 'Asia/Damascus'
     );
     raised := null;
   exception when others then raised := sqlerrm;
   end;
   select public.record_adhkar_item(
     'waking', 'human', 3, 3,
-    (d + time '12:00:00.000') at time zone 'Asia/Damascus',
-    (d + time '12:00:00.200') at time zone 'Asia/Damascus'
+    (d - 1 + time '08:00:00.000') at time zone 'Asia/Damascus',
+    (d - 1 + time '08:00:00.200') at time zone 'Asia/Damascus'
   ) into b;
   execute 'reset role';
   insert into t_check (name, ok, detail)

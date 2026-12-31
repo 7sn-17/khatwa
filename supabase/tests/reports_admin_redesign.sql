@@ -225,12 +225,15 @@ begin
   insert into public.zz_rep_redesign_check (name, ok, detail)
   values ('partial deduction is a durable adjustment', n = 1, n::text);
 
-  select (data ->> 'type') || '/' || (data ->> 'amount') into got
+  select (data ->> 'amount') || '/' || (data ->> 'kind') into got
   from public.notifications_log
+   where user_id = uw and type = 'points_deduction_admin'
+     and data ->> 'reason' = 'خصم جزئي للنقاط';
+  select count(*) into n from public.notifications_log
    where user_id = uw and type = 'penalty' and data ->> 'penalty_id' = pen.id::text;
   insert into public.zz_rep_redesign_check (name, ok, detail)
-  values ('the target notice carries the penalty type and amount',
-    got = 'points_deduction/25', coalesce(got,'null'));
+  values ('the target gets one deduction notice with its amount, not a duplicate penalty row',
+    got = '25/adjustment' and n = 0, coalesce(got,'null') || '/penalty=' || n::text);
 
   insert into public.zz_rep_redesign_check (name, ok, detail)
   values ('a penalty can settle a global report',

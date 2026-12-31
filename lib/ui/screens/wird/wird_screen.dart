@@ -11,8 +11,11 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:khatwa/data/models/adhkar_stats.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_clock.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_windows.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/open_mushaf_reader.dart';
 import 'package:khatwa/features/prayer/application/prayer_controller.dart';
@@ -643,9 +646,11 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         category,
         content: content,
         progress: progress,
-        // Day is resolved at tap/completion time as the Damascus day; keeping
-        // it dynamic lets an open screen cross midnight correctly.
+        // Windows are resolved at tap/completion time from the prayer clock;
+        // sleep/Isha keep their anchor across midnight and after-prayer follows
+        // the current prayer.
         prayerKey: slot.prayerKey,
+        windowClock: adhkarWindowClockFor(prayer),
       );
     } on Object {
       if (!mounted) return;
@@ -2760,10 +2765,9 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     widget.controller.addListener(_onChanged);
     widget.progress.addListener(_onChanged);
     _signature = _readSignature();
-    final now = DateTime.now();
     final slot = _slotFor(widget.controller.now);
     _lastKey = slot.progressKey;
-    _lastDone = _done(slot.progressKey, now);
+    _lastDone = _done(slot.progressKey, widget.controller.now);
   }
 
   @override
@@ -2835,10 +2839,21 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     };
   }
 
-  bool _done(String key, DateTime instant) {
-    return widget.progress.progressFor(instant, key).isCompleted ||
-        _serverCompleted(key);
+  AdhkarWindow? _window(String key, DateTime wallNow) =>
+      activeAdhkarWindowForProgressKey(
+        progressKey: key,
+        at: wallNow,
+        timesFor: adhkarWindowClockFor(widget.controller).timesFor,
+      );
+
+  bool _localDone(String key, DateTime wallNow) {
+    final window = _window(key, wallNow);
+    if (window == null) return false;
+    return widget.progress.progressForWindow(window).isCompleted;
   }
+
+  bool _done(String key, DateTime wallNow) =>
+      _localDone(key, wallNow) || _serverCompleted(key);
 
   AdhkarCardSlot _slotFor(DateTime now) {
     final today = widget.controller.today;
@@ -2850,7 +2865,7 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
       asr: today[Prayer.asr],
       maghrib: today[Prayer.maghrib],
       isha: today[Prayer.isha],
-      isCompleted: (key) => _done(key, DateTime.now()),
+      isCompleted: (key) => _done(key, now),
     );
   }
 
@@ -2881,21 +2896,22 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
 
   String _readSignature() {
     final nowWall = widget.controller.now;
-    final now = DateTime.now();
     var slot = _slotFor(nowWall);
     if (_celebratingKey != null) slot = _slotForKey(_celebratingKey!);
-    final progress = widget.progress.progressFor(now, slot.progressKey);
+    final window = _window(slot.progressKey, nowWall);
+    final progress = window == null
+        ? AdhkarCategoryProgress.empty
+        : widget.progress.progressForWindow(window);
     final serverDone = _serverCompleted(slot.progressKey);
-    return '${slot.progressKey}|${DamascusTime.dayKey(now)}|'
+    return '${slot.progressKey}|${window?.windowKey ?? ''}|'
         '${progress.completedCount}|${progress.totalCount}|'
         '${progress.isCompleted}|$serverDone|${_celebratingKey ?? ''}';
   }
 
   void _onChanged() {
     if (!mounted) return;
-    final now = DateTime.now();
     final slot = _slotFor(widget.controller.now);
-    final done = _done(slot.progressKey, now);
+    final done = _done(slot.progressKey, widget.controller.now);
     if (_celebratingKey == null &&
         _lastKey == slot.progressKey &&
         _lastDone == false &&
@@ -2908,7 +2924,7 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
         setState(() {
           _celebratingKey = null;
           _lastKey = next.progressKey;
-          _lastDone = _done(next.progressKey, DateTime.now());
+          _lastDone = _done(next.progressKey, widget.controller.now);
           _signature = _readSignature();
         });
       });
@@ -2924,10 +2940,12 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
   Widget build(BuildContext context) {
     final c = widget.controller;
     final nowWall = c.now;
-    final now = DateTime.now();
     var slot = _slotFor(nowWall);
     if (_celebratingKey != null) slot = _slotForKey(_celebratingKey!);
-    final progress = widget.progress.progressFor(now, slot.progressKey);
+    final window = _window(slot.progressKey, nowWall);
+    final progress = window == null
+        ? AdhkarCategoryProgress.empty
+        : widget.progress.progressForWindow(window);
     final serverDone = _serverCompleted(slot.progressKey);
     final total = progress.totalCount > 0
         ? progress.totalCount

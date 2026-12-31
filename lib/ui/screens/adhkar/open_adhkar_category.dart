@@ -1,4 +1,5 @@
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_windows.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_reading_screen.dart';
@@ -20,6 +21,7 @@ Future<void> openAdhkarCategory(
   AdhkarProgressService? progress,
   DateTime? day,
   String? prayerKey,
+  AdhkarWindowClock? windowClock,
 }) async {
   final l10n = AppLocalizations.of(context);
   final category = adhkarCategories(l10n).firstWhere((c) => c.id == id);
@@ -51,6 +53,7 @@ Future<void> openAdhkarCategory(
             ? 'after_prayer:$prayerKey'
             : null,
         progressDay: day,
+        windowClock: windowClock,
       ),
     ),
   );

@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/repositories/reading_activity_repository.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_clock.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_windows.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
@@ -35,6 +37,7 @@ Future<void> _pump(
   AdhkarCategoryId? progressCategory,
   String? progressKey,
   DateTime? progressDay,
+  AdhkarWindowClock? windowClock,
   List<AdhkarItem> items = _items,
   bool reduceMotion = false,
 }) async {
@@ -65,6 +68,7 @@ Future<void> _pump(
         progressCategory: progressCategory,
         progressKey: progressKey,
         progressDay: progressDay,
+        windowClock: windowClock,
       ),
     ),
   );
@@ -508,6 +512,169 @@ void main() {
     expect(params.subject, isNull);
     expect(params.title, isNull);
   });
+
+  testWidgets(
+    'sleep partial progress resumes in the same window after midnight',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final service = AdhkarProgressService(AdhkarProgressStore(prefs));
+      var wallNow = DateTime(2026, 12, 31, 23, 50);
+      final base = fixedAdhkarWindowClock(wallNow);
+      final clock = AdhkarWindowClock(
+        now: () => wallNow,
+        timesFor: base.timesFor,
+      );
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: clock,
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('repeat_b')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('repeat_b')));
+      await tester.pump();
+      expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
+
+      wallNow = DateTime(2027, 1, 1, 0, 10);
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: clock,
+      );
+      expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('repeat_a')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('repeat_a')));
+      await tester.pump();
+      await tester.pump();
+      KhatwaCelebration.dismiss();
+      await tester.pump();
+      final anchor = DateTime(2026, 12, 31);
+      expect(service.progressFor(anchor, 'sleep').isCompleted, isTrue);
+      service.dispose();
+    },
+  );
+
+  testWidgets(
+    'sleep completed before midnight stays complete after midnight until Fajr',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final service = AdhkarProgressService(AdhkarProgressStore(prefs));
+      var wallNow = DateTime(2026, 12, 31, 23, 50);
+      final clock = fixedAdhkarWindowClock(wallNow);
+      // The clock reads the mutable wallNow through this closure.
+      final liveClock = AdhkarWindowClock(
+        now: () => wallNow,
+        timesFor: clock.timesFor,
+      );
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: liveClock,
+      );
+      await tester.tap(find.byKey(const ValueKey('repeat_a')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('repeat_a')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('repeat_b')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('repeat_b')));
+      await tester.pump();
+      await tester.pump();
+      KhatwaCelebration.dismiss();
+      await tester.pump();
+      final anchor = DateTime(2026, 12, 31);
+      expect(service.progressFor(anchor, 'sleep').isCompleted, isTrue);
+
+      wallNow = DateTime(2027, 1, 1, 0, 10);
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: liveClock,
+      );
+      expect(find.text('تم إنجاز 2 من 2'), findsOneWidget);
+
+      // After Fajr the night window is over and the next window is fresh.
+      wallNow = DateTime(2027, 1, 1, 5, 31);
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: liveClock,
+      );
+      expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
+      wallNow = DateTime(2027, 1, 1, 19, 16);
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.sleep,
+        windowClock: liveClock,
+      );
+      expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
+      expect(service.progressFor(DateTime(2027), 'sleep').isCompleted, isFalse);
+      service.dispose();
+    },
+  );
+
+  testWidgets(
+    'after-prayer screen carries across a prayer boundary under the new prayer',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final events = <AdhkarItemEvent>[];
+      final service = AdhkarProgressService(
+        AdhkarProgressStore(prefs),
+        onItemCompleted: (event) async => events.add(event),
+      );
+      var wallNow = DateTime(2026, 12, 31, 12, 30);
+      final base = fixedAdhkarWindowClock(wallNow);
+      final clock = AdhkarWindowClock(
+        now: () => wallNow,
+        timesFor: base.timesFor,
+      );
+      await _pump(
+        tester,
+        progressService: service,
+        progressCategory: AdhkarCategoryId.afterPrayer,
+        progressKey: 'after_prayer:dhuhr',
+        windowClock: clock,
+        items: const <AdhkarItem>[
+          AdhkarItem(id: 'p1', text: 'سُبْحَانَ اللَّهِ', repeat: 1),
+          AdhkarItem(id: 'p2', text: 'الْحَمْدُ لِلَّهِ', repeat: 1),
+        ],
+      );
+      await tester.tap(find.byKey(const ValueKey('repeat_p1')));
+      await tester.pump();
+      expect(events.single.itemId, 'dhuhr:p1');
+
+      // Asr enters before the set is complete: Dhuhr's point is gone and the
+      // same screen starts Asr's window fresh.
+      wallNow = DateTime(2026, 12, 31, 15, 21);
+      await tester.tap(find.byKey(const ValueKey('repeat_p1')));
+      await tester.pump();
+      expect(events, hasLength(2));
+      expect(events.last.itemId, 'asr:p1');
+      expect(
+        service
+            .progressFor(DateTime(2026, 12, 31), 'after_prayer:dhuhr')
+            .completedCount,
+        1,
+      );
+      expect(
+        service
+            .progressFor(DateTime(2026, 12, 31), 'after_prayer:asr')
+            .completedCount,
+        1,
+      );
+      service.dispose();
+    },
+  );
 
   testWidgets('progress persists per day and restores when reopened', (
     tester,

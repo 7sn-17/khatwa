@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_clock.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_windows.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/data/calc.dart';
@@ -125,6 +127,18 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
     }
   }
 
+  AdhkarWindowClock? _windowClock() {
+    try {
+      final controller = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(prayerControllerProvider);
+      return adhkarWindowClockFor(controller);
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> _open(AdhkarContent content, AdhkarCategoryId id) =>
       openAdhkarCategory(
         context,
@@ -134,6 +148,7 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
         prayerKey: id == AdhkarCategoryId.afterPrayer
             ? _afterPrayerKey()
             : null,
+        windowClock: _windowClock(),
       );
 
   List<AdhkarCategoryView> _categories(

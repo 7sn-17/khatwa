@@ -3640,7 +3640,7 @@
       }
     }
   },
-  "notifKindPoints": "خصم نقاط",
+  "notifKindPoints": "خصم",
   "pointsSourceAdhkar": "الأذكار",
   "pointsSourceStreak": "السلسلة",
   "pointsSourceRewards": "المكافآت",
@@ -3863,17 +3863,26 @@
   ,"adminAdjustAutoPointsAfter": "تُحسب نقاط الورد والمزايدة تلقائياً على السيرفر"
   ,"adminAdjustNextPageShort": "التالي: صفحة {page}"
   ,"@adminAdjustNextPageShort": {"placeholders":{"page":{"type":"int"}}}
-  ,"seasonAnnouncementTitleBoth": "أوائل الشهر والأسبوع"
-  ,"seasonAnnouncementTitleMonth": "أوائل الشهر"
+  ,"seasonAnnouncementTitleBoth": "أوائل شهر {month} والأسبوع"
+  ,"@seasonAnnouncementTitleBoth": {"placeholders":{"month":{"type":"String"}}}
+  ,"seasonAnnouncementTitleBothPlain": "أوائل الشهر والأسبوع"
+  ,"seasonAnnouncementTitleMonth": "أوائل شهر {month}"
+  ,"@seasonAnnouncementTitleMonth": {"placeholders":{"month":{"type":"String"}}}
+  ,"seasonAnnouncementTitleMonthPlain": "أوائل الشهر"
   ,"seasonAnnouncementTitleWeek": "أوائل الأسبوع"
-  ,"seasonAnnouncementMonth": "أوائل الشهر المنتهي"
-  ,"seasonAnnouncementWeek": "أوائل الأسبوع المنتهي"
-  ,"seasonAnnouncementMonthSub": "أعلى النقاط في الشهر الميلادي المنتهي"
-  ,"seasonAnnouncementWeekSub": "أعلى النقاط في الأسبوع المنتهي (السبت إلى الجمعة)"
+  ,"seasonAnnouncementTitleWeekRange": "أوائل الأسبوع {range}"
+  ,"@seasonAnnouncementTitleWeekRange": {"placeholders":{"range":{"type":"String"}}}
+  ,"seasonAnnouncementMonth": "أبطال الشهر"
+  ,"seasonAnnouncementMonthChampion": "أبطال {month}"
+  ,"@seasonAnnouncementMonthChampion": {"placeholders":{"month":{"type":"String"}}}
+  ,"seasonAnnouncementWeek": "أبطال الأسبوع"
+  ,"seasonAnnouncementMonthSub": "أعلى النقاط خلال الشهر"
+  ,"seasonAnnouncementWeekSub": "أعلى النقاط من السبت إلى الجمعة"
+  ,"seasonAnnouncementPodiumLine": "أعلى النقاط"
   ,"seasonAnnouncementViewRanking": "عرض التصنيف"
   ,"seasonAnnouncementYouTop": "أنت ضمن الثلاثة الأوائل — المركز {place}"
   ,"@seasonAnnouncementYouTop": {"placeholders":{"place":{"type":"int"}}}
   ,"seasonAnnouncementInboxTitle": "إعلان أوائل الشهر والأسبوع"
-  ,"seasonAnnouncementInboxMonth": "أوائل الشهر"
-  ,"seasonAnnouncementInboxWeek": "أوائل الأسبوع"
+  ,"seasonAnnouncementInboxMonth": "أبطال الشهر"
+  ,"seasonAnnouncementInboxWeek": "أبطال الأسبوع"
 }

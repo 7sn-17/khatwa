@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/core/time/gregorian_date.dart';
 import 'package:khatwa/data/models/admin_dashboard.dart';
 import 'package:khatwa/data/models/ranking_board.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -303,11 +304,19 @@ class _SeasonAnnouncementCard extends ConsumerWidget {
     final periods = _periods(announcement);
     final hasMonth = periods.any((p) => p['period'] == 'monthly');
     final hasWeek = periods.any((p) => p['period'] == 'weekly');
+    final monthLabel = _monthPeriodLabel(periods);
+    final weekLabel = _weekPeriodLabel(periods);
     final title = hasMonth && hasWeek
-        ? l10n.seasonAnnouncementTitleBoth
+        ? (monthLabel != null
+              ? l10n.seasonAnnouncementTitleBoth(monthLabel)
+              : l10n.seasonAnnouncementTitleBothPlain)
         : hasMonth
-        ? l10n.seasonAnnouncementTitleMonth
-        : l10n.seasonAnnouncementTitleWeek;
+        ? (monthLabel != null
+              ? l10n.seasonAnnouncementTitleMonth(monthLabel)
+              : l10n.seasonAnnouncementTitleMonthPlain)
+        : (weekLabel != null
+              ? l10n.seasonAnnouncementTitleWeekRange(weekLabel)
+              : l10n.seasonAnnouncementTitleWeek);
     final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -434,6 +443,20 @@ class _SeasonPeriodSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final monthly = period['period'] == 'monthly';
+    final monthLabel = monthly
+        ? _monthPeriodLabel(<Map<String, Object?>>[period])
+        : null;
+    final weekLabel = monthly
+        ? null
+        : _weekPeriodLabel(<Map<String, Object?>>[period]);
+    final periodTitle = monthly
+        ? (monthLabel != null
+              ? l10n.seasonAnnouncementMonthChampion(monthLabel)
+              : l10n.seasonAnnouncementMonth)
+        : l10n.seasonAnnouncementWeek;
+    final periodSub = monthly
+        ? l10n.seasonAnnouncementMonthSub
+        : (weekLabel ?? l10n.seasonAnnouncementWeekSub);
     final rows = _topRows(period, myId);
     final podium = <int, List<RankingBoardRow>>{
       1: <RankingBoardRow>[],
@@ -451,7 +474,7 @@ class _SeasonPeriodSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
-          monthly ? l10n.seasonAnnouncementMonth : l10n.seasonAnnouncementWeek,
+          periodTitle,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: AppTheme.fontFamily,
@@ -462,9 +485,7 @@ class _SeasonPeriodSection extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          monthly
-              ? l10n.seasonAnnouncementMonthSub
-              : l10n.seasonAnnouncementWeekSub,
+          periodSub,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: AppTheme.fontFamily,
@@ -520,9 +541,7 @@ class _SeasonPeriodSection extends StatelessWidget {
             first: podium[1]!,
             second: podium[2]!,
             third: podium[3]!,
-            topLine: monthly
-                ? l10n.seasonAnnouncementMonth
-                : l10n.seasonAnnouncementWeek,
+            topLine: l10n.seasonAnnouncementPodiumLine,
             topIcon: LucideIcons.trophy,
             valueIcon: LucideIcons.star,
             unitLabel: l10n.rankUnitPoints,
@@ -531,6 +550,29 @@ class _SeasonPeriodSection extends StatelessWidget {
       ],
     );
   }
+}
+
+String? _monthPeriodLabel(List<Map<String, Object?>> periods) {
+  for (final period in periods) {
+    if (period['period'] != 'monthly') continue;
+    final day =
+        GregorianDate.parseDay(period['end_day']) ??
+        GregorianDate.parseDay(period['start_day']);
+    if (day != null) return GregorianDate.monthYear(day);
+  }
+  return null;
+}
+
+String? _weekPeriodLabel(List<Map<String, Object?>> periods) {
+  for (final period in periods) {
+    if (period['period'] != 'weekly') continue;
+    final start = GregorianDate.parseDay(period['start_day']);
+    final end = GregorianDate.parseDay(period['end_day']);
+    if (start != null && end != null) {
+      return GregorianDate.dateRange(start, end);
+    }
+  }
+  return null;
 }
 
 List<Map<String, Object?>> _periods(PopupAnnouncement announcement) {

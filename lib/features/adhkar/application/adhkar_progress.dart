@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/adhkar_stats.dart';
 import 'package:khatwa/data/repositories/reading_activity_repository.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_windows.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -32,9 +33,13 @@ class AdhkarProgressService extends ChangeNotifier {
   /// consistency card can merge local completion immediately.
   final void Function()? onCompletionChanged;
 
-  /// The saved progress for [day] and [category].
+  /// The saved progress for [day] (an anchor day) and [category].
   AdhkarCategoryProgress progressFor(DateTime day, String category) =>
       _store.load(day, category);
+
+  /// The saved progress for a resolved window's own anchor day/category.
+  AdhkarCategoryProgress progressForWindow(AdhkarWindow window) =>
+      _store.load(window.anchorDay, window.progressKey);
 
   /// The saved adhkar text font family, or null when none was chosen yet.
   String? fontFamily() => _store.loadFontFamily();
@@ -110,9 +115,10 @@ class AdhkarProgressRevision extends _$AdhkarProgressRevision {
 AdhkarStats mergeAdhkarStatsWithLocal(
   AdhkarStats server,
   AdhkarProgressService service,
-  DateTime now,
-) {
-  bool local(String category) {
+  DateTime now, {
+  AdhkarWindowClock? clock,
+}) {
+  bool legacyLocal(String category) {
     if (category == 'after_prayer') {
       return <String>[
         'after_prayer:fajr',
@@ -123,6 +129,45 @@ AdhkarStats mergeAdhkarStatsWithLocal(
       ].any((key) => service.progressFor(now, key).isCompleted);
     }
     return service.progressFor(now, category).isCompleted;
+  }
+
+  bool local(String category) {
+    if (clock == null) return legacyLocal(category);
+    if (category == 'after_prayer') {
+      final nightAnchor = adhkarLogicalAnchor(
+        progressKey: 'sleep',
+        at: clock.now(),
+        timesFor: clock.timesFor,
+      );
+      return <String>[
+        'after_prayer:fajr',
+        'after_prayer:dhuhr',
+        'after_prayer:asr',
+        'after_prayer:maghrib',
+        'after_prayer:isha',
+      ].any((key) => service.progressFor(nightAnchor, key).isCompleted);
+    }
+    final anchor = adhkarLogicalAnchor(
+      progressKey: category,
+      at: clock.now(),
+      timesFor: clock.timesFor,
+    );
+    final deviceNow = DateTime.now();
+    final deviceDay = DateTime(deviceNow.year, deviceNow.month, deviceNow.day);
+    return service.progressFor(anchor, category).isCompleted ||
+        service.progressFor(deviceDay, category).isCompleted;
+  }
+
+  bool localPrayer(String prayerKey) {
+    if (clock == null) {
+      return service.progressFor(now, 'after_prayer:$prayerKey').isCompleted;
+    }
+    final anchor = adhkarLogicalAnchor(
+      progressKey: 'after_prayer:$prayerKey',
+      at: clock.now(),
+      timesFor: clock.timesFor,
+    );
+    return service.progressFor(anchor, 'after_prayer:$prayerKey').isCompleted;
   }
 
   int streak(int serverStreak, bool serverToday, String category) =>
@@ -153,15 +198,11 @@ AdhkarStats mergeAdhkarStatsWithLocal(
     sleepToday: server.sleepToday || local('sleep'),
     afterPrayerToday: server.afterPrayerToday || local('after_prayer'),
     wakingToday: server.wakingToday || local('waking'),
-    afterPrayerFajrToday:
-        server.afterPrayerFajrToday || local('after_prayer:fajr'),
-    afterPrayerDhuhrToday:
-        server.afterPrayerDhuhrToday || local('after_prayer:dhuhr'),
-    afterPrayerAsrToday:
-        server.afterPrayerAsrToday || local('after_prayer:asr'),
+    afterPrayerFajrToday: server.afterPrayerFajrToday || localPrayer('fajr'),
+    afterPrayerDhuhrToday: server.afterPrayerDhuhrToday || localPrayer('dhuhr'),
+    afterPrayerAsrToday: server.afterPrayerAsrToday || localPrayer('asr'),
     afterPrayerMaghribToday:
-        server.afterPrayerMaghribToday || local('after_prayer:maghrib'),
-    afterPrayerIshaToday:
-        server.afterPrayerIshaToday || local('after_prayer:isha'),
+        server.afterPrayerMaghribToday || localPrayer('maghrib'),
+    afterPrayerIshaToday: server.afterPrayerIshaToday || localPrayer('isha'),
   );
 }

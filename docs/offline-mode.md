@@ -51,7 +51,7 @@ and idempotency key, then synced in order when a connection returns.
   scored.
 - `place_bid`, `cancel_bid`, `complete_mazayada` accept optional
   `p_client_time`; `record_mazayada_session` validates `p_started_at`;
-  `record_reading_page` accepts `p_seen_at` on its real day; `record_adhkar_item`
+  `record_reading_page` accepts `p_seen_at` on its real day; `record_adhkar_item` (maps the real completion timestamp to its window anchor via `adhkar_window_for`; sleep/Isha/evening before Fajr keep the previous day anchor)
   accepts completions within 7 days and rejects future/too-old timestamps.
 - Any old day touched refreshes today's pending assignment
   (`refresh_today_assignments`) so tomorrow's/current wird follows the pointer.

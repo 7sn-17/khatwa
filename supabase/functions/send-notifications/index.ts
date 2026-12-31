@@ -108,6 +108,104 @@ function fill(template: string, vars: Record<string, unknown>): string {
   });
 }
 
+/// Standard Gregorian month names used in every notification date.
+const ARABIC_GREGORIAN_MONTHS = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+
+/// A Gregorian date in Damascus as `28 ديسمبر 2026`, never a Levantine month
+/// name and never dependent on the device locale.
+function damascusDateText(instant: Date): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Damascus",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(instant);
+    const value = (type: string) =>
+      parts.find((part) => part.type === type)?.value ?? "";
+    const year = value("year");
+    const month = Number(value("month"));
+    const day = Number(value("day"));
+    if (!year || !Number.isFinite(month) || month < 1 || month > 12) {
+      return instant.toISOString().slice(0, 10);
+    }
+    return `${day} ${ARABIC_GREGORIAN_MONTHS[month - 1]} ${year}`;
+  } catch {
+    return instant.toISOString().slice(0, 10);
+  }
+}
+
+/// Natural Arabic point count for a deduction: `عشر نقاط`, `خمس وعشرون نقطة`,
+/// `نقطة واحدة`. Falls back to digits above 100.
+function arabicPointsCount(amount: number): string {
+  const n = Math.trunc(amount);
+  if (!Number.isFinite(n) || n <= 0) return "نقاط";
+  if (n === 1) return "نقطة واحدة";
+  if (n === 2) return "نقطتان";
+  const small = [
+    "",
+    "",
+    "",
+    "ثلاث",
+    "أربع",
+    "خمس",
+    "ست",
+    "سبع",
+    "ثماني",
+    "تسع",
+    "عشر",
+  ];
+  if (n <= 10) return `${small[n]} نقاط`;
+  const teens = [
+    "",
+    "إحدى عشرة",
+    "اثنتا عشرة",
+    "ثلاث عشرة",
+    "أربع عشرة",
+    "خمس عشرة",
+    "ست عشرة",
+    "سبع عشرة",
+    "ثماني عشرة",
+    "تسع عشرة",
+  ];
+  if (n <= 19) return `${teens[n - 10]} نقطة`;
+  if (n < 100) {
+    const tens = [
+      "",
+      "عشر",
+      "عشرين",
+      "ثلاثين",
+      "أربعين",
+      "خمسين",
+      "ستين",
+      "سبعين",
+      "ثمانين",
+      "تسعين",
+    ];
+    const ten = Math.floor(n / 10);
+    const unit = n % 10;
+    if (unit === 0) return `${tens[ten]} نقطة`;
+    if (unit === 1) return `إحدى و${tens[ten]} نقطة`;
+    if (unit === 2) return `اثنتان و${tens[ten]} نقطة`;
+    return `${small[unit]} و${tens[ten]} نقطة`;
+  }
+  if (n === 100) return "مئة نقطة";
+  return `${n} نقطة`;
+}
+
 /// The metric's own name, in the app's words: a usage alert must never make the
 /// admin read a column name.
 const USAGE_METRICS: Record<string, string> = {
@@ -470,28 +568,24 @@ function render(row: PendingRow): { title: string; body: string } {
     }
     case "points_deduction":
     case "points_deduction_admin": {
-      // A points deduction the member must be able to understand without
-      // hunting: amount and reason in plain words, no blame. Absence/freeze
-      // deductions name the day; other deductions keep the admin's own reason.
+      // The one deduction notice: plain amount and cause, no blame, no extra
+      // review sentence. The inbox card and the tap target carry the detail.
       const amount = Number(d.amount);
-      const amountText = Number.isFinite(amount) && amount > 0
-        ? `${amount} ${amount === 1 ? "نقطة" : "نقاط"}`
-        : "نقاط";
+      const phrase = arabicPointsCount(amount);
       const kind = typeof d.kind === "string" ? d.kind : "adjustment";
       const rawReason = typeof d.reason === "string" ? d.reason.trim() : "";
-      let body =
-        `خُصم من رصيدك ${amountText}. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+      let reasonText = "خصم إداري";
       if (kind === "absence") {
-        body =
-          `خُصم من رصيدك ${amountText} عن يوم غياب عن الورد. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+        reasonText = "الغياب عن ورد اليوم";
       } else if (kind === "freeze") {
-        body =
-          `خُصم من رصيدك ${amountText} عن يوم تجميد. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+        reasonText = "التجميد";
       } else if (rawReason.length > 0 && rawReason !== "absence_penalty") {
-        body =
-          `خُصم من رصيدك ${amountText}. السبب: ${fill("{reason}", { reason: rawReason })}. يمكنك مراجعة التفاصيل في «مصدر النقاط».`;
+        reasonText = fill("{reason}", { reason: rawReason });
       }
-      return { title: "تحديث رصيد النقاط", body };
+      return {
+        title: "تم خصم من نقاطك",
+        body: `تم خصم ${phrase} بسبب ${reasonText}`,
+      };
     }
     case "penalty": {
       // A decision about this member — a warning, a mute, a points deduction,
@@ -512,24 +606,24 @@ function render(row: PendingRow): { title: string; body: string } {
       if (typeof d.ends_at === "string" && d.ends_at.length > 0) {
         const ends = new Date(d.ends_at);
         if (!Number.isNaN(ends.getTime())) {
-          try {
-            endsText = new Intl.DateTimeFormat("ar-SY-u-nu-latn", {
-              timeZone: "Asia/Damascus",
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-            }).format(ends);
-          } catch {
-            endsText = ends.toISOString().slice(0, 10);
-          }
+          endsText = damascusDateText(ends);
         }
       }
       const when = presetText || endsText;
       const amount = Number(d.amount);
+      const reason = typeof d.reason === "string" ? d.reason.trim() : "";
+      if (type === "points_deduction") {
+        const reasonText = reason.length > 0
+          ? fill("{reason}", { reason })
+          : "خصم إداري";
+        const body = Number.isFinite(amount) && amount > 0
+          ? `تم خصم ${arabicPointsCount(amount)} بسبب ${reasonText}`
+          : `تم خصم نقاطك بسبب ${reasonText}`;
+        return { title: "تم خصم من نقاطك", body };
+      }
       const titles: Record<string, string> = {
         warning: "تنبيه من إدارة التطبيق",
         mute: "تم إسكاتك من التشجيع",
-        points_deduction: "خصم من نقاطك",
         pages_reset: "إعادة تقدّم القراءة",
         streak_reset: "تصفير السلسلة",
         group_ban: "حظر من المجموعة",
@@ -543,13 +637,6 @@ function render(row: PendingRow): { title: string; body: string } {
           break;
         case "mute":
           lines.push("تم إسكاتك من إرسال التشجيع.");
-          break;
-        case "points_deduction":
-          lines.push(
-            Number.isFinite(amount) && amount > 0
-              ? `خُصم ${amount} نقطة من رصيدك.`
-              : "أُعيد ضبط رصيد نقاطك.",
-          );
           break;
         case "pages_reset":
           lines.push("أُعيد تقدّم قراءتك إلى بداية الورد الحالي.");
@@ -570,7 +657,6 @@ function render(row: PendingRow): { title: string; body: string } {
           lines.push("صدر إجراء بخصوص حسابك.");
       }
       if (when.length > 0) lines.push(`المدة: ${when}.`);
-      const reason = typeof d.reason === "string" ? d.reason.trim() : "";
       if (reason.length > 0) lines.push(reason);
       return {
         title: titles[type] ?? "إجراء بخصوص حسابك",

@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_clock.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_tab_screen.dart';
+import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/features/prayer/presentation/prayer_entry_screen.dart';
 import 'package:khatwa/features/udda/presentation/udda_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -397,6 +399,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           category,
           content: content,
           progress: ref.read(adhkarProgressProvider),
+          windowClock: adhkarWindowClockFor(ref.read(prayerControllerProvider)),
         );
       } on Object {
         if (!mounted) return;

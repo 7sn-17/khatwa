@@ -31,6 +31,8 @@ void main() {
           <String, Object?>{
             'kind': 'month',
             'period': 'monthly',
+            'start_day': '2026-12-01',
+            'end_day': '2026-12-31',
             'top': <Object?>[
               <String, Object?>{
                 'user_id': 'u1',
@@ -49,6 +51,8 @@ void main() {
           <String, Object?>{
             'kind': 'week',
             'period': 'weekly',
+            'start_day': '2026-12-26',
+            'end_day': '2027-01-01',
             'top': <Object?>[
               <String, Object?>{
                 'user_id': 'u1',
@@ -112,9 +116,18 @@ void main() {
     final l10n = AppLocalizations.of(
       tester.element(find.byType(Scaffold).first),
     );
-    expect(find.text(l10n.seasonAnnouncementTitleBoth), findsOneWidget);
-    expect(find.text(l10n.seasonAnnouncementMonth), findsWidgets);
-    expect(find.text(l10n.seasonAnnouncementWeek), findsWidgets);
+    expect(
+      find.text(l10n.seasonAnnouncementTitleBoth('ديسمبر 2026')),
+      findsOneWidget,
+    );
+    expect(
+      find.text(l10n.seasonAnnouncementMonthChampion('ديسمبر 2026')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.seasonAnnouncementWeek), findsOneWidget);
+    expect(find.text('26 ديسمبر 2026 – 1 يناير 2027'), findsOneWidget);
+    expect(find.text(l10n.seasonAnnouncementPodiumLine), findsNWidgets(2));
+    expect(find.textContaining('المنتهي'), findsNothing);
     expect(find.text(l10n.seasonAnnouncementYouTop(2)), findsOneWidget);
     expect(find.text('320'), findsOneWidget);
     expect(find.text(l10n.seasonAnnouncementViewRanking), findsOneWidget);
