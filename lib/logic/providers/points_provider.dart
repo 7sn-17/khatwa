@@ -1,3 +1,4 @@
+import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/adhkar_stats.dart';
 import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
@@ -5,6 +6,12 @@ import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
 import 'package:khatwa/data/repositories/points_repository.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/logic/providers/auth_provider.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
+import 'package:khatwa/logic/services/group_day_store.dart';
+import 'package:khatwa/logic/services/offline_sync_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'points_provider.g.dart';
@@ -24,8 +31,79 @@ PointsRepository pointsRepository(Ref ref) => PointsRepository();
 /// with `completeBid` (in the same press when a bid is pending), and whichever
 /// write lands invalidates this, so the row and every badge are the server's.
 @riverpod
-Future<List<GroupBid>> groupBids(Ref ref, String groupId) =>
-    ref.watch(pointsRepositoryProvider).fetchGroupBids(groupId);
+class GroupBids extends _$GroupBids {
+  bool _disposed = false;
+
+  @override
+  Future<List<GroupBid>> build(String groupId) async {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    ref.watch(offlineRevisionProvider);
+    GroupDayStore? cache;
+    OfflineSyncEngine? engine;
+    try {
+      cache = GroupDayStore(ref.watch(sharedPreferencesProvider));
+      engine = ref.watch(offlineSyncProvider);
+    } on Object {
+      cache = null;
+      engine = null;
+    }
+    final user = ref.watch(accountUserProvider);
+    final offline = ref.watch(connectivityProvider) == false;
+    List<GroupBid> rows;
+    if (offline && cache != null) {
+      rows = cache.readGroupBids(groupId) ?? const <GroupBid>[];
+    } else {
+      try {
+        rows = await ref.read(pointsRepositoryProvider).fetchGroupBids(groupId);
+        ref.read(connectivityProvider.notifier).markOnline();
+        await cache?.writeGroupBids(groupId, rows);
+      } on Object {
+        final cached = cache?.readGroupBids(groupId);
+        if (cached == null) rethrow;
+        rows = cached;
+      }
+    }
+    if (engine == null) return rows;
+    return engine.applyBidOverlay(
+      groupId,
+      rows,
+      userId: user?.id ?? '',
+      displayName: user?.name ?? '',
+      avatarUrl: user?.avatarUrl,
+    );
+  }
+
+  /// Network-first reload for pull-to-refresh; throws on failure so the
+  /// caller can tell the member and keep the old rows.
+  Future<void> reload() async {
+    final rows = await ref
+        .read(pointsRepositoryProvider)
+        .fetchGroupBids(groupId);
+    ref.read(connectivityProvider.notifier).markOnline();
+    GroupDayStore? cache;
+    OfflineSyncEngine? engine;
+    try {
+      cache = GroupDayStore(ref.read(sharedPreferencesProvider));
+      engine = ref.read(offlineSyncProvider);
+    } on Object {
+      cache = null;
+      engine = null;
+    }
+    await cache?.writeGroupBids(groupId, rows);
+    final user = ref.read(accountUserProvider);
+    final result = engine == null
+        ? rows
+        : engine.applyBidOverlay(
+            groupId,
+            rows,
+            userId: user?.id ?? '',
+            displayName: user?.name ?? '',
+            avatarUrl: user?.avatarUrl,
+          );
+    if (!_disposed) state = AsyncData(result);
+  }
+}
 
 /// The caller's own lifetime totals (points and pages read) — one small read.
 ///
@@ -45,10 +123,19 @@ Future<MyTotals> myTotals(Ref ref) =>
 Future<List<DayStat>> myStats(Ref ref, int days) =>
     ref.watch(pointsRepositoryProvider).fetchMyStats(days: days);
 
-/// The caller's own morning/evening adhkar consistency (Profile/Statistics).
-@riverpod
-Future<AdhkarStats> myAdhkarStats(Ref ref) =>
-    ref.watch(pointsRepositoryProvider).fetchMyAdhkarStats();
+/// The caller's own adhkar consistency (Statistics/Profile), merged with any
+/// local completion not yet confirmed by the server so home and statistics
+/// can never disagree about today.
+@Riverpod(keepAlive: true)
+Future<AdhkarStats> myAdhkarStats(Ref ref) async {
+  ref.watch(adhkarProgressRevisionProvider);
+  final server = await ref.watch(pointsRepositoryProvider).fetchMyAdhkarStats();
+  return mergeAdhkarStatsWithLocal(
+    server,
+    ref.read(adhkarProgressProvider),
+    DateTime.now(),
+  );
+}
 
 /// The caller's freeze counter (PRD §7): the real balance, the real price, and
 /// whether buying is actually allowed right now.

@@ -139,7 +139,7 @@ class _PointsTab extends StatelessWidget {
                       Expanded(flex: 40, child: ColoredBox(color: t.pri)),
                       Expanded(flex: 30, child: ColoredBox(color: t.gold)),
                       Expanded(
-                        flex: 25,
+                        flex: 30,
                         child: ColoredBox(
                           color: isDark
                               ? KhatwaColors.freezeBlue
@@ -205,6 +205,11 @@ class _PointsTab extends StatelessWidget {
           icon: LucideIcons.sparkles,
           title: l10n.rankingHelpAdhkarSleep,
           value: l10n.rankingHelpAdhkarSleepValue,
+        ),
+        _HelpRow(
+          icon: LucideIcons.sparkles,
+          title: l10n.rankingHelpAdhkarAfterPrayer,
+          value: l10n.rankingHelpAdhkarAfterPrayerValue,
         ),
         const SizedBox(height: 14),
         _SectionHeading(

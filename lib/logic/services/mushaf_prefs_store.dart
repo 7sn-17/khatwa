@@ -17,6 +17,7 @@ class StoredReadingPosition {
     required this.page,
     this.updatedAt,
     this.pending = false,
+    this.scope,
   });
 
   /// Decodes a stored record.
@@ -27,6 +28,7 @@ class StoredReadingPosition {
             ? null
             : DateTime.parse(json['updatedAt']! as String),
         pending: (json['pending'] as bool?) ?? false,
+        scope: json['scope'] as String?,
       );
 
   /// The page the member was on.
@@ -38,6 +40,9 @@ class StoredReadingPosition {
   /// Whether the account has yet to hear about it.
   final bool pending;
 
+  /// The reading context of the counted page: assignment id or `free`.
+  final String? scope;
+
   /// Whether this value carries a moment that can be compared.
   bool get isDated => updatedAt != null;
 
@@ -46,6 +51,7 @@ class StoredReadingPosition {
     'page': page,
     if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
     'pending': pending,
+    if (scope != null) 'scope': scope,
   };
 }
 
@@ -181,6 +187,22 @@ class MushafPrefsStore {
       );
 
   static String _positionKey(String userId) => 'mushaf_position_v1:$userId';
+
+  /// The device's own browsing position (last page turned to/stopped on).
+  ///
+  /// This is deliberately separate from the computed reading position: a fast
+  /// flip through pages changes what «تابع من حيث وقفت» offers on this phone,
+  /// never what «اقرأ الآن» opens or the wird/points account for.
+  int? readBrowsing(String userId) =>
+      _preferences.getInt('mushaf_browse_v1:$userId');
+
+  /// Records the last browsed page for [userId] on this device.
+  Future<void> writeBrowsing(String userId, int page) =>
+      _preferences.setInt('mushaf_browse_v1:$userId', page);
+
+  /// Drops a legacy reading position after moving it to browsing.
+  Future<void> removePosition(String userId) =>
+      _preferences.remove(_positionKey(userId));
 
   Future<void> _writeBookmarks(Iterable<int> pages) =>
       _preferences.setStringList(_bookmarksKey, [

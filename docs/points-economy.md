@@ -26,52 +26,63 @@ forward use this one.
 Daily points (per member, once per day across all groups):
   Wird      2 points per due page, up to 20 pages (cap 40; no completion
             bonus); live-read pages count immediately, backlog/late pages
-            count for pages only, 0 points
-  Extra     1 point per counted page, up to 30 pages (mazayada)
+            earn 1 point per two pages per day
+  Extra     1 point per counted page (mazayada), NO daily cap
   Adhkar    morning 10 (Fajr–noon, half 5)
             evening 10 (Asr–midnight, half 5)
             sleep or prayer group 5, once daily (cap 25)
   Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
   Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       base 95 (40 wird + 30 extra + 25 adhkar) + streak + rewards
-  Pages     counted wird + extra pages, capped at 60/day
+  Base      wird 40 + adhkar 25 (65) + unlimited mazayada + streak + rewards
+  Pages     counted wird + extra pages, no daily cap
 ```
 
 - **No completion bonus.** Finishing the daily wird pays **no** extra 10
   points: the wird is 2 points per due page up to 20 pages (cap 40). Completion
   still unlocks extra-page and streak points, and weekly/khatmah progress.
-- **Live page progress (five-second dwell).** The reader waits five continuous
-  seconds on a page before calling `record_reading_page(assignment, page)`;
-  jumping to a page and leaving sooner records nothing, while «أنهيت وردي»
-  still credits the full assignment immediately. A live page inside today's
-  assignment counts on the pages board and earns due-page points before
-  completion (`page_reads.is_live`). A live page outside the assignment range is
-  recorded as an extra live page: it counts in the pages total/ranking (cap
-  60/day) and is kept when the member turns back to an earlier page; it follows
-  the existing extra-points rule (paid only once the wird is done). Completion
-  credits its full assignment range; undo keeps every live-read page and drops
-  completion-credited ones.
+- **Live page progress (25-second continuous dwell, 2026-12-31).** Every page —
+  opening, turn or jump — counts only after staying on screen 25 continuous
+  seconds, via one cancellable Timer per page (no periodic ticker, no per-second
+  setState). Leaving earlier cancels; returning restarts from zero. The page
+  behind the completion window does not count while the dialog is open; choosing
+  «إنهاء الورد» never counts it, while «مزايدة» starts its 25-second timer from
+  that press. A live page inside today's assignment counts on the pages board
+  and earns due-page points before completion (`page_reads.is_live`). A live
+  page outside the assignment range is recorded as an extra live page: it counts
+  in the pages total/ranking (no daily cap) and is kept when the member turns
+  back to an earlier page; it follows the existing extra-points rule (paid once
+  the wird is done). Completion credits its full assignment range; undo keeps
+  every live-read page and drops completion-credited ones.
 - **No before-noon bonus and no first-three bonus.** Time of day never matters;
   only same-day completion. A completed assignment credits its full range for
-  the pages board (cap 60/day) but backlog/late pages earn 0 points; due pages
-  (or the member's own next pages when ahead) earn 2 points up to 20 pages/40
-  points per day. Streak points are unlimited but sublinear
+  the pages board (no daily cap); backlog/late pages earn 1 point per two pages
+  per day (odd page waits for the same day); due pages (or the member's own next
+  pages when ahead) earn 2 points up to 20 pages/40 points per day. Streak points are unlimited but sublinear
   (`ceil(sqrt(days))`), and the full-week bonus is 15.
 - **Completing the wird or a bid credits its pages immediately**, however the
   member read (own mushaf or in-app). A completed assignment credits every page
   in its task range, backlog included. There is no page-display timer; pages are
   credited once per reading cycle (`page_reads` + `page_credits`, keyed by
-  `cycle_id`; credit claimed before page_reads; cap 60/day). A transfer, bidder
+  `cycle_id`; credit claimed before page_reads; no daily cap). A transfer, bidder
   exception, re-read or re-sync never re-credits pages
   already credited in the same cycle; a new khatmah cycle is genuinely new
   reading and earns again (604 + 5 = 609). `record_page_display` is a legacy
   no-op.
 - **Adhkar are completed item by item** (`record_adhkar_item`), with half/full
   group state derived on the server from canonical category totals (morning 29,
-  evening 30, sleep 15, after_prayer 13); inhumanly fast taps are refused
-  (`too_fast`), a client start older than the 48h window is bounded, replays are
-  idempotent, and offline sync is accepted within 48h. Damascus Fajr/Asr windows
-  are computed server-side with the same MWL/majority method.
+  evening 30, sleep 15, after_prayer 13 per prayer); after-prayer is five
+  prayer sets (`fajr:item`, …) worth **1 point each, max 5/day**, idempotent per
+  prayer/item; sleep 5, morning 10, evening 10, **adhkar cap 30/day** (base
+  wird+adhkar+extra ceiling 105; ranking help says 70 base). Inhumanly fast taps
+  are refused at **50 ms/repeat** (`too_fast`), a client start older than the
+  7-day offline window is bounded, replays are idempotent, and offline sync is
+  accepted within 7 days on its real day. Damascus Fajr/Asr windows are computed
+  server-side with the same MWL/majority method.
+- **Points sources:** `my_points_sources` and `my_points_sources_today` name
+  every source/deduction (wird, backlog, extra, morning/evening/sleep/after-prayer/waking
+  adhkar, streak, weekly rewards, invitations, positive adjustments, losses) and
+  its total equals the adjusted ranking day row exactly; legacy columns stay for
+  old clients. `global_points_days` stores the adhkar breakdown per day.
 - **V3 audit and repair:** only completed assignments/bids count (pending and
   frozen days cannot leak pages), a frozen day cannot be completed, streak
   counters stay live on the board whenever a day/streak is recomputed, and
@@ -92,8 +103,8 @@ Daily points (per member, once per day across all groups):
   streak 1 = 46; a fresh completed 5-page wird credits 5 pages and 11 points (10
   page points + 1 streak) immediately; a completed 4-page bid adds 4 pages and
   4 points; the same page in two groups counts once; undo keeps live-read
-  pages and drops completion-credited pages; frozen day = 0; base daily max 95
-  + streak + rewards.
+  pages and drops completion-credited pages; frozen day = 0; base without
+  mazayada 65 + unlimited mazayada + streak + rewards.
 - **Ties:** primary metric, then more active days, then more pages; still equal
   share the place (`rank()`, never a UUID).
 - **Badges and seasons:** 16 server-awarded badges, repeatable season counters,

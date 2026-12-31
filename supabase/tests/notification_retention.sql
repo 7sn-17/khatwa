@@ -42,17 +42,17 @@ begin
      '{"provider":"google"}', '{"full_name":"تراجع"}', now(), now());
 
   insert into t_check (name, ok, detail)
-  values ('the retention is ten days, in one place',
-          public.notification_retention_days() = 10,
+  values ('the retention is seven days, in one place',
+          public.notification_retention_days() = 7,
           'days=' || public.notification_retention_days());
 
-  -- The boundary: eleven days old goes, ten days old stays.
+  -- The boundary: eight days old goes, seven days old stays.
   insert into public.notifications_log (
     user_id, type, dedupe_key, day, data, status
   )
   values
-    (u, 'usage_alert', 'ret-old:' || today, today - 11, '{}'::jsonb, 'sent'),
-    (u, 'usage_alert', 'ret-edge:' || today, today - 10, '{}'::jsonb, 'sent'),
+    (u, 'usage_alert', 'ret-old:' || today, today - 8, '{}'::jsonb, 'sent'),
+    (u, 'usage_alert', 'ret-edge:' || today, today - 7, '{}'::jsonb, 'sent'),
     (u, 'usage_alert', 'ret-today:' || today, today, '{}'::jsonb, 'sent');
 
   perform public.prune_notifications(now(), 5000);
@@ -62,7 +62,7 @@ begin
   select count(*) into y from public.notifications_log
     where dedupe_key in ('ret-edge:' || today, 'ret-today:' || today);
   insert into t_check (name, ok, detail)
-  values ('older than ten days is deleted; ten days back and today are kept',
+  values ('older than seven days is deleted; seven days back and today are kept',
           x = 0 and y = 2, format('old=%s kept=%s', x, y));
 
   -- Bounded batches: two of three doomed rows go in the first call (oldest

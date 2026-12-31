@@ -65,7 +65,7 @@ function allowedKinds() {
 /// inserted with `status = 'sent'` and their own title/body, so the drain never
 /// reads them. `app_announcement` is the admin's in-app broadcast modal
 /// (20261211160000_stage_d2_admin_dashboard.sql).
-const IN_APP_ONLY_KINDS = new Set(["app_announcement"]);
+const IN_APP_ONLY_KINDS = new Set(["app_announcement", "season_announcement"]);
 
 /// A rich payload so every kind renders on its own (member names, points, the
 /// usage metric, the announcement body, …) rather than falling back to empty.
@@ -277,4 +277,22 @@ test("verification_badge renders clear grant/removal copy", () => {
   assert.equal(removed.title, "تحديث شارة الحساب");
   assert.ok(removed.body.includes("أُزيلت شارة الإدارة"));
   assert.ok(!blue.body.includes("يدو"));
+});
+
+test("friend_bid addition announces only the added pages, naturally", () => {
+  const out = renderRow("friend_bid", {
+    name: "Zaid",
+    extra_pages: 2,
+    is_addition: true,
+  });
+  assert.match(out.title, /فوق مزايدته/);
+  assert.match(out.body, /فوق مزايدته بصفحتين/);
+  assert.ok(!out.body.includes("+2"), "does not present delta as a total");
+  assert.ok(out.body.includes("\u2068Zaid\u2069"));
+});
+
+test("friend_bid first bid keeps the total wording", () => {
+  const out = renderRow("friend_bid", { name: "Zaid", extra_pages: 5 });
+  assert.match(out.title, /زايد اليوم/);
+  assert.match(out.body, /\+5 صفحات/);
 });

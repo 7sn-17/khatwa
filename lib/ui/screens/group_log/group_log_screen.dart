@@ -153,8 +153,21 @@ class GroupLogScreen extends ConsumerStatefulWidget {
   /// up to 86% of the screen, then scrolling inside), the grab
   /// handle, the padding and the .34s HTML entrance.
   static Future<void> show(BuildContext context, {required UiGroup group}) {
+    final container = ProviderScope.containerOf(context, listen: false);
     return showKhatwaSheet<void>(
       context,
+      onRefresh: () async {
+        try {
+          await container.read(groupLogProvider(group.id).notifier).reload();
+        } on Object {
+          if (!context.mounted) return;
+          KhatwaToast.show(
+            context,
+            title: AppLocalizations.of(context).refreshFailed,
+            type: ToastType.error,
+          );
+        }
+      },
       builder: (_) => GroupLogScreen(group: group),
     );
   }

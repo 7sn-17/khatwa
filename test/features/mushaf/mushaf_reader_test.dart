@@ -26,8 +26,9 @@ class _NoopPositionRepository implements ReadingPositionRepository {
   Future<AccountReadingPosition?> save({
     required int page,
     required DateTime at,
+    String? scope,
     String? idempotencyKey,
-  }) async => AccountReadingPosition(page: page, updatedAt: at);
+  }) async => AccountReadingPosition(page: page, updatedAt: at, scope: scope);
 }
 
 class _FixedPositionRepository implements ReadingPositionRepository {
@@ -42,6 +43,7 @@ class _FixedPositionRepository implements ReadingPositionRepository {
   Future<AccountReadingPosition?> save({
     required int page,
     required DateTime at,
+    String? scope,
     String? idempotencyKey,
   }) async => position;
 }
@@ -112,7 +114,7 @@ void main() {
   /// deliberately never answers.
   Future<void> settleTurn(WidgetTester tester) async {
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 1200));
   }
 
   /// Lets the overlay's auto-hide timer fire before the test ends, so nothing
@@ -132,13 +134,17 @@ void main() {
       await tester.pump();
 
       expect(currentPage(tester), 1);
+      expect(
+        tester.widget<PageView>(find.byType(PageView)).physics,
+        isA<PageScrollPhysics>(),
+      );
 
       // The forward swipe of this mode: down = swipe up, right = swipe right,
       // left = swipe left.
       final forward = switch (direction) {
-        ReadingDirection.down => const Offset(0, -320),
-        ReadingDirection.right => const Offset(320, 0),
-        ReadingDirection.left => const Offset(-320, 0),
+        ReadingDirection.down => const Offset(0, -400),
+        ReadingDirection.right => const Offset(500, 0),
+        ReadingDirection.left => const Offset(-500, 0),
       };
       await tester.drag(find.byType(PageView), forward);
       await settleTurn(tester);
@@ -157,17 +163,83 @@ void main() {
     });
   }
 
+  testWidgets(
+    'a forward quarter-page drag with a natural rebound never turns back',
+    (tester) async {
+      await tester.pumpWidget(reader(initialPage: 3));
+      await tester.pump();
+
+      // The old custom gesture formula read a forward 25% drag plus a small
+      // backward lift as a turn to the PREVIOUS page. Native PageScrollPhysics
+      // must never do that: the settled page stays 3 or advances, never 2.
+      final width = tester.getSize(find.byType(PageView)).width;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      await gesture.moveBy(Offset(width * 0.25, 0));
+      await tester.pump(const Duration(milliseconds: 80));
+      // The tiny natural rebound of lifting a finger on a touch screen.
+      await gesture.moveBy(const Offset(-6, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.up();
+      await settleTurn(tester);
+
+      expect(
+        currentPage(tester),
+        greaterThanOrEqualTo(3),
+        reason:
+            'a forward drag with rebound must never go to the previous page',
+      );
+      await settleOverlay(tester);
+    },
+  );
+
+  testWidgets('two-finger pinch zooms without turning; one finger pages', (
+    tester,
+  ) async {
+    await tester.pumpWidget(reader(initialPage: 4));
+    await tester.pump();
+
+    final center = tester.getCenter(find.byType(PageView));
+    final first = await tester.startGesture(
+      center - const Offset(40, 0),
+      pointer: 1,
+    );
+    final second = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 2,
+    );
+    await tester.pump();
+    await first.moveBy(const Offset(-60, 0));
+    await second.moveBy(const Offset(60, 0));
+    await tester.pump();
+    await first.up();
+    await second.up();
+    await tester.pump();
+    expect(currentPage(tester), 4);
+    final zoomed = tester
+        .widgetList<Transform>(find.byType(Transform))
+        .any((transform) => transform.transform.getMaxScaleOnAxis() > 1.01);
+    expect(zoomed, isTrue, reason: 'pinch must scale the page');
+
+    // A one-finger drag still pages while the page is zoomed.
+    await tester.drag(find.byType(PageView), const Offset(500, 0));
+    await settleTurn(tester);
+    expect(currentPage(tester), 5);
+    await settleOverlay(tester);
+  });
+
   testWidgets('a fresh install opens on the natural page turn', (tester) async {
     await tester.pumpWidget(reader());
     await tester.pump();
 
     // Nothing stored: the default is swipe-right, so a left swipe must NOT
     // advance.
-    await tester.drag(find.byType(PageView), const Offset(-320, 0));
+    await tester.drag(find.byType(PageView), const Offset(-500, 0));
     await settleTurn(tester);
     expect(currentPage(tester), 1);
 
-    await tester.drag(find.byType(PageView), const Offset(320, 0));
+    await tester.drag(find.byType(PageView), const Offset(500, 0));
     await settleTurn(tester);
     expect(currentPage(tester), 2);
 
@@ -306,7 +378,7 @@ void main() {
     await settleOverlay(tester);
   });
 
-  testWidgets('a wird opens at the server page, not a stale saved page', (
+  testWidgets('a wird opens on the unified saved page inside it', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -323,7 +395,11 @@ void main() {
     })!;
     await MushafPrefsStore(preferences).writePosition(
       userId,
-      StoredReadingPosition(page: 89, updatedAt: DateTime(2026, 12, 26, 10)),
+      StoredReadingPosition(
+        page: 89,
+        updatedAt: DateTime(2026, 12, 26, 10),
+        scope: 'free',
+      ),
     );
     final container = ProviderContainer(
       overrides: [
@@ -356,11 +432,11 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(currentPage(tester), 34);
+    expect(currentPage(tester), 89);
     await settleOverlay(tester);
   });
 
-  testWidgets('a wird does not follow a stale account position', (
+  testWidgets('a wird follows the account position when it is newer', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -384,6 +460,7 @@ void main() {
             AccountReadingPosition(
               page: 89,
               updatedAt: DateTime(2026, 12, 28, 10),
+              scope: 'free',
             ),
           ),
         ),
@@ -412,9 +489,126 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(currentPage(tester), 34);
+    expect(currentPage(tester), 89);
     await settleOverlay(tester);
   });
+
+  testWidgets('read now opens page 120 after a mazayada session ended there', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    preferences = await SharedPreferences.getInstance();
+    const userId = 'account-mazayada';
+    final user = User.fromJson(<String, dynamic>{
+      'id': userId,
+      'aud': 'authenticated',
+      'role': 'authenticated',
+      'email': 'mazayada@khatwa.test',
+      'app_metadata': <String, dynamic>{'provider': 'google'},
+      'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
+      'created_at': '2026-12-26T08:00:00.000Z',
+    })!;
+    await MushafPrefsStore(preferences).writePosition(
+      userId,
+      StoredReadingPosition(
+        page: 120,
+        updatedAt: DateTime.now(),
+        scope: 'free',
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        currentUserProvider.overrideWithValue(user),
+        readingPositionRepositoryProvider.overrideWithValue(
+          _NoopPositionRepository(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          locale: Locale('ar'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MushafReaderScreen(
+            initialPage: 110,
+            wirdPages: [110, 111, 112, 113, 114],
+            wirdStart: 110,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(currentPage(tester), 120);
+    await settleOverlay(tester);
+  });
+
+  testWidgets(
+    "a new day opens on today's start after yesterday's finished page",
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      preferences = await SharedPreferences.getInstance();
+      const userId = 'account-new-day';
+      final user = User.fromJson(<String, dynamic>{
+        'id': userId,
+        'aud': 'authenticated',
+        'role': 'authenticated',
+        'email': 'newday@khatwa.test',
+        'app_metadata': <String, dynamic>{'provider': 'google'},
+        'user_metadata': <String, dynamic>{'full_name': 'قارئ'},
+        'created_at': '2026-12-26T08:00:00.000Z',
+      })!;
+      await MushafPrefsStore(preferences).writePosition(
+        userId,
+        StoredReadingPosition(
+          page: 110,
+          updatedAt: DateTime.now().subtract(const Duration(days: 1)),
+          scope: 'free',
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          currentUserProvider.overrideWithValue(user),
+          readingPositionRepositoryProvider.overrideWithValue(
+            _NoopPositionRepository(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ar'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MushafReaderScreen(
+              initialPage: 120,
+              wirdPages: [120, 121, 122],
+              wirdStart: 120,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(currentPage(tester), 120);
+      await settleOverlay(tester);
+    },
+  );
 
   testWidgets('picking a reader theme persists it without changing the app', (
     tester,

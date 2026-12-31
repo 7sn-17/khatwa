@@ -9,6 +9,8 @@ import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
+import 'package:khatwa/data/models/adhkar_stats.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
@@ -19,11 +21,13 @@ import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/avatar_cache.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
@@ -48,6 +52,8 @@ import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_load_gate.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_skeleton.dart';
+import 'package:khatwa/ui/widgets/design/khatwa_ui.dart';
+import 'package:khatwa/ui/widgets/design/offline_saved_label.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
@@ -150,6 +156,15 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// spent. The state itself is the server's (`UiMember.nudgesToday`); this
   /// only mirrors its own "0 left" answer so «شجّعته» appears at once.
   final Set<String> _nudgedOut = <String>{};
+
+  Timer? _weakTimer;
+  bool _weakShown = false;
+
+  @override
+  void dispose() {
+    _weakTimer?.cancel();
+    super.dispose();
+  }
 
   /// Optimistic finish: the done box appears the instant it is pressed, then
   /// the provider's real (or queued-offline) state takes over.
@@ -293,6 +308,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         ref.read(todayWirdProvider(groupId)).value?.pendingSync ?? false;
     if (queued) {
       KhatwaToast.show(context, title: l10n.wirdPendingSync);
+      await _finishBidIfPending(groupId);
       return;
     }
     // The wird's write is on the server already. A bid placed before it was
@@ -320,7 +336,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         ?.id;
     if (assignmentId == null) return;
     try {
-      await ref.read(pointsRepositoryProvider).completeMazayada(assignmentId);
+      final result = await ref
+          .read(offlineSyncProvider)
+          .completeMazayada(assignmentId: assignmentId, groupId: groupId);
+      if (result.queued) return;
       // The bid's points are in the ledger now: today's total, the boards and
       // the member's own totals all move (this is the «0 points» report —
       // nothing re-read them until the app restarted).
@@ -391,11 +410,14 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final l10n = AppLocalizations.of(context);
     final group = today.group;
     setState(() => _finishingBid = true);
+    var queuedFinish = false;
     try {
-      final confirmed = await ref
-          .read(pointsRepositoryProvider)
-          .completeMazayada(assignmentId);
-      if (confirmed == 0) {
+      final result = await ref
+          .read(offlineSyncProvider)
+          .completeMazayada(assignmentId: assignmentId, groupId: groupId);
+      if (result.queued) {
+        queuedFinish = true;
+      } else if ((result.serverValue ?? 0) == 0) {
         // Nothing was open after all (a stale read): refresh, and claim
         // nothing. The card's own state follows the fresh numbers.
         KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
@@ -426,6 +448,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     KhatwaInvalidation.afterPoints(ref.invalidate, groupId: groupId);
     if (!mounted) return;
     setState(() => _finishingBid = false);
+    if (queuedFinish) {
+      KhatwaToast.show(context, title: l10n.bidFinishSavedOffline);
+      return;
+    }
     _showFinishFx(
       title: l10n.fxFinishBidTitle,
       // A mazayada page is worth a point, and every page counts (2026-12-13):
@@ -598,14 +624,16 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   }
 
   Future<void> _openAdhkarCard(
-    AdhkarCardState state,
+    AdhkarCardSlot slot,
     PrayerController prayer,
     AdhkarProgressService progress,
   ) async {
-    final category = switch (state) {
+    final category = switch (slot.state) {
+      AdhkarCardState.waking => AdhkarCategoryId.misc,
       AdhkarCardState.morning => AdhkarCategoryId.morning,
       AdhkarCardState.evening => AdhkarCategoryId.evening,
       AdhkarCardState.sleep => AdhkarCategoryId.sleep,
+      AdhkarCardState.afterPrayer => AdhkarCategoryId.afterPrayer,
     };
     try {
       final content = await AdhkarContent.load();
@@ -615,7 +643,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         category,
         content: content,
         progress: progress,
-        day: prayer.now,
+        // Day is resolved at tap/completion time as the Damascus day; keeping
+        // it dynamic lets an open screen cross midnight correctly.
+        prayerKey: slot.prayerKey,
       );
     } on Object {
       if (!mounted) return;
@@ -627,6 +657,29 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     }
   }
 
+  void _scheduleWeakNotice() {
+    if (_weakShown || _weakTimer != null) return;
+    _weakTimer = Timer(const Duration(seconds: 2), () {
+      _weakTimer = null;
+      if (!mounted) return;
+      final groups = ref.read(myGroupsProvider);
+      final connectivity = ref.read(connectivityProvider);
+      if (!groups.isLoading || groups.hasValue || connectivity == false) {
+        return;
+      }
+      _weakShown = true;
+      final l10n = AppLocalizations.of(context);
+      KhatwaToast.show(
+        context,
+        title: l10n.offlineWeakTitle,
+        detail: l10n.offlineWeakBody,
+        icon: LucideIcons.clock,
+        type: ToastType.warning,
+        blocksBack: false,
+      );
+    });
+  }
+
   /// Pull-to-refresh: re-reads what the screen is made of, then stops.
   ///
   /// The list is network-first everywhere it matters, so invalidating is the
@@ -634,33 +687,33 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   /// is left to the providers, which state themselves with «إعادة المحاولة»
   /// rather than taking the screen down.
   Future<void> _refresh() async {
+    final l10n = AppLocalizations.of(context);
     ref
-      ..invalidate(myGroupsProvider)
-      ..invalidate(groupsTodayProvider)
-      ..invalidate(unreadNotificationsProvider);
+      ..invalidate(unreadNotificationsProvider)
+      ..invalidate(myFreezeProvider);
     final groupId = ref.read(currentGroupProvider).value?.id;
-    if (groupId != null) {
-      ref
-        ..invalidate(todayWirdProvider(groupId))
-        ..invalidate(groupDayProvider(groupId))
-        ..invalidate(weekSummaryProvider(groupId))
-        ..invalidate(groupBidsProvider(groupId))
-        ..invalidate(myFreezeProvider);
-    }
+    KhatwaInvalidation.afterPoints(ref.invalidate);
     try {
       await Future.wait<Object?>(<Future<Object?>>[
-        ref.read(myGroupsProvider.future),
-        ref.read(groupsTodayProvider.future),
+        ref.read(myGroupsProvider.notifier).reload(),
+        ref.read(groupsTodayProvider.notifier).reload(),
         ref.read(unreadNotificationsProvider.future),
         if (groupId != null) ...<Future<Object?>>[
-          ref.read(todayWirdProvider(groupId).future),
-          ref.read(groupDayProvider(groupId).future),
-          ref.read(weekSummaryProvider(groupId).future),
+          ref.read(todayWirdProvider(groupId).notifier).reload(),
+          ref.read(groupDayProvider(groupId).notifier).reload(),
+          ref.read(weekSummaryProvider(groupId).notifier).reload(),
+          ref.read(groupBidsProvider(groupId).notifier).reload(),
           ref.read(myFreezeProvider.future),
         ],
       ]);
     } on Object {
-      // The screen already shows the provider's own error state.
+      unawaited(ref.read(connectivityProvider.notifier).probe());
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: l10n.refreshFailed,
+        type: ToastType.error,
+      );
     }
   }
 
@@ -673,6 +726,15 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     // whole card; the counts are joined by group id (a group with no row yet
     // reads 0/0, never a demo number).
     final groupsAsync = ref.watch(myGroupsProvider);
+    final connectivity = ref.watch(connectivityProvider);
+    final confirmedOffline = connectivity == false;
+    if (!confirmedOffline && groupsAsync.isLoading && !groupsAsync.hasValue) {
+      _scheduleWeakNotice();
+    } else {
+      _weakTimer?.cancel();
+      _weakTimer = null;
+      if (groupsAsync.hasValue || confirmedOffline) _weakShown = false;
+    }
     final countsToday = ref.watch(groupsTodayProvider).value ?? const [];
     final countsById = {
       for (final counts in countsToday) counts.groupId: counts,
@@ -782,6 +844,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final adhkarProgress = display == null
         ? null
         : ref.watch(adhkarProgressProvider);
+    final adhkarStats = display == null
+        ? null
+        : ref.watch(myAdhkarStatsProvider).value;
 
     // The member's own identity, resolved exactly as the profile card
     // resolves it — the loaded profile first, then the name and photo kept for
@@ -920,6 +985,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                 const SuspensionNotice(),
                 _WirdCard(
                   today: display,
+                  savedOffline: confirmedOffline,
                   finished: display.finished,
                   undoing: _undoing,
                   finishKey: _finishKey,
@@ -973,6 +1039,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   _TodayAdhkarCard(
                     controller: prayerController,
                     progress: adhkarProgress,
+                    stats: adhkarStats,
                     onOpen: (state) => unawaited(
                       _openAdhkarCard(state, prayerController, adhkarProgress),
                     ),
@@ -1080,13 +1147,20 @@ class _NotFinishedSheet extends StatefulWidget {
 }
 
 class _NotFinishedSheetState extends State<_NotFinishedSheet> {
+  final Set<String> _sending = <String>{};
+
   /// Returns whether the nudge was accepted, so the heart only flies on a real
-  /// send (the caller passes this as its `sent`). The screen records the
-  /// server's "no nudges left" answer in `nudgedOut`; rebuilding draws it.
+  /// send. A member with a request in flight is locked immediately.
   Future<bool> _encourage(UiMember member) async {
-    final sent = await widget.onEncourage(member);
-    if (sent && mounted) setState(() {});
-    return sent;
+    if (!_sending.add(member.id)) return false;
+    if (mounted) setState(() {});
+    try {
+      final sent = await widget.onEncourage(member);
+      if (sent && mounted) setState(() {});
+      return sent;
+    } finally {
+      if (mounted) setState(() => _sending.remove(member.id));
+    }
   }
 
   @override
@@ -1330,43 +1404,53 @@ class _NotFinishedSheetState extends State<_NotFinishedSheet> {
                       )
                     else
                       Builder(
-                        builder: (buttonContext) => TextButton.icon(
-                          key: const ValueKey<String>('encourage'),
-                          onPressed: () {
-                            // The server sends the notification; the heart only
-                            // flies once it has accepted, and the button then
-                            // settles on «شجّعته» when no nudges are left.
-                            unawaited(
-                              KhatwaHeart.burst(
-                                buttonContext,
-                                sent: () => _encourage(members[i]),
+                        builder: (buttonContext) {
+                          final sending = _sending.contains(members[i].id);
+                          return TextButton.icon(
+                            key: const ValueKey<String>('encourage'),
+                            onPressed: sending
+                                ? null
+                                : () {
+                                    unawaited(
+                                      KhatwaHeart.burst(
+                                        buttonContext,
+                                        sent: () => _encourage(members[i]),
+                                      ),
+                                    );
+                                  },
+                            icon: sending
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(LucideIcons.heart, size: 16),
+                            label: Text(l10n.encourage),
+                            style: TextButton.styleFrom(
+                              backgroundColor: isDark
+                                  ? KhatwaColors.goldSoftDark
+                                  : KhatwaColors.goldSoft,
+                              foregroundColor: isDark
+                                  ? KhatwaColors.goldTextDark
+                                  : KhatwaColors.goldText,
+                              minimumSize: const Size(0, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 15,
+                                vertical: 9,
                               ),
-                            );
-                          },
-                          icon: const Icon(LucideIcons.heart, size: 16),
-                          label: Text(l10n.encourage),
-                          style: TextButton.styleFrom(
-                            backgroundColor: isDark
-                                ? KhatwaColors.goldSoftDark
-                                : KhatwaColors.goldSoft,
-                            foregroundColor: isDark
-                                ? KhatwaColors.goldTextDark
-                                : KhatwaColors.goldText,
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 15,
-                              vertical: 9,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                fontFamily: AppTheme.fontFamily,
+                              ),
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            textStyle: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: AppTheme.fontFamily,
-                            ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                   ],
                 ),
@@ -1422,10 +1506,9 @@ class _SheetShell extends StatelessWidget {
   }
 }
 
-/// Bid sheet (HTML `#bidSheet`): centred title + sub, stepper
-/// (54px round buttons, 44px number that pops on change),
-/// summary with gold bold numbers, gold confirm 56px.
-/// Clamps 1..20; starts at the current bid, or 3.
+/// Bid sheet: one calm state-aware sheet for never-bid, active, and completed
+/// mazayada. Every mutation is guarded, shows its own spinner, and never
+/// silently fails; offline changes are saved and optimistically applied.
 class _BidSheet extends ConsumerStatefulWidget {
   const _BidSheet({
     required this.today,
@@ -1435,16 +1518,8 @@ class _BidSheet extends ConsumerStatefulWidget {
   });
 
   final TodayWirdView today;
-
-  /// Today's assignment: what the bid attaches to.
   final String assignmentId;
-
-  /// The caller's existing mazayada today, if any — prefilled with what is
-  /// still open, and offered for cancellation while it is still uncounted.
-  final ({String id, int pages, int counted, int pending, int startPage})?
-  myBid;
-
-  /// Called after the server accepted the bid (the screen shows the overlay).
+  final MyBidView? myBid;
   final ValueChanged<int> onPlaced;
 
   @override
@@ -1452,106 +1527,225 @@ class _BidSheet extends ConsumerStatefulWidget {
 }
 
 class _BidSheetState extends ConsumerState<_BidSheet> {
-  late int _bid = (widget.myBid?.pending ?? 3).clamp(1, _maxBid);
-
-  /// The write is with the server: the button goes dead, so it can never be
-  /// sent twice, and a refusal keeps the sheet open with one clean sentence.
+  late int _bid;
+  bool _userChanged = false;
   bool _busy = false;
+  String? _busyAction;
   String? _error;
 
   AppLocalizations get l10n => AppLocalizations.of(context);
 
-  /// The most extra pages today can still hold: the khatmah ends at 604. The
-  /// server clamps the same way; the stepper must not offer more than it pays
-  /// (it used to stop at 20 for no reason the product had).
-  int get _maxBid => (604 - widget.today.toPage).clamp(1, 603);
-
-  void _setBid(int value) {
-    if (_busy) return;
-    setState(() => _bid = value.clamp(1, _maxBid));
+  @override
+  void initState() {
+    super.initState();
+    final active = widget.myBid?.activePages ?? 0;
+    _bid = (active > 0 ? active : 3).clamp(1, 603);
   }
 
-  /// Places (or changes) the bid. The server clamps the pages to what the
-  /// khatmah still holds and refuses a bid on a finished wird.
-  Future<void> _submit() async {
+  MyBidView? _live(MyBidView? initial) {
+    final rows =
+        ref.watch(groupBidsProvider(widget.today.group.id)).value ?? const [];
+    return uiMyBid(rows) ?? initial;
+  }
+
+  int _maxBidFor(MyBidView? live) {
+    if (live != null && live.hasActive) {
+      final start = live.activeStartPage ?? live.startPage;
+      return (604 - start + 1).clamp(1, 603);
+    }
+    final next = _newStartFor(live);
+    return (604 - next + 1).clamp(1, 603);
+  }
+
+  int _newStartFor(MyBidView? live) {
+    final base = widget.today.toPage;
+    final last = live?.endPage ?? base;
+    final start = (base > last ? base : last) + 1;
+    return start.clamp(1, 604);
+  }
+
+  void _setBid(int value, int maxBid, {required bool active}) {
     if (_busy) return;
     setState(() {
-      _busy = true;
+      _userChanged = true;
+      _bid = value.clamp(1, maxBid);
       _error = null;
     });
+  }
+
+  Future<void> _refreshGroupBids() async {
+    final groupId = widget.today.group.id;
+    ref.invalidate(groupBidsProvider(groupId));
     try {
       await ref
-          .read(pointsRepositoryProvider)
-          .placeBid(assignmentId: widget.assignmentId, extraPages: _bid);
-    } on PointsException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = pointsErrorMessage(l10n, error.error, widget.today.group.name);
-      });
-      return;
+          .read(groupBidsProvider(groupId).future)
+          .timeout(const Duration(seconds: 4));
     } on Object {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = l10n.errorGeneric;
-      });
-      return;
+      // The cache/overlay already paints the result; a slow network cannot
+      // keep the sheet blocked.
     }
-    if (!mounted) return;
-    final pages = _bid;
-    KhatwaInvalidation.afterPoints(
-      ref.invalidate,
-      groupId: widget.today.group.id,
-    );
-    Navigator.of(context).pop();
-    widget.onPlaced(pages);
   }
 
-  /// Removes the bid entirely. Only while it is still uncounted: a bid that
-  /// counts can only be undone by undoing the wird first (the server says so).
-  Future<void> _cancel() async {
-    final myBid = widget.myBid;
-    if (_busy || myBid == null) return;
+  Future<void> _submit(MyBidView? live, int displayBid, int maxBid) async {
+    if (_busy) return;
+    final active = live?.hasActive ?? false;
+    if (active && displayBid == live!.activePages) {
+      setState(() => _error = l10n.bidNoChange);
+      return;
+    }
+    final start = active
+        ? (live!.activeStartPage ?? live.startPage)
+        : _newStartFor(live);
+    final end = (start + displayBid - 1).clamp(1, 604);
     setState(() {
       _busy = true;
+      _busyAction = 'confirm';
       _error = null;
     });
     try {
-      await ref.read(pointsRepositoryProvider).cancelBid(myBid.id);
+      final result = await ref
+          .read(offlineSyncProvider)
+          .placeBid(
+            assignmentId: widget.assignmentId,
+            groupId: widget.today.group.id,
+            extraPages: displayBid.clamp(1, maxBid),
+            startPage: start,
+            endPage: end,
+          );
+      if (!mounted) return;
+      await _refreshGroupBids();
+      if (!mounted) return;
+      final totalPages = active
+          ? (live!.counted + displayBid)
+          : ((live?.pages ?? 0) + displayBid);
+      if (result.queued) {
+        KhatwaToast.show(context, title: l10n.bidSavedOffline);
+      }
+      Navigator.of(context).pop();
+      widget.onPlaced(totalPages);
     } on PointsException catch (error) {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _busyAction = null;
         _error = pointsErrorMessage(l10n, error.error, widget.today.group.name);
       });
-      return;
     } on Object {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _busyAction = null;
         _error = l10n.errorGeneric;
       });
-      return;
     }
-    if (!mounted) return;
-    KhatwaInvalidation.afterPoints(
-      ref.invalidate,
-      groupId: widget.today.group.id,
-    );
-    KhatwaToast.show(context, title: l10n.bidCancelled);
-    Navigator.of(context).pop();
+  }
+
+  Future<void> _cancel(MyBidView? live) async {
+    if (_busy || live == null || !live.hasActive) return;
+    setState(() {
+      _busy = true;
+      _busyAction = 'cancel';
+      _error = null;
+    });
+    try {
+      final result = await ref
+          .read(offlineSyncProvider)
+          .cancelBid(
+            bidId: live.activeBidId ?? live.id,
+            groupId: widget.today.group.id,
+            assignmentId: widget.assignmentId,
+          );
+      if (!mounted) return;
+      await _refreshGroupBids();
+      if (!mounted) return;
+      KhatwaToast.show(
+        context,
+        title: result.queued ? l10n.bidCancelSavedOffline : l10n.bidCancelled,
+      );
+      Navigator.of(context).pop();
+    } on PointsException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _busyAction = null;
+        _error = pointsErrorMessage(l10n, error.error, widget.today.group.name);
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _busyAction = null;
+        _error = l10n.errorGeneric;
+      });
+    }
+  }
+
+  Future<void> _finish(MyBidView? live) async {
+    if (_busy || live == null || !live.hasActive) return;
+    setState(() {
+      _busy = true;
+      _busyAction = 'finish';
+      _error = null;
+    });
+    try {
+      final result = await ref
+          .read(offlineSyncProvider)
+          .completeMazayada(
+            assignmentId: widget.assignmentId,
+            groupId: widget.today.group.id,
+          );
+      if (!mounted) return;
+      await _refreshGroupBids();
+      if (!mounted) return;
+      if (result.queued) {
+        KhatwaToast.show(context, title: l10n.bidFinishSavedOffline);
+      } else if ((result.serverValue ?? 0) > 0) {
+        KhatwaToast.show(
+          context,
+          title: l10n.fxFinishBidTitle,
+          icon: LucideIcons.gavel,
+          type: ToastType.success,
+        );
+      }
+      Navigator.of(context).pop();
+    } on PointsException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _busyAction = null;
+        _error = pointsErrorMessage(l10n, error.error, widget.today.group.name);
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _busyAction = null;
+        _error = l10n.errorGeneric;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
-    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
-    final gold = isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold;
-    final readTo = widget.today.toPage + _bid;
-    final startFrom = readTo + 1;
+    final t = KhatwaTokens.of(context);
+    final live = _live(widget.myBid);
+    final active = live?.hasActive ?? false;
+    final completed = live?.hasCompleted ?? false;
+    final maxBid = _maxBidFor(live);
+    final displayBid = active && !_userChanged
+        ? live!.activePages.clamp(1, maxBid)
+        : _bid.clamp(1, maxBid);
+    final activeStart = active
+        ? (live!.activeStartPage ?? live.startPage)
+        : _newStartFor(live);
+    final activeEnd = active
+        ? (live!.activeEndPage ?? activeStart + live.activePages - 1)
+        : activeStart + displayBid - 1;
+    final newEnd = (activeStart + displayBid - 1).clamp(1, 604);
+    final oldActive = live?.activePages ?? 0;
+    final delta = active ? displayBid - oldActive : 0;
+
     return _SheetShell(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1563,53 +1757,91 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: ink,
+              color: t.ink,
               fontFamily: AppTheme.fontFamily,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            l10n.bidSheetSub,
+            active
+                ? l10n.bidActiveSummary(
+                    live!.activePages,
+                    activeStart,
+                    activeEnd,
+                  )
+                : completed
+                ? l10n.bidCompletedSummary(live!.counted)
+                : l10n.bidSheetSub,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
-              height: 1.85,
-              color: muted,
+              height: 1.75,
+              color: t.muted,
               fontFamily: AppTheme.fontFamily,
             ),
           ),
-          const SizedBox(height: 18),
+          if (completed && !active) ...<Widget>[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: t.gold.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Icon(LucideIcons.gavel, size: 17, color: t.gold),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      l10n.bidNewSession,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: t.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: isDark ? KhatwaColors.darkSoft : KhatwaColors.lightSoft,
+              color: t.soft.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(22),
             ),
             child: Row(
               children: <Widget>[
                 _BidRoundButton(
                   icon: LucideIcons.minus,
-                  onPressed: () => _setBid(_bid - 1),
+                  enabled: !_busy && displayBid > 1,
+                  onPressed: () =>
+                      _setBid(displayBid - 1, maxBid, active: active),
                 ),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       TweenAnimationBuilder<double>(
-                        key: ValueKey<int>(_bid),
+                        key: ValueKey<int>(displayBid),
                         tween: Tween<double>(begin: 0, end: 1),
-                        duration: const Duration(milliseconds: 250),
+                        duration: const Duration(milliseconds: 220),
                         curve: Curves.easeOut,
-                        builder: (context, t, child) => Transform.scale(
-                          scale: 0.85 + 0.15 * t,
+                        builder: (context, value, child) => Transform.scale(
+                          scale: 0.88 + 0.12 * value,
                           child: child,
                         ),
                         child: Text(
-                          '$_bid',
+                          '$displayBid',
                           style: TextStyle(
                             fontSize: 44,
                             fontWeight: FontWeight.w700,
-                            color: ink,
+                            color: t.ink,
                             fontFamily: AppTheme.fontFamily,
                           ),
                         ),
@@ -1618,7 +1850,7 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
                         l10n.extraPagesLabel,
                         style: TextStyle(
                           fontSize: 13,
-                          color: muted,
+                          color: t.muted,
                           fontFamily: AppTheme.fontFamily,
                         ),
                       ),
@@ -1627,33 +1859,124 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
                 ),
                 _BidRoundButton(
                   icon: LucideIcons.plus,
-                  onPressed: () => _setBid(_bid + 1),
+                  enabled: !_busy && displayBid < maxBid,
+                  onPressed: () =>
+                      _setBid(displayBid + 1, maxBid, active: active),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          RichText(
-            textAlign: TextAlign.center,
-            text: TextSpan(
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.9,
-                color: muted,
-                fontFamily: AppTheme.fontFamily,
-              ),
-              children: <TextSpan>[
-                TextSpan(text: '${l10n.bidSummaryReadTo} '),
-                TextSpan(
-                  text: '$readTo',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: gold),
-                ),
-                const TextSpan(text: ' · '),
-                TextSpan(text: '${l10n.bidSummaryStartFrom} '),
-                TextSpan(
-                  text: '$startFrom',
-                  style: TextStyle(fontWeight: FontWeight.w800, color: gold),
-                ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: t.card,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: t.line),
+            ),
+            child: Column(
+              children: <Widget>[
+                if (active) ...<Widget>[
+                  if (delta != 0) ...<Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          l10n.bidCurrent(oldActive),
+                          style: TextStyle(
+                            fontFamily: AppTheme.fontFamily,
+                            fontSize: 12.5,
+                            color: t.muted,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Icon(LucideIcons.arrowLeft, size: 14, color: t.muted),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            l10n.bidAfter(displayBid),
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: t.pri,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      delta > 0
+                          ? l10n.bidDeltaIncrease(delta)
+                          : l10n.bidDeltaDecrease(-delta),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: delta > 0 ? t.pri : t.gold,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      l10n.bidRangeFromTo(
+                        activeStart,
+                        (activeStart + displayBid - 1).clamp(1, 604),
+                      ),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: t.ink,
+                      ),
+                    ),
+                  ] else
+                    Text(
+                      l10n.bidRangeFromTo(activeStart, activeEnd),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: t.ink,
+                      ),
+                    ),
+                ] else ...<Widget>[
+                  Text(
+                    l10n.bidRangeFromTo(activeStart, newEnd),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: t.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  RichText(
+                    textAlign: TextAlign.center,
+                    text: TextSpan(
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.7,
+                        color: t.muted,
+                        fontFamily: AppTheme.fontFamily,
+                      ),
+                      children: <TextSpan>[
+                        TextSpan(text: '${l10n.bidSummaryStartFrom} '),
+                        TextSpan(
+                          text: '${(newEnd + 1).clamp(1, 604)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: t.gold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1666,49 +1989,68 @@ class _BidSheetState extends ConsumerState<_BidSheet> {
                 fontSize: 13,
                 height: 1.7,
                 fontWeight: FontWeight.w700,
-                color: isDark
-                    ? const Color(0xFFFCA5A5)
-                    : const Color(0xFFB91C1C),
+                color: t.danger,
                 fontFamily: AppTheme.fontFamily,
               ),
             ),
           ],
-          if (widget.myBid != null) ...<Widget>[
-            const SizedBox(height: 4),
-            KhatwaGoldButton(
+          if (active) ...<Widget>[
+            const SizedBox(height: 10),
+            KhatwaButton(
+              key: const ValueKey('bid-read-now'),
               label: l10n.readNow,
               icon: LucideIcons.bookOpen,
-              onPressed: () {
-                final bid = widget.myBid!;
-                Navigator.of(context).pop();
-                unawaited(
-                  openMushafReader(context, initialPage: bid.startPage),
-                );
-              },
+              kind: KhatwaButtonKind.soft,
+              expand: true,
+              height: 44,
+              onPressed: _busy
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      unawaited(
+                        openMushafReader(context, initialPage: activeStart),
+                      );
+                    },
             ),
-          ],
-          if ((widget.myBid?.pending ?? 0) > 0) ...<Widget>[
-            const SizedBox(height: 4),
-            TextButton(
-              onPressed: _busy ? null : () => unawaited(_cancel()),
-              child: Text(
-                l10n.bidCancel,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: muted,
-                  fontFamily: AppTheme.fontFamily,
-                ),
+            if (widget.today.finished) ...<Widget>[
+              const SizedBox(height: 8),
+              KhatwaGoldButton(
+                key: const ValueKey('bid-finish'),
+                label: l10n.finishBidNow,
+                busy: _busy && _busyAction == 'finish',
+                busyLabel: l10n.bidFinishing,
+                height: 46,
+                onPressed: _busy ? null : () => unawaited(_finish(live)),
               ),
+            ],
+            const SizedBox(height: 6),
+            KhatwaButton(
+              key: const ValueKey('bid-cancel'),
+              label: l10n.bidCancel,
+              kind: KhatwaButtonKind.ghost,
+              expand: true,
+              height: 44,
+              busy: _busy && _busyAction == 'cancel',
+              busyLabel: l10n.bidCancelling,
+              onPressed: _busy ? null : () => unawaited(_cancel(live)),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           KhatwaGoldButton(
-            height: 56,
-            label: l10n.bidConfirmLabel(_bid),
-            busy: _busy,
+            key: const ValueKey('bid-confirm'),
+            height: 54,
+            label: active
+                ? displayBid == oldActive
+                      ? l10n.bidNoChange
+                      : displayBid > oldActive
+                      ? l10n.bidIncreaseTo(displayBid)
+                      : l10n.bidDecreaseTo(displayBid)
+                : l10n.bidConfirmLabel(displayBid),
+            busy: _busy && _busyAction == 'confirm',
             busyLabel: l10n.bidPlacingBusy,
-            onPressed: () => unawaited(_submit()),
+            onPressed: _busy || (active && displayBid == oldActive)
+                ? null
+                : () => unawaited(_submit(live, displayBid, maxBid)),
           ),
         ],
       ),
@@ -1726,8 +2068,7 @@ Future<void> showKhatwaBidSheet({
   required BuildContext context,
   required TodayWirdView today,
   required String assignmentId,
-  required ({String id, int pages, int counted, int pending, int startPage})?
-  myBid,
+  required MyBidView? myBid,
   required ValueChanged<int> onPlaced,
 }) {
   return showKhatwaModalBottomSheet<void>(
@@ -1748,10 +2089,15 @@ Future<void> showKhatwaBidSheet({
 /// Bid stepper round button: 54px circle, card bg + line border,
 /// pri icon 24.
 class _BidRoundButton extends StatelessWidget {
-  const _BidRoundButton({required this.icon, required this.onPressed});
+  const _BidRoundButton({
+    required this.icon,
+    required this.onPressed,
+    this.enabled = true,
+  });
 
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -1759,17 +2105,20 @@ class _BidRoundButton extends StatelessWidget {
     final cardColor = isDark ? KhatwaColors.darkCard : Colors.white;
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final pri = isDark ? KhatwaColors.emeraldDark : KhatwaColors.emerald;
-    return Material(
-      color: cardColor,
-      shape: CircleBorder(side: BorderSide(color: line)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: 54,
-          height: 54,
-          child: Icon(icon, size: 24, color: pri),
+    return Opacity(
+      opacity: enabled && onPressed != null ? 1 : 0.38,
+      child: Material(
+        color: cardColor,
+        shape: CircleBorder(side: BorderSide(color: line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onPressed : null,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 54,
+            height: 54,
+            child: Icon(icon, size: 24, color: pri),
+          ),
         ),
       ),
     );
@@ -1785,6 +2134,7 @@ class _BidRoundButton extends StatelessWidget {
 class _WirdCard extends StatelessWidget {
   const _WirdCard({
     required this.today,
+    required this.savedOffline,
     required this.finished,
     required this.undoing,
     required this.finishKey,
@@ -1797,6 +2147,9 @@ class _WirdCard extends StatelessWidget {
   });
 
   final TodayWirdView today;
+
+  /// Confirmed offline: show the single centred saved-data marker.
+  final bool savedOffline;
   final bool finished;
 
   /// The done box is playing its undo-out animation.
@@ -1870,6 +2223,10 @@ class _WirdCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  if (savedOffline) ...<Widget>[
+                    const OfflineSavedLabel(),
+                    const SizedBox(height: 4),
+                  ],
                   if (portion != null)
                     Text(
                       switch (portion) {
@@ -2376,11 +2733,13 @@ class _TodayAdhkarCard extends StatefulWidget {
     required this.controller,
     required this.progress,
     required this.onOpen,
+    this.stats,
   });
 
   final PrayerController controller;
   final AdhkarProgressService progress;
-  final ValueChanged<AdhkarCardState> onOpen;
+  final AdhkarStats? stats;
+  final ValueChanged<AdhkarCardSlot> onOpen;
 
   @override
   State<_TodayAdhkarCard> createState() => _TodayAdhkarCardState();
@@ -2389,6 +2748,10 @@ class _TodayAdhkarCard extends StatefulWidget {
 class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     with WidgetsBindingObserver {
   String? _signature;
+  String? _lastKey;
+  bool? _lastDone;
+  String? _celebratingKey;
+  Timer? _celebrateTimer;
 
   @override
   void initState() {
@@ -2397,10 +2760,14 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     widget.controller.addListener(_onChanged);
     widget.progress.addListener(_onChanged);
     _signature = _readSignature();
+    final now = DateTime.now();
+    final slot = _slotFor(widget.controller.now);
+    _lastKey = slot.progressKey;
+    _lastDone = _done(slot.progressKey, now);
   }
 
   @override
-  void didUpdateWidget(_TodayAdhkarCard oldWidget) {
+  void didUpdateWidget(covariant _TodayAdhkarCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onChanged);
@@ -2410,10 +2777,16 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
       oldWidget.progress.removeListener(_onChanged);
       widget.progress.addListener(_onChanged);
     }
+    if (oldWidget.stats != widget.stats) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onChanged();
+      });
+    }
   }
 
   @override
   void dispose() {
+    _celebrateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onChanged);
     widget.progress.removeListener(_onChanged);
@@ -2445,52 +2818,136 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     if (mounted) setState(() {});
   }
 
-  AdhkarCardState _stateFor(PrayerController c) {
-    final today = c.today;
-    return adhkarCardStateFor(
-      now: c.now,
+  bool _serverCompleted(String key) {
+    final stats = widget.stats;
+    if (stats == null) return false;
+    return switch (key) {
+      'waking' => stats.wakingToday,
+      'morning' => stats.morningToday,
+      'evening' => stats.eveningToday,
+      'sleep' => stats.sleepToday,
+      'after_prayer:fajr' => stats.afterPrayerFajrToday,
+      'after_prayer:dhuhr' => stats.afterPrayerDhuhrToday,
+      'after_prayer:asr' => stats.afterPrayerAsrToday,
+      'after_prayer:maghrib' => stats.afterPrayerMaghribToday,
+      'after_prayer:isha' => stats.afterPrayerIshaToday,
+      _ => false,
+    };
+  }
+
+  bool _done(String key, DateTime instant) {
+    return widget.progress.progressFor(instant, key).isCompleted ||
+        _serverCompleted(key);
+  }
+
+  AdhkarCardSlot _slotFor(DateTime now) {
+    final today = widget.controller.today;
+    return adhkarCardSlotFor(
+      now: now,
       fajr: today[Prayer.fajr],
+      sunrise: today[Prayer.sunrise],
+      dhuhr: today[Prayer.dhuhr],
       asr: today[Prayer.asr],
+      maghrib: today[Prayer.maghrib],
+      isha: today[Prayer.isha],
+      isCompleted: (key) => _done(key, DateTime.now()),
     );
   }
 
-  String _categoryKey(AdhkarCardState state) => switch (state) {
-    AdhkarCardState.morning => 'morning',
-    AdhkarCardState.evening => 'evening',
-    AdhkarCardState.sleep => 'sleep',
+  AdhkarCardSlot _slotForKey(String key) {
+    if (key.startsWith('after_prayer:')) {
+      return AdhkarCardSlot(
+        state: AdhkarCardState.afterPrayer,
+        progressKey: key,
+        prayerKey: key.substring('after_prayer:'.length),
+      );
+    }
+    final state = switch (key) {
+      'waking' => AdhkarCardState.waking,
+      'evening' => AdhkarCardState.evening,
+      'sleep' => AdhkarCardState.sleep,
+      _ => AdhkarCardState.morning,
+    };
+    return AdhkarCardSlot(state: state, progressKey: key);
+  }
+
+  int _canonicalTotal(AdhkarCardState state) => switch (state) {
+    AdhkarCardState.waking => 3,
+    AdhkarCardState.morning => 29,
+    AdhkarCardState.evening => 30,
+    AdhkarCardState.sleep => 15,
+    AdhkarCardState.afterPrayer => 13,
   };
 
   String _readSignature() {
-    final c = widget.controller;
-    final state = _stateFor(c);
-    final progress = widget.progress.progressFor(c.now, _categoryKey(state));
-    return '${state.name}|${c.now.year}-${c.now.month}-${c.now.day}|'
+    final nowWall = widget.controller.now;
+    final now = DateTime.now();
+    var slot = _slotFor(nowWall);
+    if (_celebratingKey != null) slot = _slotForKey(_celebratingKey!);
+    final progress = widget.progress.progressFor(now, slot.progressKey);
+    final serverDone = _serverCompleted(slot.progressKey);
+    return '${slot.progressKey}|${DamascusTime.dayKey(now)}|'
         '${progress.completedCount}|${progress.totalCount}|'
-        '${progress.isCompleted}';
+        '${progress.isCompleted}|$serverDone|${_celebratingKey ?? ''}';
   }
 
   void _onChanged() {
     if (!mounted) return;
-    final next = _readSignature();
-    if (next == _signature) return;
-    setState(() => _signature = next);
+    final now = DateTime.now();
+    final slot = _slotFor(widget.controller.now);
+    final done = _done(slot.progressKey, now);
+    if (_celebratingKey == null &&
+        _lastKey == slot.progressKey &&
+        _lastDone == false &&
+        done) {
+      _celebratingKey = slot.progressKey;
+      _celebrateTimer?.cancel();
+      _celebrateTimer = Timer(const Duration(milliseconds: 2200), () {
+        if (!mounted) return;
+        final next = _slotFor(widget.controller.now);
+        setState(() {
+          _celebratingKey = null;
+          _lastKey = next.progressKey;
+          _lastDone = _done(next.progressKey, DateTime.now());
+          _signature = _readSignature();
+        });
+      });
+    }
+    _lastKey = slot.progressKey;
+    _lastDone = done;
+    final nextSignature = _readSignature();
+    if (nextSignature == _signature) return;
+    setState(() => _signature = nextSignature);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final state = _stateFor(c);
-    final progress = widget.progress.progressFor(c.now, _categoryKey(state));
+    final nowWall = c.now;
+    final now = DateTime.now();
+    var slot = _slotFor(nowWall);
+    if (_celebratingKey != null) slot = _slotForKey(_celebratingKey!);
+    final progress = widget.progress.progressFor(now, slot.progressKey);
+    final serverDone = _serverCompleted(slot.progressKey);
+    final total = progress.totalCount > 0
+        ? progress.totalCount
+        : _canonicalTotal(slot.state);
+    final done = serverDone && !progress.isCompleted
+        ? total
+        : progress.completedCount;
     _signature = _readSignature();
     return AdhkarTodayCard(
-      state: state,
-      now: c.now,
+      state: slot.state,
+      now: nowWall,
       fajr: c.today[Prayer.fajr],
       asr: c.today[Prayer.asr],
-      completedCount: progress.completedCount,
-      totalCount: progress.totalCount,
-      isCompleted: progress.isCompleted,
-      onTap: widget.onOpen,
+      completedCount: done,
+      totalCount: total,
+      isCompleted: progress.isCompleted || serverDone,
+      afterPrayerName: slot.prayerKey == null
+          ? null
+          : kAdhkarPrayerNames[slot.prayerKey],
+      onTap: (_) => widget.onOpen(slot),
     );
   }
 }

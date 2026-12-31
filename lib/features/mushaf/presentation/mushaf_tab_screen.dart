@@ -91,11 +91,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
 
   Future<void> _openPage(int page) async {
     // This tab always names the page it means — a surah, a juz, a search hit,
-    // or the continue card (which passes the saved page itself) — so the
-    // reader opens exactly there instead of resuming.
+    // the continue card (browsing page) or آخر قراءة (counted page) — so the
+    // reader opens exactly there instead of resuming. It updates browsing only;
+    // the computed reading position moves only after a 25-second dwell.
     await openMushafReader(context, initialPage: page, resumeFromSaved: false);
-    // The reader persisted the last page through its notifier — refresh
-    // the hero ("تابع من حيث وقفت") on return.
     if (mounted) setState(() {});
   }
 
@@ -260,9 +259,14 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     // What the one field was asked for, resolved once: a reference the tab can
     // go straight to, or text (the āyah list), or a surah (the list itself).
     final reference = _referenceCard(l10n);
-    // The page the reader last stored, or page 1 (سورة الفاتحة) until the
-    // user has read anything here — a real start, never an invented page.
-    final currentPage = ref.watch(mushafReadingPositionProvider) ?? 1;
+    // «تابع من حيث وقفت» follows the local browsing position (last page the
+    // member flipped to/stopped on), while «آخر قراءة» and the go-to sheet keep
+    // the computed counted reading position. Either falls back to the other,
+    // then to page 1 — never an invented page.
+    final browsingPage = ref.watch(mushafBrowsingPositionProvider);
+    final readingPage = ref.watch(mushafReadingPositionProvider);
+    final currentPage = browsingPage ?? readingPage ?? 1;
+    final lastReadingPage = readingPage ?? browsingPage ?? 1;
     final currentJuz = _juzOfPage(currentPage);
     final currentSurah = _surahForPage(currentPage);
     return Scaffold(
@@ -356,7 +360,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
                                     unawaited(_openAyahLocation(location)),
                               ),
                             ),
-                            onLastReading: () => _openPage(currentPage),
+                            onLastReading: () => _openPage(lastReadingPage),
                             onSpecificPage: _showGoToSheet,
                           ),
                         ),
@@ -498,7 +502,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
 
   Future<void> _showGoToSheet() => showMushafGoToPageSheet(
     context,
-    currentPage: ref.read(mushafReadingPositionProvider) ?? 1,
+    currentPage:
+        ref.read(mushafBrowsingPositionProvider) ??
+        ref.read(mushafReadingPositionProvider) ??
+        1,
     onGoTo: (page) => unawaited(_openPage(page)),
   );
 }

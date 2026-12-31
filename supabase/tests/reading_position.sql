@@ -33,6 +33,7 @@ declare
   at_out timestamptz;
   stored_at timestamptz;
   rows_out integer;
+  scope_out text;
   -- The suite is one transaction, so `now()` is a single moment: every write
   -- below carries an explicit, strictly increasing moment in the recent past.
   base timestamptz := now() - interval '20 minutes';
@@ -60,12 +61,13 @@ begin
   perform set_config('request.jwt.claims',
                      json_build_object('sub', ua)::text, true);
   execute 'set local role authenticated';
-  select s.page, s.updated_at into page_out, at_out
-  from public.set_reading_position(10, base) s;
+  select s.page, s.updated_at, s.scope into page_out, at_out, scope_out
+  from public.set_reading_position(10, base, 'assignment-a') s;
   execute 'reset role';
   insert into t_check (name, ok, detail)
-  values ('a navigation is saved and answered',
-          page_out = 10, 'page=' || page_out);
+  values ('a counted read page is saved with its scope and answered',
+          page_out = 10 and scope_out = 'assignment-a',
+          format('page=%s scope=%s', page_out, scope_out));
 
   select r.page into page_out
     from public.my_reading_position() r;
@@ -149,11 +151,13 @@ begin
   select s.page into page_out from public.set_reading_position(
     300, now() + interval '1 day') s;
   execute 'reset role';
-  select r.updated_at into stored_at from public.my_reading_position() r;
+  select r.updated_at, r.scope into stored_at, scope_out
+    from public.my_reading_position() r;
   insert into t_check (name, ok, detail)
-  values ('a fast clock is capped at the server''s now',
-          stored_at <= now() and page_out = 300,
-          format('stored_at=%s page=%s', stored_at, page_out));
+  values ('a fast clock is capped at the server''s now, scope preserved',
+          stored_at <= now() and page_out = 300 and scope_out = 'assignment-a',
+          format('stored_at=%s page=%s scope=%s',
+                 stored_at, page_out, scope_out));
 
   insert into t_check (name, ok, detail)
   values ('the table is not client-readable, and the RPCs are the way in',
@@ -161,12 +165,12 @@ begin
                                   'SELECT')
           and has_function_privilege(
                 'authenticated',
-                'public.set_reading_position(integer, timestamptz)',
+                'public.set_reading_position(integer, timestamptz, text)',
                 'EXECUTE'
               )
           and not has_function_privilege(
                 'anon',
-                'public.set_reading_position(integer, timestamptz)',
+                'public.set_reading_position(integer, timestamptz, text)',
                 'EXECUTE'
               ),
           'table hidden, RPC granted to authenticated only');

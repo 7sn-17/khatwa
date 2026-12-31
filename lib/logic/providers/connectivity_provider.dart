@@ -18,13 +18,26 @@ part 'connectivity_provider.g.dart';
 ///
 /// The state is `null` until the first probe: unknown is not offline, and the
 /// app never claims offline from a guess.
-@riverpod
+@Riverpod(keepAlive: true)
 class Connectivity extends _$Connectivity {
   /// How long one probe may take before the answer is "no".
   static const Duration probeTimeout = Duration(seconds: 4);
 
   @override
   bool? build() => null;
+
+  /// Called when an action failed with a connection error: that is confirmed
+  /// evidence of being offline, even before the next periodic probe.
+  void markOffline() {
+    state = false;
+  }
+
+  /// Called after any successful server read/write while the device was
+  /// marked offline: the connection is back, so the saved-data marker can go
+  /// immediately and the retry timer can stop.
+  void markOnline() {
+    if (state == false) state = true;
+  }
 
   /// Probes once and stores the answer.
   ///

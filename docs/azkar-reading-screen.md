@@ -171,10 +171,31 @@ When an item reaches its required count, the screen calls
 `AdhkarProgressService.recordItemCompleted` with the category, item id, repeat,
 category total, first-tap time and completion time. Production wires that to
 `ReadingActivitySync`, which calls `record_adhkar_item` and queues offline
-events (within 48h; idempotent; `too_fast`/`too_old` dropped). Widget tests
-still pass an `AdhkarProgressService` with no sink, so local progress behaves
-exactly as before. The server derives half/full category state and awards
-morning/evening/sleep-or-prayer points on the next day recompute.
+events (within 7 days; idempotent; `too_fast`/`too_old` dropped). The human
+speed floor is **50 ms per repeat** (was 250 ms): legitimate fast 3/10/100-tap
+dhikr is accepted, while impossible bursts are still refused. Local progress is
+keyed by the **Damascus day** (not the device timezone) and the same completion
+state feeds the Today card, consistency card and points. `my_adhkar_stats`
+reports today flags (and per-prayer after-prayer completion flags) so local
+optimistic completion is merged without double counting. A completed dhikr is
+final for the day: tapping it again is a complete no-op (no reset, no haptic).
+
+**After-prayer adhkar — five prayers:** the reading screen for `after_prayer`
+uses a per-prayer local key `after_prayer:fajr|dhuhr|asr|maghrib|isha` and sends
+server item ids `<prayer>:<item id>`; the server credits **one point per
+completed prayer set, max 5/day** (idempotent per prayer/item; repeating or
+resyncing one prayer cannot pay twice). `adhkar` points cap is now 30/day
+(morning 10 + evening 10 + sleep 5 + after-prayer 5); the ranking help text
+shows it. `record_adhkar_item` recomputes on each completed prayer set.
+
+**Today card schedule:** waking Fajr–09:00; morning from 09:00 (also fills as
+secondary immediately after Fajr after-prayer is completed before sunrise);
+evening from 18:00; sleep after Isha's after-prayer window until Fajr;
+after-prayer windows: Fajr→sunrise, other prayers adhan→+60 min (priority over
+waking/sleep/morning/evening). Completing a shown group shows its completed
+look briefly (~2.2 s), then advances to the next priority; expired incomplete
+windows fall back to secondary without locking the group out of عُدّة, and its
+point is still earned if completed that day.
 
 
 ## 2026-12-27 — Athkari font default + many free dhikr fonts

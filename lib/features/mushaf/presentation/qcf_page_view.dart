@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
@@ -8,15 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
-import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
+import 'package:khatwa/features/mushaf/presentation/qcf_page_render.dart';
 import 'package:khatwa/features/mushaf/presentation/share_ayah_card.dart';
-import 'package:khatwa/features/mushaf/presentation/surah_header_band.dart';
 import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
@@ -26,9 +24,16 @@ import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// The cream of the printed page and the ink on it (light / dark).
-const Color _ink = Color(0xFF14110B);
-const Color _inkDark = Color(0xFFF3EEE2);
+export 'package:khatwa/features/mushaf/presentation/qcf_page_render.dart'
+    show
+        QcfPageImages,
+        QcfPageRender,
+        QcfPageRenderCache,
+        QcfPageRenderKey,
+        prepareQcfPageRender,
+        qcfScriptSize,
+        renderQcfPage,
+        warmQcfPagePicture;
 
 /// A request to open a page with one ayah already selected.
 ///
@@ -64,8 +69,9 @@ class QcfSeed {
 ///   answers at once.
 /// * **two taps on the page's paper** (no word under the finger) — the reader's
 ///   fit ↔ zoomed toggle.
-/// * **a drag that starts on a handle** moves that handle; every other drag is
-///   left to the zoomable viewer and the pager above.
+/// * **a drag that starts on a handle** moves that handle; every other
+///   one-finger drag belongs to the native PageView pager, while two-finger
+///   pinch/pan is handled by the separate zoom layer above it.
 class QcfPageView extends ConsumerStatefulWidget {
   /// Creates a page view for [page] (1..604).
   const QcfPageView({
@@ -79,6 +85,8 @@ class QcfPageView extends ConsumerStatefulWidget {
     this.seed,
     this.cursor,
     this.captureKey,
+    this.renderCache,
+    this.dragging,
     super.key,
   });
 
@@ -98,32 +106,26 @@ class QcfPageView extends ConsumerStatefulWidget {
   final VoidCallback onToggleZoom;
 
   /// An ayah has just been selected by a tap.
-  ///
-  /// The reader uses it to take its own chrome out of the way, so the bar the
-  /// selection raises is never tucked under the top bar.
   final VoidCallback onSelect;
 
   /// The member asked to hear the given locations, starting at the first.
   final ValueChanged<List<String>> onListen;
 
   /// What is being recited right now, if anything.
-  ///
-  /// A listenable rather than a value: the cursor moves with every word, and a
-  /// page that rebuilt for each one would rebuild eighty text runs five times a
-  /// second. Only the wash listens to it.
   final ValueListenable<RecitationCursor?>? cursor;
 
   /// An ayah to select as soon as this page is ready, e.g. a search hit.
-  ///
-  /// Only the page that actually prints it acts on it, so a caller can hand the
-  /// same location to every page.
   final QcfSeed? seed;
 
   /// The boundary the reader captures when it shares this page.
-  ///
-  /// Only the page on screen is given one, so "share this page" always means
-  /// the page the member is looking at.
   final GlobalKey? captureKey;
+
+  /// The reader's prepared-page cache. Standalone uses own cache.
+  final QcfPageRenderCache? renderCache;
+
+  /// True while the member is turning pages; no build/font/render work starts
+  /// during that window.
+  final ValueListenable<bool>? dragging;
 
   @override
   ConsumerState<QcfPageView> createState() => _QcfPageViewState();
@@ -133,44 +135,78 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
   Future<_PageReady>? _future;
   Timer? _slowTimer;
   bool _slow = false;
+  bool _pendingBegin = false;
+  bool _renderDeferred = false;
+  QcfPageRenderKey? _pendingRenderKey;
+  int _renderGeneration = 0;
+  QcfPageRenderCache? _ownedCache;
 
   /// The recitation's word offset: how many words of the ayah being recited are
-  /// printed on an earlier page. Zero for the vast majority; non-zero for the
-  /// few ayahs the mushaf splits across two pages, where the page's first word
-  /// is not the ayah's first word.
+  /// printed on an earlier page.
   int _wordOffset = 0;
   String? _offsetFor;
+
+  QcfPageRenderCache get _cache =>
+      widget.renderCache ?? (_ownedCache ??= QcfPageRenderCache());
+
+  bool get _dragging => widget.dragging?.value ?? false;
 
   @override
   void initState() {
     super.initState();
+    widget.dragging?.addListener(_onDraggingChanged);
+    unawaited(QcfPageImages.load());
     _begin();
     widget.cursor?.addListener(_onCursor);
     _onCursor();
   }
 
   @override
-  void didUpdateWidget(covariant QcfPageView old) {
-    super.didUpdateWidget(old);
-    if (old.page != widget.page) {
+  void didUpdateWidget(covariant QcfPageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page) {
+      _renderGeneration++;
+      _pendingRenderKey = null;
+      _renderDeferred = false;
+      _pendingBegin = false;
       _begin();
       _offsetFor = null;
       _wordOffset = 0;
       _onCursor();
     }
-    if (old.cursor != widget.cursor) {
-      old.cursor?.removeListener(_onCursor);
+    if (oldWidget.cursor != widget.cursor) {
+      oldWidget.cursor?.removeListener(_onCursor);
       widget.cursor?.addListener(_onCursor);
       _offsetFor = null;
       _onCursor();
+    }
+    if (oldWidget.dragging != widget.dragging) {
+      oldWidget.dragging?.removeListener(_onDraggingChanged);
+      widget.dragging?.addListener(_onDraggingChanged);
     }
   }
 
   @override
   void dispose() {
+    widget.dragging?.removeListener(_onDraggingChanged);
     widget.cursor?.removeListener(_onCursor);
     _slowTimer?.cancel();
+    _ownedCache?.close();
     super.dispose();
+  }
+
+  void _onDraggingChanged() {
+    if (_dragging) return;
+    if (_pendingBegin) {
+      _pendingBegin = false;
+      _begin();
+      if (mounted) setState(() {});
+    }
+    if (_renderDeferred) {
+      _renderDeferred = false;
+      _pendingRenderKey = null;
+      if (mounted) setState(() {});
+    }
   }
 
   /// The recitation moved to another ayah: work out where its words sit on this
@@ -199,16 +235,20 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
 
   void _begin() {
     _slowTimer?.cancel();
+    _slowTimer = null;
     _slow = false;
+    if (_dragging) {
+      _pendingBegin = true;
+      _future = null;
+      return;
+    }
+    _pendingBegin = false;
     final runtime = ref.read(qcfRuntimeProvider).value;
     if (runtime == null) {
       _future = null;
       return;
     }
     final page = widget.page;
-    // A page whose pack entry and font are already in memory needs no sweep
-    // hint or loading timer: it paints in this frame. Re-hinting every cached
-    // page on every build put the downloader queue on the gesture path.
     if (runtime.data.pageIfLoaded(page) != null &&
         runtime.fonts.isLoaded(page)) {
       _future = null;
@@ -238,6 +278,121 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
     return _PageReady(data, loaded);
   }
 
+  void _scheduleRender({
+    required QcfPageRenderKey key,
+    required QcfPage page,
+    required ReaderTheme theme,
+    required EdgeInsets viewPadding,
+    required AppLocalizations l10n,
+  }) {
+    if (_pendingRenderKey == key) {
+      if (_dragging) _renderDeferred = true;
+      return;
+    }
+    _pendingRenderKey = key;
+    _renderDeferred = false;
+    if (_dragging) {
+      _renderDeferred = true;
+      return;
+    }
+    final generation = ++_renderGeneration;
+    unawaited(
+      _prepareRender(
+        key: key,
+        page: page,
+        theme: theme,
+        viewPadding: viewPadding,
+        l10n: l10n,
+        generation: generation,
+      ),
+    );
+  }
+
+  Future<void> _prepareRender({
+    required QcfPageRenderKey key,
+    required QcfPage page,
+    required ReaderTheme theme,
+    required EdgeInsets viewPadding,
+    required AppLocalizations l10n,
+    required int generation,
+  }) async {
+    try {
+      final render = await _cache.prepare(
+        key,
+        () => prepareQcfPageRender(
+          key: key,
+          page: page,
+          theme: theme,
+          viewPadding: viewPadding,
+          l10n: l10n,
+          isCancelled: () =>
+              !mounted || generation != _renderGeneration || _dragging,
+        ),
+      );
+      if (!mounted || generation != _renderGeneration) return;
+      if (render == null) {
+        _renderDeferred = true;
+        return;
+      }
+      if (mounted) setState(() {});
+    } on Object {
+      // Leave the loading state; a later page/theme change retries.
+    }
+  }
+
+  Widget _ready(
+    BuildContext context,
+    QcfPage page,
+    ReaderTheme theme,
+    Set<String> bookmarked,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final localeName = Localizations.localeOf(context).toString();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        final viewPadding = MediaQuery.viewPaddingOf(context);
+        final key = QcfPageRenderKey(
+          page: widget.page,
+          themeId: theme.id,
+          width: size.width,
+          height: size.height,
+          safeTop: viewPadding.top,
+          safeBottom: viewPadding.bottom,
+          localeName: localeName,
+        );
+        final render = _cache.get(key);
+        if (render != null) {
+          return QcfPageBody(
+            page: page,
+            render: render,
+            theme: theme,
+            transform: widget.transform,
+            onSingleTap: widget.onSingleTap,
+            onToggleZoom: widget.onToggleZoom,
+            onSelect: widget.onSelect,
+            onListen: widget.onListen,
+            cursor: widget.cursor,
+            wordOffset: _wordOffset,
+            seed: widget.seed,
+            captureKey: widget.captureKey,
+            bookmarkedAyahs: bookmarked,
+            onToggleBookmark: (locations) =>
+                unawaited(_toggleBookmark(locations)),
+          );
+        }
+        _scheduleRender(
+          key: key,
+          page: page,
+          theme: theme,
+          viewPadding: viewPadding,
+          l10n: l10n,
+        );
+        return _QcfPageLoading(slow: _slow, theme: theme);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final runtime = ref.watch(qcfRuntimeProvider).value;
@@ -250,29 +405,9 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
       return _QcfPageLoading(slow: false, theme: theme);
     }
     if (_future == null) _begin();
-    Widget body(QcfPage page) => QcfPageBody(
-      page: page,
-      theme: theme,
-      transform: widget.transform,
-      onSingleTap: widget.onSingleTap,
-      onToggleZoom: widget.onToggleZoom,
-      onSelect: widget.onSelect,
-      onListen: widget.onListen,
-      cursor: widget.cursor,
-      wordOffset: _wordOffset,
-      seed: widget.seed,
-      captureKey: widget.captureKey,
-      bookmarkedAyahs: bookmarked,
-      onToggleBookmark: (locations) => unawaited(_toggleBookmark(locations)),
-    );
-    // A page whose pack entry and font are already in memory — every
-    // neighbour the reader has warmed — draws in this very frame. Routing it
-    // through the future anyway cost a loading frame and a second full build
-    // of the page, and for the page entering the pager's cache that second
-    // build landed in the middle of the member's swipe.
     final cached = runtime.data.pageIfLoaded(widget.page);
     if (cached != null && runtime.fonts.isLoaded(widget.page)) {
-      return body(cached);
+      return _ready(context, cached, theme, bookmarked);
     }
     return FutureBuilder<_PageReady>(
       future: _future,
@@ -281,7 +416,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
         if (ready == null || !ready.fontLoaded) {
           return _QcfPageLoading(slow: _slow, theme: theme);
         }
-        return body(ready.page);
+        return _ready(context, ready.page, theme, bookmarked);
       },
     );
   }
@@ -373,6 +508,7 @@ class QcfPageBody extends StatefulWidget {
     required this.onListen,
     required this.bookmarkedAyahs,
     required this.onToggleBookmark,
+    this.render,
     this.cursor,
     this.wordOffset = 0,
     this.seed,
@@ -383,6 +519,10 @@ class QcfPageBody extends StatefulWidget {
 
   /// The page's lines, from the bundled pack.
   final QcfPage page;
+
+  /// The prepared single drawing and measured word rectangles. When null
+  /// (standalone page tests) the body prepares a synchronous fallback.
+  final QcfPageRender? render;
 
   /// The reader-only theme; null follows the app's brightness.
   final ReaderTheme? theme;
@@ -421,10 +561,11 @@ class QcfPageBody extends StatefulWidget {
   final ValueChanged<List<String>> onToggleBookmark;
 
   @override
-  State<QcfPageBody> createState() => _QcfPageBodyState();
+  State<QcfPageBody> createState() => QcfPageBodyState();
 }
 
-class _QcfPageBodyState extends State<QcfPageBody> {
+/// Public so selection tests can read the prepared word rectangles.
+class QcfPageBodyState extends State<QcfPageBody> {
   /// A rough height of the floating bar, used to choose above or below before
   /// the bar has been laid out (it is a constant in practice).
   static const double _barGuess = 54;
@@ -434,48 +575,41 @@ class _QcfPageBodyState extends State<QcfPageBody> {
 
   final GlobalKey _stackKey = GlobalKey();
 
-  /// One key per drawn word, in reading order.
-  List<GlobalKey> _keys = <GlobalKey>[];
+  /// The prepared drawing currently bound to this body.
+  QcfPageRender? _render;
+  QcfPageRender? _localRender;
+  QcfPageRender? _widgetRender;
 
-  /// The ayah each drawn word belongs to, parallel to [_keys].
+  /// The ayah each drawn word belongs to, parallel to [_rects].
   List<String> _ayahOf = <String>[];
 
-  /// The drawn line each word sits on, parallel to [_keys].
+  /// The drawn line each word sits on, parallel to [_rects].
   List<int> _lineOf = <int>[];
 
-  /// The index of the first word of each printed line.
-  List<int> _lineFirst = <int>[];
-
-  /// Each drawn word's index inside its own ayah, parallel to [_keys]; -1 for
+  /// Each drawn word's index inside its own ayah, parallel to [_rects]; -1 for
   /// the verse-end medallion, which is not a word the voice recites.
   List<int> _wordIndexOf = <int>[];
 
   /// The distinct ayahs drawn on the page, in reading order.
   List<String> _ayahs = <String>[];
 
-  /// Each word's rectangle, in this page's own coordinates, after layout.
+  /// Each word's rectangle, in this page's own coordinates, computed once
+  /// while preparing the page drawing.
   List<Rect> _rects = <Rect>[];
 
-  /// The page size [_rects] was measured at. The rectangles only move when
-  /// the page's own size does, so a rebuild at the same size — the chrome
-  /// toggling, a bookmark landing — must not re-measure a hundred words.
-  Size? _measuredSize;
+  /// The prepared word rectangles, for selection tests.
+  List<Rect> get debugWordRects => _rects;
+
+  /// The prepared page render, for tests.
+  QcfPageRender? get debugRender => _render;
 
   /// The selection, as its own listenable.
-  ///
-  /// A drag changes it on every pointer move, and a page that rebuilt for each
-  /// one would rebuild the eighty text runs it is made of — which is exactly
-  /// what made dragging feel like it was pulling the whole page along. Only the
-  /// overlay listens, so a drag redraws a wash and two handles.
   final ValueNotifier<AyahSelection?> _selectionNotifier =
       ValueNotifier<AyahSelection?>(null);
 
   AyahSelection? get _selection => _selectionNotifier.value;
 
   /// The end of the selection that stays put for the whole gesture.
-  ///
-  /// Taken once, when the drag begins: re-deriving it from the selection being
-  /// changed is what let both ends move at once.
   String? _dragAnchor;
 
   bool _dragging = false;
@@ -484,141 +618,115 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   QcfSeed? _pendingSeed;
 
   /// The previous tap, and the window in which a second one is a double tap.
-  ///
-  /// Done here rather than with `onDoubleTap` on purpose: registering Flutter's
-  /// double-tap recogniser delays **every** single tap by the double-tap
-  /// timeout, and a tap that selects must answer at once. A timer closes the
-  /// window, so the page keeps no notion of "now" of its own.
   Offset? _lastTapAt;
 
   /// Where a tap is waiting out the double-tap window before it answers.
   Offset? _pendingTapAt;
   Timer? _doubleTapTimer;
 
-  /// How close in space two taps are one double tap, and how long they have.
-  /// How long two taps may be apart and still count as one act.
-  ///
-  /// Short on purpose: every single tap waits this out before it answers (the
-  /// chrome, a dismissal), so it is the length of a pause a member notices.
   static const Duration _doubleTapWindow = Duration(milliseconds: 260);
   static const double _doubleTapSlop = 30;
 
   @override
   void initState() {
     super.initState();
-    _index();
     _pendingSeed = widget.seed;
+    final provided = widget.render;
+    if (provided != null) {
+      provided.retain();
+      _widgetRender = provided;
+    }
   }
 
   @override
   void dispose() {
     _doubleTapTimer?.cancel();
     _selectionNotifier.dispose();
+    _widgetRender?.release();
+    _widgetRender = null;
+    _localRender?.release();
+    _localRender = null;
     super.dispose();
   }
 
   @override
-  void didUpdateWidget(covariant QcfPageBody old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.page, widget.page)) {
+  void didUpdateWidget(covariant QcfPageBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.render != widget.render) {
+      _widgetRender?.release();
+      _widgetRender = null;
+      final provided = widget.render;
+      if (provided != null) {
+        provided.retain();
+        _widgetRender = provided;
+      }
+    }
+    if (!identical(oldWidget.page, widget.page) ||
+        oldWidget.page.page != widget.page.page) {
       _selectionNotifier.value = null;
+      _render = null;
       _rects = <Rect>[];
-      _measuredSize = null;
+      _ayahOf = <String>[];
+      _lineOf = <int>[];
+      _wordIndexOf = <int>[];
+      _ayahs = <String>[];
       _dragging = false;
       _dragAnchor = null;
       _lastTapAt = null;
+      _pendingTapAt = null;
       _doubleTapTimer?.cancel();
-      _index();
       _pendingSeed = widget.seed;
       return;
     }
-    if (widget.seed != null && !identical(widget.seed, old.seed)) {
+    if (widget.seed != null && !identical(widget.seed, oldWidget.seed)) {
       _pendingSeed = widget.seed;
-      // The page may already be built and measured (e.g. a bookmark on the
-      // page being read): apply the seed at once instead of waiting for a
-      // re-measure that will never come.
       _applySeed(inBuild: true);
     }
   }
 
-  /// Flattens the page's words into the parallel lists a selection needs.
-  void _index() {
-    final keys = <GlobalKey>[];
-    final ayahOf = <String>[];
-    final lineOf = <int>[];
-    final lineFirst = <int>[];
-    final wordIndexOf = <int>[];
-    final ayahs = <String>[];
-    var line = 0;
-    var currentAyah = '';
-    var nextWord = 0;
-    for (final printed in widget.page.lines) {
-      lineFirst.add(keys.length);
-      if (printed.isText) {
-        for (final word in printed.words) {
-          keys.add(GlobalKey());
-          ayahOf.add(word.location);
-          lineOf.add(line);
-          if (word.location != currentAyah) {
-            currentAyah = word.location;
-            nextWord = 0;
-          }
-          // A verse-end medallion is never spoken, so it must not shift the
-          // index the recitation's word timings count with.
-          wordIndexOf.add(word.isVerseEnd ? -1 : nextWord++);
-          if (!ayahs.contains(word.location)) ayahs.add(word.location);
-        }
-        line++;
-      }
-    }
-    _keys = keys;
-    _ayahOf = ayahOf;
-    _lineOf = lineOf;
-    _lineFirst = lineFirst;
-    _wordIndexOf = wordIndexOf;
-    _ayahs = ayahs;
+  void _bindRender(QcfPageRender render) {
+    if (identical(_render, render)) return;
+    _render = render;
+    _rects = render.wordRects;
+    _ayahOf = render.ayahOf;
+    _lineOf = render.lineOf;
+    _wordIndexOf = render.wordIndexOf;
+    _ayahs = render.ayahs;
+    if (_pendingSeed != null) _applySeed(inBuild: true);
   }
 
-  /// Measures every drawn word into this page's own coordinates.
-  ///
-  /// Both corners are converted as **points**, never as a size: the words sit
-  /// inside a `FittedBox`, which scales its child at paint time, so a
-  /// pre-transform size would be wrong.
-  void _measure() {
-    if (!mounted) return;
-    final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
-    if (stack == null) return;
-    final rects = <Rect>[];
-    for (final key in _keys) {
-      final box = key.currentContext?.findRenderObject() as RenderBox?;
-      if (box == null) {
-        rects.add(Rect.zero);
-        continue;
-      }
-      final topLeft = box.localToGlobal(Offset.zero, ancestor: stack);
-      final bottomRight = box.localToGlobal(
-        box.size.bottomRight(Offset.zero),
-        ancestor: stack,
-      );
-      rects.add(Rect.fromPoints(topLeft, bottomRight));
-    }
-    if (rects.every((rect) => rect.isEmpty)) {
-      // Nothing was laid out to measure yet: forget the size so the next
-      // build tries again instead of trusting empty rectangles forever.
-      _measuredSize = null;
-    }
-    if (_sameRects(rects, _rects)) {
-      _applySeed();
-      return;
-    }
-    setState(() {
-      _rects = rects;
-      _applySeed(inBuild: true);
-    });
+  QcfPageRender _localFor(
+    Size size,
+    EdgeInsets viewPadding,
+    ReaderTheme theme,
+    AppLocalizations l10n,
+    String localeName,
+  ) {
+    final key = QcfPageRenderKey(
+      page: widget.page.page,
+      themeId: theme.id,
+      width: size.width,
+      height: size.height,
+      safeTop: viewPadding.top,
+      safeBottom: viewPadding.bottom,
+      localeName: localeName,
+    );
+    final existing = _localRender;
+    if (existing != null && existing.key == key) return existing;
+    existing?.release();
+    final next = renderQcfPage(
+      key: key,
+      page: widget.page,
+      theme: theme,
+      viewPadding: viewPadding,
+      l10n: l10n,
+    );
+    _localRender = next;
+    return next;
   }
 
-  /// Selects a location handed in from outside (a search hit) once the page has
-  /// been measured. It is applied once, and only by the page that prints it.
+  /// Selects a location handed in from outside (a search hit) once the page
+  /// has been prepared. Applied once, by the page that prints it.
   void _applySeed({bool inBuild = false}) {
     final seed = _pendingSeed;
     if (seed == null) return;
@@ -626,19 +734,6 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     if (!_ayahs.contains(seed.location)) return;
     _selectionNotifier.value = AyahSelection.single(seed.location);
     if (!inBuild) setState(() {});
-  }
-
-  static bool _sameRects(List<Rect> a, List<Rect> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if ((a[i].top - b[i].top).abs() > 0.5 ||
-          (a[i].left - b[i].left).abs() > 0.5 ||
-          (a[i].width - b[i].width).abs() > 0.5 ||
-          (a[i].height - b[i].height).abs() > 0.5) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /// The drawn word nearest to [point], or null when it is too far away.
@@ -938,265 +1033,70 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   Widget build(BuildContext context) {
     final theme =
         widget.theme ?? readerThemeForBrightness(Theme.of(context).brightness);
-    final family = QcfFontLoader.familyOf(widget.page.page);
-    final lines = widget.page.lines;
     final palette = SelectionPalette.fromTheme(theme);
     final paperGradient = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: theme.bg,
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(gradient: paperGradient),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Measure once per size, not once per build: this used to schedule
-          // a hundred `localToGlobal` conversions after *every* build of
-          // every cached page, including the rebuilds a page turn caused.
-          if (_rects.isEmpty || _measuredSize != constraints.biggest) {
-            _measuredSize = constraints.biggest;
-            WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-          }
-          // The system bars are the page's business only where its own print
-          // sits: the paper still reaches the screen's edges, and the strips
-          // keep clear of the status icons and the gesture bar (owner's report,
-          // 2026-12-17).
-          final view = MediaQuery.viewPaddingOf(context);
-          final frame = _PageFrame.of(
-            constraints,
-            theme: theme,
-            safeTop: view.top,
-            safeBottom: view.bottom,
-          );
-          return Directionality(
-            textDirection: TextDirection.rtl,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: _handleTapUp,
-              child: Stack(
-                // The one anchor every measured word is converted into. Without
-                // it nothing on the page has a rectangle, and a tap can select
-                // nothing at all.
-                key: _stackKey,
-                fit: StackFit.expand,
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  // What is shared: the paper, the two strips and the printed
-                  // lines — never the selection's own bar, a sibling above it.
-                  RepaintBoundary(
-                    key: widget.captureKey,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(gradient: paperGradient),
-                      // The page fills the screen: the strips are the only
-                      // thing outside the script (owner, 2026-12-16c — the
-                      // margins and the hairline are gone).
-                      child: Column(
-                        children: <Widget>[
-                          SizedBox(
-                            // The strip itself plus the system bar it must
-                            // clear: the paper still reaches the screen's edge,
-                            // the print does not reach under the status icons.
-                            height: frame.header + frame.safeTop,
-                            child: Padding(
-                              padding: EdgeInsets.only(top: frame.safeTop),
-                              child: _topStrip(frame, theme),
-                            ),
-                          ),
-                          Expanded(
-                            // One script size across the whole mushaf, so a
-                            // short page keeps it and sits as a centred block
-                            // rather than eight lines stretched over the full
-                            // height with voids between them.
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  for (var i = 0; i < lines.length; i++)
-                                    SizedBox(
-                                      height: frame.line,
-                                      child: _line(
-                                        lines[i],
-                                        family,
-                                        frame.size,
-                                        theme,
-                                        _lineFirst[i],
-                                        frame.line,
-                                        frame.bandSide,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          SizedBox(
-                            height: frame.footer + frame.safeBottom,
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                bottom: frame.safeBottom,
-                              ),
-                              child: _bottomStrip(frame, theme),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  ..._bookmarkRibbons(palette),
-                  // The selection is its own listenable, and only this layer
-                  // listens to it: a handle dragged across the page redraws the
-                  // wash and the two handles, never the eighty text runs the
-                  // page is made of. That is what makes the drag smooth.
-                  Positioned.fill(
-                    child: ValueListenableBuilder<AyahSelection?>(
-                      valueListenable: _selectionNotifier,
-                      builder: (context, selection, _) => Stack(
-                        clipBehavior: Clip.none,
-                        children: _selectionOverlay(selection, palette),
-                      ),
-                    ),
-                  ),
-                  if (widget.cursor != null)
-                    ValueListenableBuilder<RecitationCursor?>(
-                      valueListenable: widget.cursor!,
-                      builder: (context, cursor, _) =>
-                          _recitationLayer(cursor, palette),
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// The top of the page: the surah on the right, the juz opposite it.
-  ///
-  /// Each label carries a soft gradient underline in the reader theme's accent,
-  /// and both are print furniture: they never grow with the system font.
-  Widget _topStrip(_PageFrame frame, ReaderTheme theme) {
-    final l10n = AppLocalizations.of(context);
-    final names = mushafSurahNames(l10n);
-    final surahs = widget.page.surahs;
-    final first = surahs.isEmpty ? 1 : surahs.first;
-    final juz = mushafJuzOfPage(widget.page.page);
-    final surahText = l10n.mushafSurahName(
-      first >= 1 && first <= names.length ? names[first - 1] : '',
-    );
-    final juzText = '${l10n.juz} ${arabicDigits(juz)}';
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _PageHeaderLabel(
-                text: surahText,
-                style: frame.nameStyle,
-                accent: theme.accent,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _PageHeaderLabel(
-                text: juzText,
-                style: frame.nameStyle,
-                accent: theme.accent,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The bottom of the page: the page's own number, between two accent marks.
-  Widget _bottomStrip(_PageFrame frame, ReaderTheme theme) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: <Widget>[
-      _FooterMark(color: theme.accent),
-      const SizedBox(width: 12),
-      Text(
-        arabicDigits(widget.page.page),
-        maxLines: 1,
-        textScaler: TextScaler.noScaling,
-        style: frame.metaStyle,
-      ),
-      const SizedBox(width: 12),
-      _FooterMark(color: theme.accent),
-    ],
-  );
-
-  Widget _line(
-    QcfLine line,
-    String family,
-    double size,
-    ReaderTheme theme,
-    int firstWord,
-    double lineHeight,
-    double bandSide,
-  ) {
-    final ink = theme.ink;
-    switch (line.type) {
-      case QcfLineType.header:
-        // The approved artwork, with the surah's name in its own cartouche.
-        // [bandSide] is the page's own side inset: the band keeps its shape and
-        // shows whole instead of being cropped against the screen's edges.
-        return SurahHeaderBand(
-          surah: line.surah ?? 1,
-          height: lineHeight,
-          sideInset: bandSide,
-          dark: theme.isDark,
-        );
-      case QcfLineType.basmala:
-        // The basmala is the print's own mark, brought from the same
-        // repository as the page fonts (`assets/images/basmala.png`, the
-        // owner's instruction): a drawn one never sat right. It is a
-        // grey-and-alpha image, so the page's own ink tints it and night mode
-        // needs no second file.
-        return Center(
-          child: Image.asset(
-            'assets/images/basmala.png',
-            height: lineHeight * 0.58,
-            color: ink,
-            semanticLabel: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-          ),
-        );
-      case QcfLineType.text:
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+    Widget content(QcfPageRender render) {
+      _bindRender(render);
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: _handleTapUp,
+          child: Stack(
+            key: _stackKey,
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
             children: <Widget>[
-              for (var i = 0; i < line.words.length; i++)
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: size * 0.06),
-                  child: Text(
-                    line.words[i].glyphs,
-                    key: _keyFor(firstWord + i),
-                    maxLines: 1,
-                    softWrap: false,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      fontFamily: family,
-                      fontSize: size,
-                      height: 1,
-                      color: ink,
-                    ),
+              RepaintBoundary(
+                key: widget.captureKey,
+                child: CustomPaint(painter: _QcfPagePainter(render)),
+              ),
+              ..._bookmarkRibbons(palette),
+              Positioned.fill(
+                child: ValueListenableBuilder<AyahSelection?>(
+                  valueListenable: _selectionNotifier,
+                  builder: (context, selection, _) => Stack(
+                    clipBehavior: Clip.none,
+                    children: _selectionOverlay(selection, palette),
                   ),
+                ),
+              ),
+              if (widget.cursor != null)
+                ValueListenableBuilder<RecitationCursor?>(
+                  valueListenable: widget.cursor!,
+                  builder: (context, cursor, _) =>
+                      _recitationLayer(cursor, palette),
                 ),
             ],
           ),
-        );
+        ),
+      );
     }
-  }
 
-  Key? _keyFor(int index) =>
-      index >= 0 && index < _keys.length ? _keys[index] : null;
+    final provided = widget.render;
+    if (provided != null) return content(provided);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final l10n = AppLocalizations.of(context);
+        final localeName = Localizations.localeOf(context).toString();
+        final render = _localFor(
+          constraints.biggest,
+          MediaQuery.viewPaddingOf(context),
+          theme,
+          l10n,
+          localeName,
+        );
+        return DecoratedBox(
+          decoration: BoxDecoration(gradient: paperGradient),
+          child: content(render),
+        );
+      },
+    );
+  }
 
   /// A slim emerald ribbon in the margin beside every bookmarked ayah's line.
   ///
@@ -1208,7 +1108,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     }
     final seen = <String>{};
     final ribbons = <Widget>[];
-    for (var i = 0; i < _keys.length; i++) {
+    for (var i = 0; i < _rects.length; i++) {
       final ayah = _ayahOf[i];
       if (!widget.bookmarkedAyahs.contains(ayah) || !seen.add(ayah)) continue;
       final rect = _rects[i];
@@ -1247,7 +1147,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
       // An ayah-by-ayah reciter marks the whole ayah as one continuous wash
       // per line, never as separate boxes around each word.
       final byLine = <int, Rect>{};
-      for (var i = 0; i < _keys.length; i++) {
+      for (var i = 0; i < _rects.length; i++) {
         if (_ayahOf[i] != cursor.location) continue;
         final rect = _rects[i];
         if (rect.isEmpty) continue;
@@ -1274,7 +1174,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
         );
       }
     } else {
-      for (var i = 0; i < _keys.length; i++) {
+      for (var i = 0; i < _rects.length; i++) {
         if (_ayahOf[i] != cursor.location) continue;
         final index = _wordIndexOf[i];
         // The medallion has no spoken index, and a split ayah's words are
@@ -1317,7 +1217,7 @@ class _QcfPageBodyState extends State<QcfPageBody> {
     final byLine = <int, Rect>{};
     var first = -1;
     var last = -1;
-    for (var i = 0; i < _keys.length; i++) {
+    for (var i = 0; i < _rects.length; i++) {
       if (!selection.contains(_ayahOf[i])) continue;
       final rect = _rects[i];
       if (rect.isEmpty) continue;
@@ -1452,267 +1352,17 @@ class _QcfPageBodyState extends State<QcfPageBody> {
   }
 }
 
-/// The one script size the whole mushaf is drawn at, for a page of [size].
-///
-/// The width is what caps the script: seventeen words are the widest line
-/// the printed mushaf has, so a size that fits seventeen fits every line at
-/// its own size, and no line is ever silently scaled down on its own. The
-/// height is a full page's fifteen lines, always, so the eight-line openings
-/// keep the size and sit as a centred block.
-///
-/// Public so the reader can warm a neighbour's glyphs at the size they will
-/// actually be painted at (see [warmQcfPageGlyphs]) without a second copy of
-/// the formula drifting away from the page's own.
-double qcfScriptSize(Size size, {double safeTop = 0, double safeBottom = 0}) {
-  final h = size.height;
-  final header = math.max<double>(18, math.min<double>(30, h * 0.032));
-  final footer = math.max<double>(16, math.min<double>(26, h * 0.028));
-  final textH = math.max<double>(1, h - header - footer - safeTop - safeBottom);
-  final byWidth = math.max<double>(1, size.width - 8) / 17;
-  final byHeight = textH / (kQcfDefaultLines * 1.85);
-  return math.max<double>(1, math.min<double>(byWidth, byHeight));
-}
+class _QcfPagePainter extends CustomPainter {
+  const _QcfPagePainter(this.render);
 
-/// Rasterises [page]'s glyphs once, off screen, at the size and resolution
-/// they will be painted at — and throws the picture away.
-///
-/// The pager builds and lays out its neighbours, but a viewport only
-/// *paints* what is visible, so a neighbour's glyphs met the rasteriser for
-/// the first time inside the member's first swipe: a whole page of a font
-/// family the engine had never drawn, rasterised while the finger was
-/// moving. That is the first-turn stutter — the page visibly redraws, then
-/// every later movement is smooth because the glyphs are cached. Painting
-/// the same words into a throw-away picture while the member is reading
-/// fills the glyph cache ahead of the swipe instead.
-///
-/// The caller owns the timing (idle, after a settle) and must have loaded
-/// the page's font already: a glyph is meaningless in any other family, so
-/// warming before the font lands would cache the wrong shapes. Bounded by
-/// construction — one page, one picture, disposed here.
-Future<void> warmQcfPageGlyphs(
-  QcfPage page, {
-  required double fontSize,
-  required bool dark,
-  required double pixelRatio,
-  Color? ink,
-  bool Function()? isCancelled,
-}) async {
-  if (fontSize <= 0 || pixelRatio <= 0) return;
-  final cancelled = isCancelled ?? () => false;
-  final style = TextStyle(
-    fontFamily: QcfFontLoader.familyOf(page.page),
-    fontSize: fontSize,
-    height: 1,
-    color: ink ?? (dark ? _inkDark : _ink),
-  );
-  final painters = <TextPainter>[];
-  var width = 0.0;
-  var height = 0.0;
-  for (final line in page.lines) {
-    if (!line.isText) continue;
-    if (cancelled()) {
-      for (final painter in painters) {
-        painter.dispose();
-      }
-      return;
-    }
-    var x = 0.0;
-    for (final word in line.words) {
-      if (word.glyphs.isEmpty) continue;
-      if (cancelled()) {
-        for (final painter in painters) {
-          painter.dispose();
-        }
-        return;
-      }
-      final painter = TextPainter(
-        text: TextSpan(text: word.glyphs, style: style),
-        textDirection: TextDirection.rtl,
-        textScaler: TextScaler.noScaling,
-        maxLines: 1,
-      )..layout();
-      painters.add(painter);
-      x += painter.width + fontSize * 0.12;
-    }
-    width = math.max(width, x);
-    height += fontSize * 1.85;
-  }
-  if (cancelled() || painters.isEmpty || width <= 0 || height <= 0) {
-    for (final painter in painters) {
-      painter.dispose();
-    }
-    return;
-  }
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder);
-  var index = 0;
-  var y = 0.0;
-  for (final line in page.lines) {
-    if (!line.isText) continue;
-    if (cancelled()) break;
-    var x = width;
-    for (final word in line.words) {
-      if (word.glyphs.isEmpty) continue;
-      final painter = painters[index++];
-      x -= painter.width + fontSize * 0.06;
-      painter.paint(canvas, Offset(x, y));
-      x -= fontSize * 0.06;
-    }
-    y += fontSize * 1.85;
-  }
-  final picture = recorder.endRecording();
-  try {
-    if (cancelled()) return;
-    final image = await picture.toImage(
-      (width * pixelRatio).ceil(),
-      (height * pixelRatio).ceil(),
-    );
-    image.dispose();
-  } finally {
-    picture.dispose();
-    for (final painter in painters) {
-      painter.dispose();
-    }
-  }
-}
-
-/// The page's own measure: two strips and the script between them.
-///
-/// A page **fills the screen**. The only thing outside the script is the thin
-/// strip at the top carrying the surah and the juz and the one at the bottom
-/// carrying the page's number — no margin, no rule, no frame (owner,
-/// 2026-12-16c: “remove the page frame borders and margins entirely”).
-///
-/// The script size is computed against a **full page's** line count, always, so
-/// one size serves the whole mushaf: a full page fills its height exactly, and
-/// a short page — the two eight-line openings — keeps that size and sits as a
-/// centred block instead of eight lines stretched over the screen.
-@immutable
-class _PageFrame {
-  const _PageFrame({
-    required this.header,
-    required this.footer,
-    required this.line,
-    required this.size,
-    required this.nameStyle,
-    required this.metaStyle,
-    required this.safeTop,
-    required this.safeBottom,
-    required this.bandSide,
-  });
-
-  /// Measures the page for [constraints] under the reader's [theme].
-  factory _PageFrame.of(
-    BoxConstraints constraints, {
-    required ReaderTheme theme,
-    double safeTop = 0,
-    double safeBottom = 0,
-  }) {
-    final w = constraints.maxWidth;
-    final h = constraints.maxHeight;
-    final header = math.max<double>(18, math.min<double>(30, h * 0.032));
-    final footer = math.max<double>(16, math.min<double>(26, h * 0.028));
-    final textH = math.max<double>(
-      1,
-      h - header - footer - safeTop - safeBottom,
-    );
-    final size = qcfScriptSize(
-      Size(w, h),
-      safeTop: safeTop,
-      safeBottom: safeBottom,
-    );
-    final labelInk = theme.ink.withValues(alpha: 0.9);
-    return _PageFrame(
-      header: header,
-      footer: footer,
-      line: textH / kQcfDefaultLines,
-      size: size,
-      safeTop: math.max<double>(0, safeTop),
-      safeBottom: math.max<double>(0, safeBottom),
-      bandSide: math.max<double>(16, w * 0.05),
-      nameStyle: TextStyle(
-        fontFamily: kQuranicFace,
-        fontSize: math.max<double>(11, header * 0.76),
-        fontWeight: FontWeight.w700,
-        height: 1,
-        color: labelInk,
-      ),
-      metaStyle: TextStyle(
-        fontFamily: kQuranicFace,
-        fontSize: math.max<double>(10, footer * 0.8),
-        fontWeight: FontWeight.w700,
-        height: 1,
-        color: labelInk,
-      ),
-    );
-  }
-
-  final double safeTop;
-  final double safeBottom;
-  final double bandSide;
-  final double header;
-  final double footer;
-  final double line;
-  final double size;
-  final TextStyle nameStyle;
-  final TextStyle metaStyle;
-}
-
-/// One page header label with its accent gradient underline.
-class _PageHeaderLabel extends StatelessWidget {
-  const _PageHeaderLabel({
-    required this.text,
-    required this.style,
-    required this.accent,
-  });
-
-  final String text;
-  final TextStyle style;
-  final Color accent;
+  final QcfPageRender render;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: <Widget>[
-      Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textScaler: TextScaler.noScaling,
-        style: style,
-      ),
-      const SizedBox(height: 2),
-      Container(
-        width: 44,
-        height: 1.4,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(1),
-          gradient: LinearGradient(
-            colors: <Color>[
-              accent.withValues(alpha: 0),
-              accent,
-              accent.withValues(alpha: 0),
-            ],
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// A short accent line beside the page number.
-class _FooterMark extends StatelessWidget {
-  const _FooterMark({required this.color});
-
-  final Color color;
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPicture(render.picture);
+  }
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 52,
-    height: 1.4,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(1),
-      color: color.withValues(alpha: 0.75),
-    ),
-  );
+  bool shouldRepaint(covariant _QcfPagePainter oldDelegate) =>
+      !identical(oldDelegate.render, render);
 }

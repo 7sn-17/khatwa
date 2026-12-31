@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
+import 'package:khatwa/features/prayer/application/prayer_providers.dart';
+import 'package:khatwa/features/prayer/data/calc.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/screens/adhkar/adhkar_dhikr_sheet.dart';
@@ -101,13 +105,35 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
 
   bool get _night => Theme.of(context).brightness == Brightness.dark;
 
+  String? _afterPrayerKey() {
+    try {
+      final controller = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(prayerControllerProvider);
+      final today = controller.today;
+      return currentAfterPrayerKey(
+        controller.now,
+        fajr: today[Prayer.fajr],
+        dhuhr: today[Prayer.dhuhr],
+        asr: today[Prayer.asr],
+        maghrib: today[Prayer.maghrib],
+        isha: today[Prayer.isha],
+      );
+    } on Object {
+      return currentAfterPrayerKey(DateTime.now());
+    }
+  }
+
   Future<void> _open(AdhkarContent content, AdhkarCategoryId id) =>
       openAdhkarCategory(
         context,
         id,
         content: content,
         progress: widget.progressService,
-        day: DateTime.now(),
+        prayerKey: id == AdhkarCategoryId.afterPrayer
+            ? _afterPrayerKey()
+            : null,
       );
 
   List<AdhkarCategoryView> _categories(

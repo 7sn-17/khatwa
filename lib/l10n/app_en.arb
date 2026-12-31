@@ -808,10 +808,10 @@
   "rankingHelpPointOrder": "Being one of the first three to finish in your group",
   "rankingHelpPointOrderValue": "+3, then +2, then +1",
   "rankingHelpPointMazayada": "Every extra page you read after your wird",
-  "rankingHelpPointMazayadaValue": "One point a page, up to 30 pages",
+  "rankingHelpPointMazayadaValue": "One point a page, uncapped",
   "rankingHelpPointBacklog": "Backlog pages",
-  "rankingHelpPointBacklogValue": "Counted on the pages board only, no points",
-  "rankingHelpPointsTotal": "No fixed ceiling: 95 base points + streak points + rewards.",
+  "rankingHelpPointBacklogValue": "1 point for every two backlog pages",
+  "rankingHelpPointsTotal": "Extra reading is uncapped: 70 base points for wird and adhkar + backlog points + every bid page + streak + rewards.",
   "rankingHelpPointsNote": "Badges and khatmahs are achievements, not points: a khatmah is counted on its own board alone.",
   "rankingHelpBoardsTitle": "The five boards",
   "rankingHelpTieTitle": "When two members are level",
@@ -1128,7 +1128,7 @@
   "wirdNotificationsSub": "6 صباحًا، وتذكير العصر، وتحذير 10 مساءً",
   "appSection": "التطبيق",
   "offlineTitle": "No internet connection",
-  "offlineBody": "Some buttons and features will not work until it comes back.",
+  "offlineBody": "Everything you do is saved on this device and will sync automatically when the connection returns.",
   "appUpdates": "تحديثات التطبيق",
   "appUpdatesSub": "اضغط للتحقق من أحدث إصدار",
   "updateNewBadge": "جديد",
@@ -2804,19 +2804,19 @@
   "notificationsEncouragement": "التشجيعات",
   "notificationsEncouragementSub": "عندما يشجّعك أحد أفراد مجموعتك",
   "notificationsBidding": "المزايدات",
-  "notificationsBiddingSub": "المزايدات وفائز اليوم",
+  "notificationsBiddingSub": "Bids",
   "notificationsFriends": "الأصدقاء",
   "notificationsFriendsSub": "عندما يُنهي أحد أفراد مجموعتك ورده",
   "notificationsKhatmah": "الختمة",
   "notificationsKhatmahSub": "تقدّم الختمة وإتمامها",
   "notificationsStreak": "السلسلة",
-  "notificationsStreakSub": "Streak, break alerts, freezes and weekly summary",
+  "notificationsStreakSub": "Streak, break alerts and freezes",
   "notificationsPrefsFailed": "تعذّر تحميل إعدادات الإشعارات. حاول مرة أخرى.",
   "notificationsPrefsSaveFailed": "تعذّر حفظ التغيير. حاول مرة أخرى.",
   "notificationsAlwaysOnNote": "التحذيرات وإعلانات المجموعة تصلك دائمًا.",
   "nudgeRecipientMuted": "هذا العضو أوقف إشعارات التشجيع",
   "nudgeAlreadyToday": "لقد شجّعت هذا العضو اليوم — يمكنك تشجيع غدًا",
-  "nudgeRecipientDailyLimit": "هذا الشخص تلقّى تشجيعًا كثيرًا من باقي الأشخاص اليوم",
+  "nudgeRecipientDailyLimit": "This member has reached the daily encouragement limit (5 encouragers)",
   "remindersMasterOffNote": "التذكيرات موقوفة من شاشة الإشعارات.",
   "remindersDayEndHint": "يصلك فقط إن لم تُتمّ وِرد اليوم.",
   "remindersWhyNote": "تذكيراتك تصلك من جهازك في الأوقات التي تختارها.",
@@ -3453,7 +3453,7 @@
   "adminAdjustTargetsTitle": "New targets",
   "adminAdjustDaysTitle": "Choose days",
   "adminAdjustTotalsTitle": "Totals and distribution",
-  "adminAdjustReasonTitle": "Reason for adjustment",
+  "adminAdjustReasonTitle": "Reason for adjustment (optional)",
   "adminAdjustSummaryLine": "Operation summary",
   "adminAdjustNoDaysHint": "Pick a day above or add another day.",
   "adminAdjustRemoveDay": "Remove day",
@@ -3520,7 +3520,7 @@
   "adjustAutoPoints": "Automatically deduct points for the removed pages",
   "adjustAutoPointsHint": "When pages are reduced, the newest pages are deleted and points are recomputed; turn this off to reduce pages only or set the points total manually.",
   "adjustPointsAutoHint": "Points are calculated automatically after the page removal.",
-  "adjustReasonHint": "Reason for the adjustment (required)",
+  "adjustReasonHint": "Reason for the adjustment (optional)",
   "adjustNotAllowed": "You cannot adjust this member.",
   "adjustInvalidTarget": "Enter valid non-negative numbers.",
   "adjustInsufficientPages": "There are not enough credited pages to remove.",
@@ -3730,24 +3730,26 @@
   "rankEmptyInvitations": "No one has invited yet — be the first to invite.",
   "rankingHelpTabPoints": "Points",
   "rankingHelpTabBoards": "Classifications",
-  "rankingHelpMaxDaily": "95+",
-  "rankingHelpMaxDailyLabel": "base points per day + streak",
+  "rankingHelpMaxDaily": "∞",
+  "rankingHelpMaxDailyLabel": "Mazayada points, uncapped",
   "rankingHelpWirdTitle": "Wird",
   "rankingHelpWirdCap": "up to 40",
   "rankingHelpWirdPage": "Each due page of today's wird",
   "rankingHelpWirdPageValue": "2 points per page, up to 20 pages",
   "rankingHelpExtraTitle": "Extra reading",
-  "rankingHelpExtraCap": "up to 30",
+  "rankingHelpExtraCap": "uncapped",
   "rankingHelpExtraPage": "Each page beyond the wird",
-  "rankingHelpExtraPageValue": "1 point per page, up to 30 pages",
+  "rankingHelpExtraPageValue": "1 point per page, no cap",
   "rankingHelpAdhkarTitle": "Adhkar",
-  "rankingHelpAdhkarCap": "up to 25",
+  "rankingHelpAdhkarCap": "up to 30",
   "rankingHelpAdhkarMorning": "Morning adhkar",
   "rankingHelpAdhkarMorningValue": "10 points from Fajr to noon; half 5",
   "rankingHelpAdhkarEvening": "Evening adhkar",
   "rankingHelpAdhkarEveningValue": "10 points from Asr to midnight; half 5",
-  "rankingHelpAdhkarSleep": "Sleep or prayer adhkar",
-  "rankingHelpAdhkarSleepValue": "5 points for sleep or prayer adhkar once a day",
+  "rankingHelpAdhkarSleep": "Sleep adhkar",
+  "rankingHelpAdhkarSleepValue": "5 points for sleep adhkar once a day",
+  "rankingHelpAdhkarAfterPrayer": "After-prayer adhkar",
+  "rankingHelpAdhkarAfterPrayerValue": "1 point per prayer of the five daily prayers, up to 5 points a day",
   "rankingHelpStreakPointsTitle": "Streak",
   "rankingHelpStreakPointsCap": "no cap",
   "rankingHelpStreakPoint": "Streak points",
@@ -3761,12 +3763,12 @@
   "rankingHelpFairPage": "Pages count when the wird is finished",
   "rankingHelpFairPageValue": "No reading timer",
   "rankingHelpFairOnce": "No duplication",
-  "rankingHelpFairOnceValue": "Once per page per day across groups, up to 60 pages",
+  "rankingHelpFairOnceValue": "A page counts once a day across groups, with no daily limit.",
   "rankingHelpFairFreeze": "Freeze day",
   "rankingHelpFairFreezeValue": "Protects the streak automatically on an absence, with a 10-point deduction",
   "rankingHelpFairTie": "Ties",
   "rankingHelpFairTieValue": "More active days, then more pages",
-  "rankingHelpPagesDetail": "All counted pages in the period, backlog included, up to 60 pages per day",
+  "rankingHelpPagesDetail": "Every counted page in the period, backlog included, with no daily limit",
   "rankingHelpPointsDetail": "Wird, extra reading, adhkar, streak and rewards",
   "rankingHelpKhatmahsNewDetail": "Completed khatmahs",
   "rankingHelpStreakNewDetail": "Consecutive wird days",
@@ -3784,6 +3786,16 @@
   "pointsSourceAdhkar": "Adhkar",
   "pointsSourceStreak": "Streak",
   "pointsSourceRewards": "Rewards",
+  "pointsSourceBacklog": "Backlog points",
+  "pointsSourceMorning": "Morning adhkar",
+  "pointsSourceEvening": "Evening adhkar",
+  "pointsSourceSleep": "Sleep adhkar",
+  "pointsSourceAfterPrayer": "After-prayer adhkar",
+  "pointsSourceWaking": "Waking adhkar",
+  "pointsSourceAdhkarOther": "Other adhkar",
+  "pointsSourceInvitations": "Invitations",
+  "pointsSourceAdjustments": "Point adjustments",
+  "pointsSourceLosses": "Deductions",
   "pointsPeriodToday": "Daily",
   "pointsPeriodAll": "All",
   "pointsEmptyAll": "No points earned yet. Start reading your wird!",
@@ -3948,4 +3960,62 @@
   ,"profileGroupLabel": "المجموعة"
   ,"adminDashJoinedAt": "انضم في {date}"
   ,"@adminDashJoinedAt": {"placeholders":{"date":{"type":"String"}}}
+  ,"bidIncreaseTo": "Increase to {pages} pages"
+  ,"@bidIncreaseTo": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidDecreaseTo": "Decrease to {pages} pages"
+  ,"@bidDecreaseTo": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidNoChange": "The page count has not changed"
+  ,"bidActiveSummary": "Your bid is {pages} pages — page {from} to {to}"
+  ,"@bidActiveSummary": {"placeholders":{"pages":{"type":"int"},"from":{"type":"int"},"to":{"type":"int"}}}
+  ,"bidCompletedSummary": "You finished today’s bid ({pages} pages)"
+  ,"@bidCompletedSummary": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidRangeFromTo": "Page {from} to page {to}"
+  ,"@bidRangeFromTo": {"placeholders":{"from":{"type":"int"},"to":{"type":"int"}}}
+  ,"bidNewSession": "New bid session"
+  ,"bidCurrent": "Current: {pages} pages"
+  ,"@bidCurrent": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidAfter": "After confirming: {pages} pages"
+  ,"@bidAfter": {"placeholders":{"pages":{"type":"int"}}}
+  ,"bidDeltaIncrease": "Increase by {count} pages"
+  ,"@bidDeltaIncrease": {"placeholders":{"count":{"type":"int"}}}
+  ,"bidDeltaDecrease": "Decrease by {count} pages"
+  ,"@bidDeltaDecrease": {"placeholders":{"count":{"type":"int"}}}
+  ,"bidSavedOffline": "Your bid is saved on this device and will sync when the connection returns."
+  ,"bidCancelSavedOffline": "Your bid is cancelled; the cancellation will sync when the connection returns."
+  ,"bidFinishSavedOffline": "Your bid finish is saved and will sync automatically when the connection returns."
+  ,"bidCancelling": "Cancelling…"
+  ,"bidFinishing": "Finishing…"
+  ,"offlineSavedLabel": "Offline mode (last saved data is shown now)"
+  ,"refreshFailed": "Couldn’t refresh data. Please try again."
+  ,"offlineWeakTitle": "Weak connection"
+  ,"offlineWeakBody": "Still loading your data…"
+  ,"offlineReconnected": "Connection is back; syncing your saved changes."
+  ,"offlineSyncDone": "Your saved changes have synced."
+  ,"adminAdjustReadingPageHelper": "The last page the member read; tomorrow’s wird starts on the next page. Leave unchanged to keep it."
+  ,"adminAdjustAfterTitle": "After the adjustment"
+  ,"adminAdjustResultTitle": "Adjustment applied"
+  ,"adminAdjustResultPoints": "Points: {before} → {after}"
+  ,"@adminAdjustResultPoints": {"placeholders":{"before":{"type":"int"},"after":{"type":"int"}}}
+  ,"adminAdjustResultPages": "Pages: {before} → {after}"
+  ,"@adminAdjustResultPages": {"placeholders":{"before":{"type":"int"},"after":{"type":"int"}}}
+  ,"adminAdjustResultPointer": "Reading position: {before} → {after}"
+  ,"@adminAdjustResultPointer": {"placeholders":{"before":{"type":"int"},"after":{"type":"int"}}}
+  ,"adminAdjustResultNextPage": "Tomorrow’s wird starts on page {page}"
+  ,"@adminAdjustResultNextPage": {"placeholders":{"page":{"type":"int"}}}
+  ,"adminAdjustAutoPointsAfter": "Wird and extra points are recalculated automatically on the server"
+  ,"adminAdjustNextPageShort": "Next: page {page}"
+  ,"@adminAdjustNextPageShort": {"placeholders":{"page":{"type":"int"}}}
+  ,"seasonAnnouncementTitleBoth": "Top of the month and week"
+  ,"seasonAnnouncementTitleMonth": "Top of the month"
+  ,"seasonAnnouncementTitleWeek": "Top of the week"
+  ,"seasonAnnouncementMonth": "Top of the finished month"
+  ,"seasonAnnouncementWeek": "Top of the finished week"
+  ,"seasonAnnouncementMonthSub": "The highest points in the finished calendar month"
+  ,"seasonAnnouncementWeekSub": "The highest points in the finished week (Saturday to Friday)"
+  ,"seasonAnnouncementViewRanking": "View ranking"
+  ,"seasonAnnouncementYouTop": "You are in the top three — place {place}"
+  ,"@seasonAnnouncementYouTop": {"placeholders":{"place":{"type":"int"}}}
+  ,"seasonAnnouncementInboxTitle": "Top of the month and week"
+  ,"seasonAnnouncementInboxMonth": "Top of the month"
+  ,"seasonAnnouncementInboxWeek": "Top of the week"
 }

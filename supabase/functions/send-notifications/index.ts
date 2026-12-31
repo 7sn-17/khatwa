@@ -167,16 +167,27 @@ function render(row: PendingRow): { title: string; body: string } {
         title: fill("{name} أتمّ وِرده", d),
         body: fill("{name} أنهى وِرد اليوم. لا تتأخّر أنت أيضًا.", d),
       };
-    case "friend_bid":
+    case "friend_bid": {
+      if (d.is_addition === true) {
+        const pages = Number(d.extra_pages);
+        const phrase = pages === 1
+          ? "بصفحة واحدة"
+          : pages === 2
+          ? "بصفحتين"
+          : `بـ${Number.isFinite(pages) ? pages : 0} صفحات`;
+        return {
+          title: fill("{name} زايد فوق مزايدته", d),
+          body: fill(
+            `{name} زايد فوق مزايدته ${phrase} — لا تتأخّر أنت أيضًا.`,
+            d,
+          ),
+        };
+      }
       return {
         title: fill("{name} زايد اليوم", d),
         body: fill("{name} زايد +{extra_pages} صفحات — لا تتأخّر أنت أيضًا.", d),
       };
-    case "winner":
-      return {
-        title: fill("فائز اليوم: {name}", d),
-        body: fill("{name} تصدّر بـ {points} نقطة ({pages} صفحات، أنهى {time}).", d),
-      };
+    }
     case "group_frozen":
       return {
         title: "تجمّدت سلسلة المجموعة",
@@ -317,18 +328,6 @@ function render(row: PendingRow): { title: string; body: string } {
         title: "تمّت الختمة",
         body: fill("أتمّت «{group}» ختمة القرآن. بارك الله فيكم جميعًا.", d),
       };
-    case "weekly_summary": {
-      const groups = Array.isArray(d.groups)
-        ? d.groups as { name?: unknown; pages?: unknown; days?: unknown }[]
-        : [];
-      // One line per group, then the week's total. Read in the inbox, never
-      // pushed, so the text can be a week long.
-      const lines = groups.map((item) =>
-        `«${item.name}»: ${item.pages} صفحة في ${item.days} أيام`
-      );
-      lines.push(`المجموع: ${d.total_pages} صفحة في ${d.total_days} أيام`);
-      return { title: "حصيلة أسبوعك", body: lines.join("\n") };
-    }
     case "achievement": {
       const milestone = Number(d.milestone);
       const group = typeof d.group === "string" ? d.group : "";

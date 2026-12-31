@@ -145,14 +145,53 @@ option A (v3 handoff, 2026-12-26):
 - **Theme picker panel**: sixteen preview circles with «ع» in each theme's
   ink, label «للمصحف فقط», selected circle carries a gold ring; taps persist
   immediately and keep the panel open to compare themes.
-- **Page-turn performance**: warm-up timers and any in-flight glyph rasterisation
-  are cancelled on gesture start; the page drag hides the glass chrome so no
-  blur recomputes over a moving page; the gesture path schedules no downloader
-  queue or neighbour rasterisation; the halfway point does not rebuild the
-  reader; positions commit on settle and on app pause. The pager keeps one
-  neighbour page either side (3 pages, not 5) and neighbour glyph warm-up waits
-  for the route entrance to finish before running at idle; it stops immediately
-  if the member starts another turn.
+- **Page-turn performance (radical rebuild, 2026-12-31)**: the pager is a
+  normal `PageView` with Flutter's own `PageScrollPhysics`; there is no
+  `NeverScrollableScrollPhysics`, no manual `jumpTo` on the drag path and no
+  custom threshold/velocity equation. One-finger drag belongs to the pager
+  alone; pinch zoom and two-finger pan live in a separate layer whose
+  `ScaleGestureRecognizer` rejects single-pointer acceptance, and double-tap
+  zoom stays on the page's paper tap. A forward quarter-page drag with a natural
+  backward rebound on lift can never turn to the previous page (native physics
+  snaps to the current page or the next one).
+  Each page is **one recorded `ui.Picture`** prepared once (paper, strips, QCF
+  lines, surah band, basmala) plus word rectangles computed during that same
+  preparation — no per-word `Text` widgets, `FittedBox`es, `GlobalKey`s, or
+  post-frame `localToGlobal` measurements. The page body paints the cached
+  picture with one `CustomPaint`; selection, bookmark ribbons and the
+  recitation wash remain light overlays. A reference-counted LRU (capacity 5)
+  owns the pictures and disposes them when no widget references them.
+  At settle the two immediate neighbours are prepared fully — pack data, font,
+  picture and one throw-away rasterisation via `warmQcfPagePicture` — with a
+  shared in-flight build per page/theme/size, and no work for pages two away.
+  Work starts only after settle (60 ms idle timer after the initial 320 ms
+  route entrance), is cancelled on any drag, and is trimmed on
+  `didHaveMemoryPressure`. The viewport cache is 0.25 of a page so both
+  immediate neighbours are built at rest while the page after them is not
+  built on the first millimetres of a slow drag; the chrome subtree stays
+  mounted and is hidden by `IgnorePointer` + `Opacity(0)` (never unmounted or
+  rebuilt on drag start, and no `BackdropFilter` paints while moving).
+  Constrained widget-test benchmark on the real page/font pipeline (first 12
+  frames = 192 ms of a slow drag, runner wall time): before the cache/chrome
+  fix `avg 4.51 ms`, `p90 9.02 ms`, `max 16.60 ms` (spike on frames 2–3);
+  after the fix `avg 3.66 ms`, `p90 6.88 ms`, `max 12.75 ms` (old spike
+  frame 16.60 ms → 12.75 ms max; first frame 5.40 ms → 6.11 ms). Real GPU frame times still require an
+  owner device profile. During a drag there is no `setState` on the reader,
+  no save/sync/timer tick, no downloader/font/render work; new pages built by
+  the viewport during a drag show only the lightweight loading state and defer
+  preparation until the drag ends. The glass chrome is a separate
+  `ValueListenableBuilder` layer hidden by a `ValueNotifier` during the drag, so
+  hiding/showing it rebuilds neither the reader nor the page and no
+  `BackdropFilter` is painted over a moving page. Page commits, dwell timers,
+  reading position and neighbour preparation all happen at settle or on app
+  pause.
+  **Font-memory evidence:** `QcfFontLoader` tracks cumulative `loadedBytes`;
+  Flutter still has no font unload, so reading N pages accumulates at least
+  N+2 families (the two prepared neighbours) at the font manifest's measured
+  average 344 KB raw per page (604 fonts = 198.48 MiB raw; average 138.5 word
+  `Text` widgets per page before this change vs one picture after). The change
+  removes the former extra ±2 font preloads and all per-word widget layout;
+  long-session engine font memory is measured on device, not claimed as freed.
 
 ## Selection and the floating bar
 
@@ -505,19 +544,31 @@ entries, covered by a unit test — and the **names** come from `lib/l10n`
 
 ## The reading position
 
-Unchanged by the text mushaf: **one** position per member, the page they were
-**last shown** — the wird, a mazayada session, a surah jump, plain navigation,
-backward turns included. Saved the moment the page changes, never on an open,
-never reset by a new day.
+Two separate ideas, never mixed (owner, 2026-12-31):
 
-It is an **account** fact: the row lives in the private `reading_positions` table
-(one per `profiles.id`, revoked from both client roles) and the client reaches it
-through `my_reading_position` / `set_reading_position`. On the phone,
-`MushafPrefsStore` keeps it **per account** (page, moment, whether the account
-has heard) so two accounts on one device never see each other's page, and the
-pre-account device-only value is handed to the *first* account that asks.
-`MushafReadingPosition` answers from the device first and asks the account once
-behind it; a failure leaves the value marked pending for the next navigation.
+- **Computed reading position — «اقرأ الآن»:** the last page that completed its
+  continuous **25-second dwell** and was counted (wird, mazayada or free
+  reading), or the wird's own start when no page of it has been counted. Only
+  this moves `reading_positions` (`my_reading_position` / `set_reading_position`,
+  account-wide, private table) and `MushafReadingPosition` (device-first,
+  account second, pending offline retry). It carries a `scope` (`assignment id`
+  for a wird/mazayada page, `free` for free reading): a counted page from an
+  older assignment (new day, switched group, new khatmah) falls back to the new
+  assignment's start; the same assignment keeps its backward re-reads and
+  mazayada pages (e.g. 120). Legacy rows without scope are treated as browsing,
+  not proof of reading. Fast flipping, page turns, exiting or pausing never move
+  it; only a finished 25-second dwell does.
+- **Browsing position — «تابع من حيث وقفت»:** the last page flipped to/stopped
+  on, even briefly. It is device-local per account (`mushaf_browse_v1:<userId>`,
+  `MushafBrowsingPosition` near the Mushaf tab) and never touches reading
+  position, wird pointer, points or consistency. The Mushaf tab hero and continue
+  action use it; «آخر قراءة» and the go-to sheet prefer the counted reading
+  position. Surah/juz/search still open the exact page named.
+
+The private `reading_positions` row is one per `profiles.id`, revoked from both
+client roles. On the phone, `MushafPrefsStore` keeps page, moment, scope and
+whether the account has heard; two accounts on one device never share a
+position.
 
 ## Downloads: the fonts, and the silent sweep
 
@@ -703,13 +754,13 @@ the one reader everywhere, and it takes effect the next time the reader opens.
 15. **Type and tap**: open go-to page and tap the field — the keyboard appears
     and the panel stays visible above it; drag the progress scrubber and watch
     the page number update live before release.
-16. **Live reading**: open a backlog assignment, read a few pages (staying at
-    least five seconds on each page) and leave the app; reopening resumes at
-    the page reached, and the pages/points appear on the ranking before pressing
-    «أنهيت وردي». Jumping to a page and leaving it in under five seconds records
-    nothing. Extra pages read outside the assignment also count on the pages
-    board, and turning back to an earlier page never removes a page already
-    counted.
+16. **Live reading (25s, 2026-12-31)**: open a backlog assignment, read a page
+    for 25 continuous seconds (one cancellable timer; leaving earlier cancels
+    and returning restarts). The page behind the completion window never counts
+    while the dialog is open; «إنهاء الورد» leaves it uncounted and «مزايدة»
+    starts its 25 seconds from that press. Extra pages read outside the
+    assignment count on the pages board (uncapped), and turning back never
+    removes a page already counted.
 15. **Storage**: after the update, the retired `mushaf_hafs_v1` folder is gone
     and the phone has not kept two copies of the mushaf.
 16. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
@@ -779,7 +830,14 @@ any page beyond the daily portion:
   بطاقة التلاوة العائمة ما زالت تنقل آيةً آية وتنتقل للسورة المجاورة عند
   الطرف.
 
-## Ranking V3 — pages credit on completion + five-second live reading (2026-12-26/27)
+## Ranking V3 — pages credit on completion + live reading (2026-12-26/27; dwell updated to 25s on 2026-12-31)
+
+> **2026-12-31 update:** the dwell is now **25 continuous seconds** for every
+> page (opening, turn, jump), using one cancellable Timer per page — no periodic
+> ticker and no per-second setState. Leaving cancels; returning restarts. The
+> completion-window page is not counted while the dialog is open: finish leaves
+> it uncounted, mazayada starts the timer from that press. The five-second
+> notes below are historical (2026-12-26/27).
 
 Finishing/marking the wird and completing a bid credit their pages immediately
 on the server, however the member read (in-app or from their own mushaf). The
@@ -794,6 +852,36 @@ harmless no-op for older installed clients. The points/counters live in the
 Ranking V2/V3 economy (`docs/points-economy.md`); past completions blocked by
 the old 30-second rule were backfilled by migration `20261226010000`.
 
+
+## 2026-12-31 — 25-second dwell and completion-window rules
+
+- `_livePageDwell = 25s`; one `_liveTimer` per page started on settle/open/resume
+  and cancelled on gesture start, page change, pause, dispose, and when the
+  completion window opens.
+- On timer fire: record the page live and (when a mazayada session is open and
+  page > wird end) add it to the session via `markPageDwelt`. Mazayada pages
+  are no longer seeded or counted merely by turning onto them.
+- Choosing «إنهاء الورد» on the completion card never records the page behind
+  it; choosing «مزايدة» schedules the 25-second timer from the press timestamp
+  (minus any request time already elapsed) after the session starts.
+- Battery/CPU: no periodic timer, no rebuild per second; the only work is one
+  Timer per page and one network write on expiry (queued offline).
+
+## 2026-12-31 — unified reading position and session auto-close
+
+- One saved position for every reader entry (wird, mazayada session, pledged
+  bid, free reading): read-now/continue opens that page, never the wird/bid
+  start; explicit surah/juz/search still opens its page. No saved position
+  falls back to today's wird start. On a new day, a saved page before today's
+  wird start opens at today's start; a same-day backward page is kept without
+  touching the wird pointer.
+- Every exit (back/close, pause, dispose) saves the current page locally at
+  once and uploads it; offline saves stay pending and flush on reconnect/app
+  start/background; newest timestamp wins across devices.
+- Leaving the reader/app closes an open mazayada session immediately (last
+  page counted only if its 25s completed); a killed app's open session is
+  recovered and closed at next launch. A live session is never overwritten by
+  starting another.
 
 ## 2026-12-27 — tafsir across the Quran, chrome press feedback, appearance grid
 
@@ -863,3 +951,15 @@ colours and medallion.
   accent-tinted shadow per appearance (handles/washes follow the same accent);
   no BackdropFilter, no fixed cream/deep-green mismatch across rose, green,
   sea, violet, black and the other appearances.
+
+## 2026-12-31 — computed vs browsing position, slow-drag start
+
+- `MushafReadingPosition` now moves only after a 25-second counted dwell (scope
+  = assignment id or `free`); page settles/pauses/exits write only the local
+  `MushafBrowsingPosition`. Legacy unscoped rows migrate to browsing, never
+  into «اقرأ الآن». SQL: `20261231170000_reading_scope_and_adhkar_truth.sql`
+  adds `reading_positions.scope` and scoped RPCs.
+- Slow-drag start: `ScrollCacheExtent.viewport(0.25)` avoids building the page
+  after the two prepared neighbours during the first 0.75 page of a drag, and
+  the chrome overlay is kept mounted under `IgnorePointer`/`Opacity` instead of
+  unmounting its `BackdropFilter` on the first drag frame.

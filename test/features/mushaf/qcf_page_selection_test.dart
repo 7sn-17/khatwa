@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/presentation/ayah_selection.dart';
-import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
 import 'package:khatwa/features/mushaf/presentation/surah_header_band.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
@@ -82,23 +81,67 @@ void main() {
     );
   }
 
-  /// The first drawn word of [line]'s own text.
-  Finder wordOn(QcfPage page, int line) =>
-      find.text(page.lines[line].words.first.glyphs).first;
+  QcfPageBodyState bodyState(WidgetTester tester) =>
+      tester.state<QcfPageBodyState>(find.byType(QcfPageBody));
 
-  /// Two taps on [finder] inside the double-tap window.
-  ///
-  /// Selecting an ayah takes two taps (owner, 2026-12-17: a single tap selects
-  /// too eagerly while reading), so every test that used to tap once now taps
-  /// twice — and the window is left to close, so no timer outlives the test.
-  Future<void> doubleTapWord(WidgetTester tester, Finder finder) async {
-    await tester.tap(finder);
+  /// The global centre of a word, computed from the prepared page drawing.
+  Offset wordCenter(
+    WidgetTester tester,
+    QcfPage page,
+    int line, [
+    int word = 0,
+  ]) {
+    var index = 0;
+    for (var i = 0; i < line; i++) {
+      if (page.lines[i].isText) index += page.lines[i].words.length;
+    }
+    index += word;
+    return tester.getTopLeft(find.byType(QcfPageBody)) +
+        bodyState(tester).debugWordRects[index].center;
+  }
+
+  Rect wordRect(WidgetTester tester, QcfPage page, int line) {
+    var index = 0;
+    for (var i = 0; i < line; i++) {
+      if (page.lines[i].isText) index += page.lines[i].words.length;
+    }
+    return bodyState(tester).debugWordRects[index]
+        .shift(tester.getTopLeft(find.byType(QcfPageBody)));
+  }
+
+  /// Two taps at [center] inside the double-tap window.
+  Future<void> doubleTapWord(WidgetTester tester, Offset center) async {
+    await tester.tapAt(center);
     await tester.pump(const Duration(milliseconds: 60));
-    await tester.tap(finder);
+    await tester.tapAt(center);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the page is one prepared drawing, not word widgets', (
+    tester,
+  ) async {
+    final page = pageOf(3);
+    await tester.pumpWidget(harness(page));
+    await tester.pumpAndSettle();
+
+    final body = find.byType(QcfPageBody);
+    expect(
+      find.descendant(of: body, matching: find.byType(Text)),
+      findsNothing,
+      reason: 'no per-word or strip Text widgets remain on the page',
+    );
+    expect(
+      find.descendant(of: body, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    var words = 0;
+    for (final line in page.lines) {
+      if (line.isText) words += line.words.length;
+    }
+    expect(bodyState(tester).debugWordRects, hasLength(words));
+  });
 
   testWidgets('two taps on an ayah select it and raise its bar', (
     tester,
@@ -111,7 +154,7 @@ void main() {
     // Nothing is selected yet, and nothing is measured for show.
     expect(find.byType(AyahSelectionBar), findsNothing);
 
-    await doubleTapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordCenter(tester, page, 0));
 
     expect(
       find.byType(AyahSelectionBar),
@@ -133,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // One tap answers after the double-tap window, so nothing happens at once.
-    await tester.tap(wordOn(page, 0));
+    await tester.tapAt(wordCenter(tester, page, 0));
     await tester.pump(const Duration(milliseconds: 80));
     expect(find.byType(AyahSelectionBar), findsNothing);
     expect(chrome, 0);
@@ -155,7 +198,7 @@ void main() {
     final page = pageOf(3);
     await tester.pumpWidget(harness(page));
     await tester.pumpAndSettle();
-    await doubleTapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordCenter(tester, page, 0));
 
     // Two handles, one at each end of the selection.
     expect(find.byType(AyahSelectionHandle), findsNWidgets(2));
@@ -172,7 +215,7 @@ void main() {
     final page = pageOf(3);
     await tester.pumpWidget(harness(page));
     await tester.pumpAndSettle();
-    await doubleTapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordCenter(tester, page, 0));
 
     final startBefore = tester.getCenter(
       find.byType(AyahSelectionHandle).first,
@@ -225,14 +268,19 @@ void main() {
     final page = pageOf(3);
     await tester.pumpWidget(harness(page));
     await tester.pumpAndSettle();
-    await doubleTapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordCenter(tester, page, 0));
 
     final endBefore = tester.getCenter(find.byType(AyahSelectionHandle).last);
     // Ayah 2:8 fills line 3; aim at the middle of its own span, not at an
     // exact boundary word or verse marker.
     final targetLine = page.lines.where((line) => line.isText).elementAt(3);
-    final targetWord = targetLine.words[targetLine.words.length ~/ 2];
-    final target = tester.getCenter(find.text(targetWord.glyphs).first);
+    final targetLineIndex = page.lines.indexOf(targetLine);
+    final target = wordCenter(
+      tester,
+      page,
+      targetLineIndex,
+      targetLine.words.length ~/ 2,
+    );
 
     final gesture = await tester.startGesture(endBefore);
     await tester.pump(const Duration(milliseconds: 20));
@@ -255,8 +303,8 @@ void main() {
     await tester.pumpWidget(harness(page, onSelect: () => selected++));
     await tester.pumpAndSettle();
 
-    await doubleTapWord(tester, wordOn(page, 0));
-    await doubleTapWord(tester, wordOn(page, 0));
+    await doubleTapWord(tester, wordCenter(tester, page, 0));
+    await doubleTapWord(tester, wordCenter(tester, page, 0));
 
     expect(find.byType(AyahSelectionBar), findsOneWidget);
     expect(selected, 1, reason: 'the second mark is not a new selection');
@@ -304,21 +352,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // Page 3 is Al-Baqarah's second page, in the first juz.
-    expect(find.textContaining('البقرة'), findsOneWidget);
-    expect(find.textContaining('الجزء'), findsOneWidget);
-    expect(find.text('٣'), findsOneWidget);
-
-    // The surah's name is print, not interface copy: it is set in the Quranic
-    // face the app bundles (owner, 2026-12-16c).
-    final surah = tester.widget<Text>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Text &&
-            (widget.data ?? '').startsWith('سورة') &&
-            widget.style?.fontFamily == kQuranicFace,
-      ),
-    );
-    expect(surah.style?.fontFamily, 'Amiri');
+    final render = bodyState(tester).debugRender!;
+    expect(render.surahName, contains('البقرة'));
+    expect(render.juzLabel, contains('الجزء'));
+    expect(render.pageLabel, '٣');
+    expect(render.fontFamily, QcfFontLoader.familyOf(3));
+    // The strips are part of the single recorded drawing, not Text widgets.
+    expect(find.textContaining('البقرة'), findsNothing);
+    expect(find.text('٣'), findsNothing);
   });
 
   testWidgets('the page fills the screen between the two thin strips', (
@@ -334,14 +375,14 @@ void main() {
     final body = tester.getRect(find.byType(QcfPageBody));
 
     final slot =
-        tester.getCenter(wordOn(page, 1)).dy -
-        tester.getCenter(wordOn(page, 0)).dy;
-    final first = tester.getCenter(wordOn(page, 0)).dy;
+        wordRect(tester, page, 1).center.dy -
+        wordRect(tester, page, 0).center.dy;
+    final first = wordRect(tester, page, 0).center.dy;
     var lastIndex = page.lines.length - 1;
     while (lastIndex > 0 && !page.lines[lastIndex].isText) {
       lastIndex--;
     }
-    final last = tester.getCenter(wordOn(page, lastIndex)).dy;
+    final last = wordRect(tester, page, lastIndex).center.dy;
 
     // At most a slot and a half of page furniture at either end: the script
     // reaches both edges instead of sitting in the middle of the screen.
@@ -349,25 +390,16 @@ void main() {
     expect(body.bottom - last, lessThan(slot * 1.5));
   });
 
-  testWidgets("the basmala is the print's own mark, tinted to the page", (
+  testWidgets('the basmala is in the prepared drawing on its own line', (
     tester,
   ) async {
     await tester.pumpWidget(harness(pageOf(2)));
     await tester.pumpAndSettle();
 
-    final basmala = tester.widget<Image>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName ==
-                'assets/images/basmala.png',
-      ),
-    );
-    // Grey-and-alpha artwork, so the page's own ink gives it its colour and
-    // night mode needs no second file.
-    expect(basmala.color, isNotNull);
-    expect(basmala.semanticLabel, isNotEmpty);
+    final render = bodyState(tester).debugRender!;
+    expect(render.basmalaAsset, 'assets/images/basmala.png');
+    expect(render.basmalaRects, hasLength(1));
+    expect(render.basmalaRects.first.isEmpty, isFalse);
   });
 
   testWidgets("the approved band is the artwork, in the mode's own version", (
@@ -376,32 +408,14 @@ void main() {
     await tester.pumpWidget(harness(pageOf(2)));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SurahHeaderBand), findsOneWidget);
-    final image = tester.widget<Image>(
-      find.descendant(
-        of: find.byType(SurahHeaderBand),
-        matching: find.byType(Image),
-      ),
-    );
-    expect(
-      (image.image as AssetImage).assetName,
-      SurahHeaderBand.assetFor(dark: false),
-    );
+    var render = bodyState(tester).debugRender!;
+    expect(render.headerAsset, SurahHeaderBand.assetFor(dark: false));
+    expect(render.surahName, contains('البقرة'));
 
     await tester.pumpWidget(harness(pageOf(2), theme: ThemeData.dark()));
     await tester.pumpAndSettle();
-    final darkImage = tester.widget<Image>(
-      find.descendant(
-        of: find.byType(SurahHeaderBand),
-        matching: find.byType(Image),
-      ),
-    );
-    expect(
-      (darkImage.image as AssetImage).assetName,
-      SurahHeaderBand.assetFor(dark: true),
-    );
-    // The name is in the cartouche, not drawn over the knots.
-    expect(find.textContaining('البقرة'), findsWidgets);
+    render = bodyState(tester).debugRender!;
+    expect(render.headerAsset, SurahHeaderBand.assetFor(dark: true));
   });
 
   testWidgets('a short page keeps the script size and centres its block', (
@@ -415,15 +429,15 @@ void main() {
 
     final firstPage = pageOf(1);
     final shortSpacing =
-        tester.getCenter(wordOn(firstPage, 2)).dy -
-        tester.getCenter(wordOn(firstPage, 1)).dy;
+        wordRect(tester, firstPage, 2).center.dy -
+        wordRect(tester, firstPage, 1).center.dy;
 
     final page3 = pageOf(3);
     await tester.pumpWidget(harness(page3));
     await tester.pumpAndSettle();
     final fullSpacing =
-        tester.getCenter(wordOn(page3, 1)).dy -
-        tester.getCenter(wordOn(page3, 0)).dy;
+        wordRect(tester, page3, 1).center.dy -
+        wordRect(tester, page3, 0).center.dy;
 
     expect(
       shortSpacing,
@@ -440,10 +454,8 @@ void main() {
     await tester.pumpAndSettle();
     final body = tester.getRect(find.byType(QcfPageBody));
     final slot = shortSpacing;
-    final blockTop =
-        tester.getRect(wordOn(firstPage, 1)).center.dy - 1.5 * slot;
-    final blockBottom =
-        tester.getRect(wordOn(firstPage, 7)).center.dy + 0.5 * slot;
+    final blockTop = wordRect(tester, firstPage, 1).center.dy - 1.5 * slot;
+    final blockBottom = wordRect(tester, firstPage, 7).center.dy + 0.5 * slot;
     final topGap = blockTop - body.top;
     final bottomGap = body.bottom - blockBottom;
     expect(
@@ -513,21 +525,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final page = tester.getRect(find.byType(QcfPageBody));
-    // The artwork's own box, inside the band (which spans the whole line).
-    final band = tester.getRect(
-      find.descendant(
-        of: find.byType(SurahHeaderBand),
-        matching: find.byType(Image),
-      ),
-    );
+    final render = bodyState(tester).debugRender!;
+    final band = render.headerBandRects.first.shift(page.topLeft);
 
     // The artwork's own shape — never stretched, never cropped.
     expect(
       band.width / band.height,
       closeTo(SurahHeaderBand.artworkAspect, 0.05),
     );
-    // And it stops short of both edges: the report was that it ran flush
-    // against them.
+    // And it stops short of both edges.
     expect(band.width, lessThan(page.width));
     expect(band.left, greaterThan(page.left + 8));
     expect(band.right, lessThan(page.right - 8));
@@ -547,13 +553,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final body = tester.getRect(find.byType(QcfPageBody));
-    final surah = tester.getRect(
-      find.byWidgetPredicate(
-        (widget) => widget is Text && (widget.data ?? '').startsWith('سورة'),
-      ),
-    );
-    // The page's own number, which is the bottom strip's whole content.
-    final number = tester.getRect(find.text('٣'));
+    final render = bodyState(tester).debugRender!;
+    final surah = render.surahLabelRect.shift(body.topLeft);
+    final number = render.pageNumberRect.shift(body.topLeft);
 
     // The print sits *inside* both bars instead of under them, while the paper
     // still reaches the screen's edges.

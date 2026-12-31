@@ -36,8 +36,16 @@ points, the same boards, the same notices.
    - **«مزايدة»** — the wird is finished **first** (the very same provider write
      اليوم makes, so the two screens can never disagree about the day), and then
      a session opens. The reader stays exactly where it is.
-4. While a session is open, a bar sits at the bottom with «مزايدة جارية», the
-   pages read, and **«إنهاء مزايدة»**. The pager is inset by the bar's height, so
+4. Leaving the reader (back/close), pausing the app or a killed app closes the
+   open session immediately; a killed app's persisted session is recovered and
+   closed on next launch. Only a page whose 25s completed is counted, and the
+   same page can never be counted twice.
+5. Pages count only after **25 continuous seconds** on screen (one cancellable
+   Timer per page; leaving cancels and returning restarts). The page behind the
+   completion card never counts while it is open; «إنهاء الورد» leaves it
+   uncounted, while «مزايدة» starts its 25 seconds from that press. While a
+   session is open, a bar sits at the bottom with «مزايدة جارية», the pages
+   read, and **«إنهاء مزايدة»**. The pager is inset by the bar's height, so
    the page is never covered, and the bar does **not** hide with the chrome — the
    owner's rule is that the button stays visible for the whole session.
 5. «إنهاء مزايدة» records the session and returns the member to the screen they
@@ -77,11 +85,22 @@ without forbidding a second session.
 - **A retry is the same session.** The measured record is made with an
   idempotency key (exactly like `complete_wird`), so a double tap, a dropped
   answer or an offline sync can never make a second one.
-- **Every page is paid.** The day's points are the day's sessions **summed**,
-  at 1 a page with **no cap** (owner, 2026-12-13) — so splitting the reading into
-  five sessions pays exactly what reading it in one pays, and reading more is
-  worth more. Only the wird's own pages carry a cap — 20 (see
-  `docs/points-economy.md`).
+- **Every page is paid, with no daily cap (owner, 2026-12-31).** The day's
+  points are the day's sessions **summed**, at 1 point a page with no cap;
+  counted pages are also uncapped. Splitting the reading into five sessions pays
+  exactly what reading it in one pays, and reading more is worth more. Only the
+  wird's own pages carry a cap — 20 (see `docs/points-economy.md`).
+- **Notices follow real changes.** A first bid announces its pages; raising an
+  open bid announces only the added amount («فلان زايد فوق مزايدته بصفحتين»);
+  a new session after a completed one announces as an addition; decreasing or
+  cancelling sends no notice. Retries/replays/offline sync never duplicate one.
+- **The sheet is state-aware and guarded.** Never bid: pages/range + confirm.
+  Active: current bid range, increase/decrease preview (old → new), read now,
+  cancel, and «أنهيت مزايدتي» when the wird is finished. Completed: summary +
+  new session. Every mutation disables all buttons immediately, shows a spinner
+  on the pressed button, reports refusals in Arabic inline and keeps state on
+  failure; success refreshes the card immediately. Offline actions queue and
+  overlay optimistically.
 - **A day owns its sessions.** The device drops an open session that began
   before midnight (Damascus), and the server refuses a session that is not
   today's. Nothing spans two days.
@@ -102,9 +121,10 @@ without forbidding a second session.
 - `mazayadaSessionControllerProvider(assignmentId)` is the one state the reader
   and اليوم share: one session, whichever surface started it.
 - `pendingMazayada` pushes the queue (best effort) from the surfaces that can
-  afford the request — the reader, and Today after a pull-to-refresh — so a
-  session read offline lands as soon as there is a connection. Until it does, the
-  member is told the truth («سُجّلت مزايدتك على جهازك وستُزامن…»).
+  afford the request — the reader, and Today after a pull-to-refresh — and the
+  shared ordered offline queue (`docs/offline-mode.md`) sends wird finish first,
+  then the measured session. Until it does, the member is told the truth
+  («سُجّلت مزايدتك على جهازك وستُزامن…»).
 
 ## Surfaces
 

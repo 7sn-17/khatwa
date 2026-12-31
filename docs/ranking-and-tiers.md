@@ -9,17 +9,20 @@
   the app settings.
 - **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات. «النشاط الدوري» is gone.
-- **Pages are completion facts + live reading (V3):** finishing/marking the wird
-  and completing a bid credit their pages immediately; `record_reading_page`
-  credits a page only after the reader stays on it for five continuous seconds
-  (a quick jump does not count), before «أنهيت وردي»; there is no 30-second
-  display rule. Live pages outside the assignment range count as extra pages on
-  the pages board (kept when turning back), while extra points still follow the
-  wird-done rule. A completed assignment credits its **full range** (backlog +
-  today's due portion) for the pages board, counted once per member/day across
-  groups, capped at 60/day; backlog/late pages earn no points (due-only points:
-  2/page up to 20, cap 40 — no completion bonus). Undo keeps
-  live-read pages and drops completion-credited pages. Older completed catch-up days from
+- **Pages are completion facts + live reading (V3, dwell 25s from 2026-12-31):**
+  finishing/marking the wird and completing a bid credit their pages immediately;
+  `record_reading_page` credits a page only after the reader stays on it for
+  **25 continuous seconds** (one cancellable Timer per page; leaving cancels and
+  returning restarts), before «أنهيت وردي»; there is no 30-second display rule.
+  The page behind the completion card never counts while it is open: finish
+  leaves it uncounted and mazayada starts its 25s from that press. Live pages
+  outside the assignment range count as extra pages on the pages board (kept
+  when turning back), while extra points still follow the wird-done rule. A
+  completed assignment credits its **full range** (backlog + today's due
+  portion) for the pages board, counted once per member/day across groups, with
+  **no daily cap**; backlog/late pages earn 1 point per two pages per day (due-only points: 2/page
+  up to 20, cap 40 — no completion bonus). Undo keeps live-read pages and drops
+  completion-credited pages. Older completed catch-up days from
   2026-12-25 were repaired by the backlog backfill. A frozen day cannot be completed;
   streak counters stay live on the board without waiting for midnight; the
   legacy `record_page_display` is a no-op. Past completions blocked by the old
@@ -115,10 +118,14 @@ constant (`kRealtimeMaxMembers`); no rule re-hardcodes them.
 
 | Members | «صديقك أنهى» | A bid | Realtime |
 | --- | --- | --- | --- |
-| 1–10 | the day's first 3 finishers | the day's **first 3 bids** | on |
-| 11–30 | the day's first 3 finishers | the day's first 3 bids | on |
-| 31–100 | nobody (in-app only) | the day's first 3 bids | **off** |
-| 101–300 | nobody (in-app only) | the day's first 3 bids | **off** |
+| ≤10 | every finisher (≤10) | every bidder | on |
+| 11–15 | first 5 finishers | first 5 bidders | on (no Realtime above 30) |
+| 16–300 | first finisher only | first bidder only | off above 30 |
+
+The 2026-12-31 owner rules replace the old first-3 tiers: the rest of each
+group still gets the inbox row with `push_enabled=false`; first-bid rank is each
+person's first bid of the day, increases keep that rank and send delta only;
+undo removes unsent finish rows and sent rows stay deduped.
 
 The bid cap holds at **every** size (owner, 2026-12-12): a busy small group
 should not ring for every raise. It changed from "every bid in a group of 1–10"
@@ -135,15 +142,15 @@ and ranking are refreshed by a pull. Nothing polls.
 ## What a page is worth (historical Stage D3 — superseded by Ranking V2/V3 above)
 
 > The formula below is kept as history. Days from 2026-12-25 use Ranking V2/V3
-> above; backlog/late pages count for pages only and earn no points.
+> above; backlog/late pages count for pages and earn 1 point per two backlog pages per day.
 
 `recompute_day_points` writes, for each member-day:
 
 - **10 points a page read** (an assignment's pages plus a bid's extra pages);
 - **+30** for finishing before 12:00 in Damascus;
 - **+50** for a bid completed that day;
-- Backlog/late pages count on the pages board but earn 0 points (due-only
-  points, owner-confirmed 2026-12-28).
+- Backlog/late pages count on the pages board and earn 1 point per two backlog
+  pages completed per day; due points stay 2/page.
 
 Being first is recorded (`finish_rank`) and shown; it is not scored. A finished
 khatmah is an achievement counted in `khatmah_members`, never points.
@@ -181,8 +188,8 @@ ranking, not to one board's chips. Its first version answered "which board is
 which" and stopped there, so the question the screen actually raises — «من أين
 جاءت هذه النقاط؟» — was left open (owner's report, 2026-12-15). It now opens
 with **the economy itself**, in the order a day happens — each due page of
-today's assignment (2 points per page including backlog, up to 20; no
-completion bonus), extra reading (1 point a page, up to 30),
+today's assignment (2 points per due page up to 20; backlog 1 point per two pages per day; no
+completion bonus), extra reading (1 point a page, uncapped),
 adhkar (10/10/5, cap 25), unlimited sublinear streak (`ceil(sqrt(days))`), and
 rewards (15 full week, 100 khatmah) — then the five boards
 follow, one heading each, and the tie rule closes the window in its own section.

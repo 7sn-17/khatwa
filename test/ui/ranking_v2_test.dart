@@ -82,7 +82,7 @@ void main() {
     }
   });
 
-  testWidgets('points source card shows the five economy sources', (
+  testWidgets('points source card names every source and deductions', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -91,12 +91,20 @@ void main() {
           body: SingleChildScrollView(
             child: PointsSourcesCard(
               sources: PointsSources(
-                wird: 50,
+                wird: 40,
                 extra: 15,
-                adhkar: 25,
+                adhkar: 30,
                 streak: 10,
-                rewards: 30,
-                total: 130,
+                rewards: 18,
+                total: 107,
+                backlog: 4,
+                morning: 10,
+                evening: 10,
+                sleep: 5,
+                afterPrayer: 5,
+                weekly: 15,
+                invitations: 3,
+                losses: -10,
               ),
             ),
           ),
@@ -111,13 +119,20 @@ void main() {
     for (final label in <String>[
       l10n.pointsSourceWird,
       l10n.pointsSourceExtra,
-      l10n.pointsSourceAdhkar,
+      l10n.pointsSourceBacklog,
+      l10n.pointsSourceMorning,
+      l10n.pointsSourceEvening,
+      l10n.pointsSourceSleep,
+      l10n.pointsSourceAfterPrayer,
+      l10n.pointsSourceWaking,
       l10n.pointsSourceStreak,
       l10n.pointsSourceRewards,
+      l10n.pointsSourceInvitations,
+      l10n.pointsSourceLosses,
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    expect(find.text(l10n.pointsAmount(130)), findsOneWidget);
+    expect(find.text(l10n.pointsAmount(107)), findsOneWidget);
   });
 
   testWidgets('points source card switches between daily and all-time', (

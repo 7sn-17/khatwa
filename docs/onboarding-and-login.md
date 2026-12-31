@@ -254,7 +254,7 @@ resolution falls back if it has to.
 The payload already carries what the fix needs: `send-notifications` adds
 `data.group_id` whenever the queued row has a group (`if (row.group_id)
 data.group_id = row.group_id`), and `PushMessage.groupId` reads it back. A
-notification with **no** group — a personal milestone, the weekly summary —
+notification with **no** group — a personal milestone or an announcement —
 opens Today without changing which group is shown: a tap always takes the member
 into the app.
 

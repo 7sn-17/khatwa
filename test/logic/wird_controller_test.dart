@@ -188,7 +188,7 @@ void main() {
     when(() => repository.fetchToday('g1')).thenAnswer(
       (_) async => _assignmentWith(status: AssignmentStatus.completed),
     );
-    when(() => repository.undo('a1'))
+    when(() => repository.undo('a1', clientTime: any(named: 'clientTime')))
         .thenAnswer((_) async => _assignmentWith());
 
     final container = makeContainer();

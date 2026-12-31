@@ -110,6 +110,17 @@ class PointsSources {
     required this.streak,
     required this.rewards,
     required this.total,
+    this.morning = 0,
+    this.evening = 0,
+    this.sleep = 0,
+    this.afterPrayer = 0,
+    this.waking = 0,
+    this.adhkarOther = 0,
+    this.weekly = 0,
+    this.invitations = 0,
+    this.adjustments = 0,
+    this.losses = 0,
+    this.backlog = 0,
   });
 
   /// Decodes one row.
@@ -120,6 +131,17 @@ class PointsSources {
     streak: (json['streak'] as num?)?.toInt() ?? 0,
     rewards: (json['rewards'] as num?)?.toInt() ?? 0,
     total: (json['total'] as num?)?.toInt() ?? 0,
+    morning: (json['morning'] as num?)?.toInt() ?? 0,
+    evening: (json['evening'] as num?)?.toInt() ?? 0,
+    sleep: (json['sleep'] as num?)?.toInt() ?? 0,
+    afterPrayer: (json['after_prayer'] as num?)?.toInt() ?? 0,
+    waking: (json['waking'] as num?)?.toInt() ?? 0,
+    adhkarOther: (json['adhkar_other'] as num?)?.toInt() ?? 0,
+    weekly: (json['weekly'] as num?)?.toInt() ?? 0,
+    invitations: (json['invitations'] as num?)?.toInt() ?? 0,
+    adjustments: (json['adjustments'] as num?)?.toInt() ?? 0,
+    losses: (json['losses'] as num?)?.toInt() ?? 0,
+    backlog: (json['backlog'] as num?)?.toInt() ?? 0,
   );
 
   /// Points from the daily wird.
@@ -139,4 +161,20 @@ class PointsSources {
 
   /// The total, as the server's own sum.
   final int total;
+
+  /// Adhkar groups by name (points earned by each).
+  final int morning;
+  final int evening;
+  final int sleep;
+  final int afterPrayer;
+  final int waking;
+  final int adhkarOther;
+
+  /// Weekly/khatmah rewards, invitations, positive admin adjustments and
+  /// losses (negative; absence/freeze deductions and negative adjustments).
+  final int weekly;
+  final int invitations;
+  final int adjustments;
+  final int losses;
+  final int backlog;
 }

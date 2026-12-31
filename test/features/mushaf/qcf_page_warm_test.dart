@@ -4,9 +4,12 @@ import 'dart:typed_data';
 import 'package:brotli_fast/brotli_fast.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/features/mushaf/data/qcf_data.dart';
+import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack_store.dart';
+import 'package:khatwa/features/mushaf/data/reader_theme.dart';
 import 'package:khatwa/features/mushaf/presentation/qcf_page_view.dart';
+import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The first-swipe stutter fix, held down: a neighbour's glyphs can be
@@ -41,35 +44,60 @@ void main() {
     ],
   );
 
-  test(
-    'warming a page rasterises it without throwing, in either mode',
-    () async {
-      // The page font is not loaded in a test, so the glyphs fall back — what
-      // is held down is the shape of the work: one bounded picture, disposed,
-      // at the painted size and resolution.
-      await warmQcfPageGlyphs(
-        pageOf(100),
-        fontSize: qcfScriptSize(const Size(400, 800)),
-        dark: false,
-        pixelRatio: 3,
-      );
-      await warmQcfPageGlyphs(
-        pageOf(101),
-        fontSize: qcfScriptSize(const Size(400, 800)),
-        dark: true,
-        pixelRatio: 2,
-      );
-    },
+  late AppLocalizations l10n;
+
+  setUpAll(() async {
+    l10n = await AppLocalizations.delegate.load(const Locale('ar'));
+  });
+
+  QcfPageRender rendered(int page) => renderQcfPage(
+    key: QcfPageRenderKey(
+      page: page,
+      themeId: readerThemeLight.id,
+      width: 400,
+      height: 800,
+      safeTop: 0,
+      safeBottom: 0,
+      localeName: 'ar',
+    ),
+    page: pageOf(page),
+    theme: readerThemeLight,
+    viewPadding: EdgeInsets.zero,
+    l10n: l10n,
   );
 
-  test('warming an empty or degenerate page is a no-op', () async {
-    await warmQcfPageGlyphs(
-      const QcfPage(page: 1, lines: <QcfLine>[]),
-      fontSize: 20,
-      dark: false,
-      pixelRatio: 3,
+  test('warming a prepared page rasterises it in either mode', () async {
+    final light = rendered(100);
+    addTearDown(light.release);
+    await warmQcfPagePicture(light, pixelRatio: 3);
+    final dark = rendered(101);
+    addTearDown(dark.release);
+    await warmQcfPagePicture(dark, pixelRatio: 2);
+    // The render carries one picture and measured word rectangles computed
+    // once during preparation, without a widget tree.
+    expect(light.wordRects, isNotEmpty);
+    expect(light.ayahOf, hasLength(light.wordRects.length));
+  });
+
+  test('warming a degenerate page is a no-op', () async {
+    final empty = renderQcfPage(
+      key: const QcfPageRenderKey(
+        page: 1,
+        themeId: 'light',
+        width: 400,
+        height: 800,
+        safeTop: 0,
+        safeBottom: 0,
+        localeName: 'ar',
+      ),
+      page: const QcfPage(page: 1, lines: <QcfLine>[]),
+      theme: readerThemeLight,
+      viewPadding: EdgeInsets.zero,
+      l10n: l10n,
     );
-    await warmQcfPageGlyphs(pageOf(2), fontSize: 0, dark: false, pixelRatio: 3);
+    addTearDown(empty.release);
+    await warmQcfPagePicture(empty, pixelRatio: 3);
+    expect(empty.wordRects, isEmpty);
   });
 
   test('the script size is capped by width and by a full page height', () {
@@ -101,12 +129,12 @@ void main() {
     expect(await store.fontBytes(101), isNull);
   });
 
-  test('a cancelled warm-up stops before doing any rasterising work', () async {
+  test('a cancelled warm-up releases without rasterising', () async {
     var checks = 0;
-    await warmQcfPageGlyphs(
-      pageOf(100),
-      fontSize: qcfScriptSize(const Size(400, 800)),
-      dark: false,
+    final render = rendered(100);
+    addTearDown(render.release);
+    await warmQcfPagePicture(
+      render,
       pixelRatio: 3,
       isCancelled: () {
         checks++;
@@ -114,5 +142,39 @@ void main() {
       },
     );
     expect(checks, greaterThan(0));
+  });
+
+  test('font families accumulate honestly across a long session', () async {
+    final bytes = File(
+      'assets/fonts/ibm_plex_sans_arabic/IBMPlexSansArabic-Regular.ttf',
+    ).readAsBytesSync();
+    final loader = QcfFontLoader((page) async => bytes);
+    expect(await loader.ensure(1), isTrue);
+    expect(await loader.ensure(2), isTrue);
+    // Flutter has no font unload: the loader reports the real cumulative bytes
+    // instead of pretending a family was evicted.
+    expect(loader.loadedCount, 2);
+    expect(loader.loadedBytes, bytes.length * 2);
+    expect(await loader.ensure(1), isTrue);
+    expect(loader.loadedBytes, bytes.length * 2);
+  });
+
+  test('the render cache keeps a bounded LRU and releases pictures', () {
+    final cache = QcfPageRenderCache(capacity: 2);
+    addTearDown(cache.clear);
+    final a = rendered(1);
+    final b = rendered(2);
+    cache
+      ..put(a)
+      ..put(b);
+    expect(cache.length, 2);
+    expect(identical(cache.get(a.key), a), isTrue);
+    final c = rendered(3);
+    cache.put(c);
+    expect(cache.length, 2);
+    // Reading A refreshed it as most recent, so B is the evicted entry.
+    expect(cache.get(b.key), isNull);
+    expect(cache.get(a.key), same(a));
+    expect(cache.get(c.key), same(c));
   });
 }

@@ -16,6 +16,7 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_adhkar_provider.dart';
 import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
+import 'package:khatwa/logic/providers/open_ranking_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
 import 'package:khatwa/logic/providers/ranking_provider.dart';
@@ -387,7 +388,6 @@ class _AppShellState extends ConsumerState<AppShell> {
           category,
           content: content,
           progress: ref.read(adhkarProgressProvider),
-          day: DateTime.now(),
         );
       } on Object {
         if (!mounted) return;
@@ -572,6 +572,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (next == null) return;
       WidgetsBinding.instance.addPostFrameCallback((_) => _showAdhkar(next));
     });
+    // «عرض التصنيف» from the season announcement switches to the live
+    // Ranking tab; the tab resets to all-time points on the request.
+    ref.listen<int>(openRankingProvider, (previous, next) {
+      if (next <= (previous ?? 0)) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onTap(3);
+      });
+    });
     // A new-report notice for the app administration opens the reports desk.
     ref.listen(openAdminReportsProvider, (_, next) {
       if (next == 0) return;
@@ -691,7 +699,16 @@ class _AppShellState extends ConsumerState<AppShell> {
         // the same read a reopen makes — one small call, never a poll.
         onRefresh: () async {
           ref.invalidate(myNotificationsProvider);
-          await ref.read(myNotificationsProvider.future);
+          try {
+            await ref.read(myNotificationsProvider.future);
+          } on Object {
+            if (!context.mounted) return;
+            KhatwaToast.show(
+              context,
+              title: AppLocalizations.of(context).refreshFailed,
+              type: ToastType.error,
+            );
+          }
         },
       ),
     );

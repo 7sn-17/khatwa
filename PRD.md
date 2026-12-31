@@ -187,7 +187,7 @@ The principle: **Distribute tasks, do not distribute data. There is one single s
 ### 6.4 Joining in the Middle of a Khatmah
 - A person who joins a group that is ahead of their personal page owes the full contiguous backlog from their personal pointer to the group's current wird end (no daily cap or splitting); it stays displayed until done. Their personal streak carries over, never reset by joining.
 - If their pointer is ahead of every member/bid of the target group the join is refused; a bidder reaching their page allows joining and their already-read pages count as bidding without new points for those pages.
-- Today shows the backlog as `من الصفحة X إلى الصفحة Y` with the remaining count; in-app reading moves the displayed start to the reader's current page live in both directions (backturning moves it back), while the personal furthest pointer never regresses on sync, migration or group edits. The next day's assignment starts from the last page the member actually stopped on (`current_page`; an unopened missed day carries its start), never from a furthest pointer advanced by a page that was merely opened, so the backlog stays until done. Opening a wird from the app uses the server's page, not the account-wide saved Mushaf position. Backlog/late pages count in the pages total/ranking but earn no points; «أنهيت وردي» credits the whole assignment (trust rule).
+- Today shows the backlog as `من الصفحة X إلى الصفحة Y` with the remaining count; in-app reading moves the displayed start to the reader's current page live in both directions (backturning moves it back), while the personal furthest pointer never regresses on sync, migration or group edits. The next day's assignment starts from the last page the member actually stopped on (`current_page`; an unopened missed day carries its start), never from a furthest pointer advanced by a page that was merely opened, so the backlog stays until done. Opening a wird from the app uses the server's page, not the account-wide saved Mushaf position. Backlog/late pages count in the pages total/ranking and earn 1 point per two backlog pages completed per day (an odd page waits for a second backlog page the same day); «أنهيت وردي» credits the whole assignment (trust rule).
 
 ### 6.5 Admin — Transfer, Kick, and Ending
 - **Kick:** The admin can kick an inactive, disruptive, or always streak-breaking member. A kicked member cannot return with the same code if it was regenerated, and cannot return to a public group if they were banned from it.
@@ -332,10 +332,13 @@ This section is the most important change in this document, based on the product
   counted, or the wird's own, can never be counted again. A measured session also
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
-- **A mazayada pays 1 a page, up to 30 pages a day** (raised 2026-12-26);
-  pages beyond that are still recorded but earn no points. A page is counted
-  once per user/day across all groups and is credited the moment the wird or the
-  bid is completed — however the member read.
+- **A mazayada pays 1 point for every page, with no daily cap** (owner,
+  2026-12-31): every extra page read is recorded and paid, and counted pages
+  have no daily ceiling. A page is counted once per user/day across all groups
+  and is credited the moment the wird or the bid is completed — however the
+  member read. Notifications announce a first bid with its pages, an increase
+  with only the added amount, and a new session after a completed one as an
+  addition; decreasing/cancelling sends no notice.
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
@@ -345,30 +348,31 @@ The Ranking V2 economy replaces the earlier attendance/early/first-three formula
 for days from 2026-12-25 forward. Ranking V3 (2026-12-26) removes the 30-second
 page-display rule and credits pages on completion; blocked past days are
 backfilled. The +10 daily-wird completion bonus was removed the same day (base
-cap now 95) and launch-day rows were recomputed; past days are not otherwise
-re-scored.
+without mazayada is 65; mazayada became uncapped on 2026-12-31) and launch-day
+rows were recomputed; past days are not otherwise re-scored.
 
 ```
 Daily points (per member, once per day across all groups):
   Wird      2 points per assignment page, up to 20 pages (cap 40; no completion bonus)
-  Extra     1 point per counted page, up to 30 pages (mazayada)
+  Extra     1 point per counted page (mazayada), NO daily cap
   Adhkar    morning 10 (Fajr–noon; half 5)
             evening 10 (Asr–midnight; half 5)
             sleep or prayer group 5, once daily (cap 25)
   Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
   Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       base 95 (wird 40 + extra 30 + adhkar 25) + streak + rewards
-  Pages     counted wird + extra pages, capped at 60/day
+  Base      wird 40 + adhkar 25 (65) + unlimited mazayada + streak + rewards
+  Pages     counted wird + extra pages, no daily cap
 ```
 
 - **No completion bonus:** finishing the daily wird does not add a separate 10
   points; the daily portion pays only its 2 points per due page (up to 20).
-- **Live page progress:** the reader calls `record_reading_page(assignment, page, shown_at)` for every settled page (the opening page still waits five seconds), so pages and due-page points count before the member presses «أنهيت وردي»; the page is credited at most once per reading cycle and the displayed current page follows the reader both ways. Completion still credits the full assignment range, unlocks extra/streak points, and is the only route to weekly/khatmah progress.
+- **Live page progress (25-second continuous dwell):** every page — opening, turn or jump — counts as read only after staying on screen for **25 continuous seconds** using one cancellable timer per page (no periodic ticker, no per-second rebuild). Leaving earlier cancels the credit; returning starts the 25 seconds over. The page behind the completion window never counts while the dialog is open; choosing «إنهاء الورد» does not count it, while «مزايدة» starts its 25-second timer from that press. The page is credited at most once per reading cycle and the displayed current page follows the reader both ways. Completion still credits the full assignment range, unlocks extra/streak points, and is the only route to weekly/khatmah progress.
 - **Finishing/marking the wird and completing a bid credit their pages
   immediately**, however the member read (own mushaf or in-app). A completed
   wird credits its entire assignment range: all pages count on the pages board
-  (max 60/day) but **backlog/late pages earn no points** — points use only
-  today's due portion (or the member's own next pages when ahead). Pages are
+  with no daily cap; **backlog/late pages earn 1 point per two pages per day**
+  while due points use today's due portion (or the member's own next pages when
+  ahead). Pages are
   credited once per reading cycle (one credit per page per cycle, claimed
   before page_reads, never twice across a transfer, bidder exception, re-read
   or re-sync; a new khatmah cycle earns again); offline completion is accepted
@@ -378,24 +382,24 @@ Daily points (per member, once per day across all groups):
   state is derived server-side from canonical category totals, inhumanly fast
   taps are refused, and replays are idempotent.
 - **No before-noon bonus and no first-three bonus.** Only same-day completion
-  matters. Backlog pages count in the pages total but earn 0 points; due pages
-  (or the member's own next pages when ahead) earn 2 points per page up to 20
-  pages/40 points per day. Streak points are unlimited but sublinear
+  matters. Backlog pages count in the pages total and earn 1 point per two backlog
+  pages per day; due pages (or the member's own next pages when ahead) earn 2
+  points per page up to 20 pages/40 points per day. Streak points are unlimited but sublinear
   (`ceil(sqrt(days))`), never a flat 1/day. Full-week bonus is 15 points. A
   freeze day earns no daily points.
 - **Worked examples:** 5-page wird completed + morning/evening adhkar + streak
   day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 2 = **32**; 20-page wird
   completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 4 = **44**;
   10-page wird + 15 extra + half morning + sleep group + streak 1 = 20 + 15 +
-  5 + 5 + 1 = **46**; base ceiling = 40 + 30 + 25 = **95** + unlimited streak
-  + weekly (15) / khatmah (100) rewards.
+  5 + 5 + 1 = **46**; base without mazayada = 40 + 25 = **65**, plus unlimited
+  mazayada (1/page), unlimited streak and weekly (15) / khatmah (100) rewards.
 
 **Billable pages (for points):** today's due portion (or the member's own next
 pages when ahead), capped at 20 pages/40 points per day, plus any extra pages
-of a completed bid. Backlog/late pages count on the pages board but earn 0
-points; each distinct page is credited once per reading cycle (never twice
+of a completed bid. Backlog/late pages count on the pages board and earn 1 point per two backlog
+pages per day; each distinct page is credited once per reading cycle (never twice
 across a transfer/bidder exception/re-read; a new khatmah cycle is new
-reading) and pages count under the 60-page daily cap.
+reading) and pages have no daily cap.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -405,9 +409,9 @@ reading) and pages count under the 60-page daily cap.
 ## 11. Points and Ranking
 
 ### 11.1 Points
-- The points of Section 10.4 (Ranking V2): wird, extra reading, adhkar, streak
-  and bonuses; base components cap at 95/day, plus unlimited sublinear streak
-  points, weekly (15) and khatmah (100) rewards.
+- The points of Section 10.4 (Ranking V2/V3): wird, uncapped mazayada, adhkar,
+  streak and rewards; wird+adhkar base is 65/day, mazayada is unlimited, plus
+  unlimited sublinear streak points, weekly (15) and khatmah (100) rewards.
 - Points are used for ranking, and for buying a freeze (100 points, under
   review against the new scale).
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
@@ -442,12 +446,12 @@ All notifications mentioned from the start of the project until now, collected h
 1. **Today's wird:** At 6:00 AM Syria time. "Today's wird: from page X to page Y".
 2. **Afternoon reminder:** If the user has not finished their wird, a reminder in the afternoon.
 3. **Last warning:** At 10:00 PM (two hours before the end of the day). "Two hours left, you have not finished your wird yet".
-4. **Weekly summary:** Once a week, a summary of the group's achievement.
+4. ~~Weekly summary~~ **removed 2026-12-31** (no row generated or shown; replaced by the weekly top-three in-app announcement).
 
 ### 12.2 Group Notifications
-5. **A friend finished:** "X finished their wird today".
-6. **A friend bid:** "X bid +5 pages".
-7. **Today's winner:** Announcement of today's winner and their points.
+5. **A friend finished:** "X finished their wird today". Push rule by current group size: ≤10 members every finisher; 11–15 first five finishers; ≥16 first finisher only; the rest inbox-only (`push_enabled=false`). Finisher never receives self; undo removes unsent rows and sent rows stay deduped.
+6. **A friend bid:** "X bid +5 pages". Same group-size rule/ranks (≤10 all bidders; 11–15 first five bidders; ≥16 first bidder), ranked by each person's first bid that day; increase keeps rank and announces delta only; decrease/cancel silent; retries/replays deduped.
+7. ~~Today's winner~~ **removed 2026-12-31** (never generated/sent/shown). Instead an in-app `season_announcement` popup on first entry after a week (Sat–Fri) and/or month ends announces the top three points, monthly section first when both end together, idempotent once per period/user, stays in inbox, uses the ranking podium/tie sheet; «عرض التصنيف» opens the live all-time points ranking.
 8. **Joining or leaving:** "X joined the group" / "X left the group" / "X was kicked".
 9. **Khatmah approaching:** When 10 pages remain, and when the khatmah finishes.
 
@@ -472,7 +476,7 @@ All notifications mentioned from the start of the project until now, collected h
 ### 12.4 The "Keep It Up" (Nudge) Button
 - In the members list, any member can press "Keep it up" on a friend who has not finished their wird yet.
 - The friend receives a notification: "X says to you: Keep it up, and finish your wird".
-- **Limit to prevent annoyance:** A maximum of twice a day, from the same person to the same friend. After that the button is disabled until the next day.
+- **Limit to prevent annoyance:** One nudge per sender/recipient/Damascus day. Recipient limit: ≤10 members unlimited received per day; >10 members first five senders/day (later senders get `recipient_daily_limit`). A recipient who muted encouragement gets nothing and the sender is told.
 - "Keep it up" does not affect the streak or points. It is encouragement only.
 
 ### 12.5 General Notification Rules
@@ -639,9 +643,8 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - `groups.khatmah_number` and `khatmahs` (Phase 6): the khatmah closes the
   night `current_group_page` reaches 604, and the archive keeps the day, the
   members and a certificate payload the app renders.
-- `notifications_log` keeps **ten days** (owner, 2026-12-13; Phase 6 made it
-  bounded), pruned in bounded batches — the one table that would otherwise grow
-  without bound.
+- `notifications_log` keeps **seven days** (2026-12-31; was ten), pruned in
+  bounded batches — the one table that would otherwise grow without bound.
 - `groups.khatmah_started_at` and the `khatmahs.certificate` payload (Phase 6):
   the khatmah's date range, the pages per day, and every reader with the pages
   they read, so the app can draw the certificate without a migration.
@@ -695,7 +698,7 @@ The group admin's two fields are a real write, and they say when they land:
 - **Local cache in the app:** Today's wird, member status, and today's leaderboard are saved locally, and update only when a Realtime event arrives or when the app is opened. No new request without need.
 - **Leaderboard cache:** The leaderboard is calculated once a day and saved in a ready table. Opening the leaderboard page reads the ready table, and does not recalculate.
 - **Image cache:** Google images are saved locally after the first download, and are not downloaded every time.
-- **The policy is hybrid, and the split is binding (2026-12-11).** Dynamic reads — today's wird and the group's day view, the leaderboards, the member's groups — are **network-first and are never painted stale**: a rebuild reads the server, a mutation invalidates immediately, and Realtime updates the screen in place. The member's own facts — their profile name and photo, their mushaf reading position and downloaded pages, their appearance and reading direction, their reminder times — are **cache-first**: they draw from the device on the first frame and refresh silently behind it. The locally saved wird is an **offline fallback**, used only when the read fails and only when the saved row is *today's*; a saved range from yesterday is never shown as today's.
+- **The policy is hybrid, and the split is binding (2026-12-11; offline correction 2026-12-31).** Dynamic reads — today's wird and the group's day view, the leaderboards, the member's groups — read the server first; a fresh answer replaces saved data immediately (a mutation invalidates immediately, Realtime updates in place). First entry shows the loading skeleton while that read runs; if it succeeds real data paints directly; if it fails (offline/weak) the saved data paints the same real screen with no offline card, empty state or loading skeleton. Saved rows are never left stale when online. The member's own facts — their profile name and photo, their mushaf reading position and downloaded pages, their appearance and reading direction, their reminder times — are **cache-first**: they draw from the device on the first frame and refresh silently behind it. The locally saved wird is an **offline fallback**, used only when the read fails and only when the saved row is *today's*; a saved range from yesterday is never shown as today's. Offline, the only marker is a centred label at the top of the wird card: «وضع عدم اتصال بالإنترنت (آخر بيانات محفوظة تُعرض الآن)»; all main screens support pull-to-refresh that awaits fresh data and reports failure without blanking old data.
 - **Waiting is honest and invisible.** No loading UI appears for the first 300 ms of a read (a quick read shows nothing at all); a longer wait shows a skeleton drawn at the size of the content it replaces; a failed first read shows one sentence and «إعادة المحاولة» rather than a spinner that never ends. See `docs/loading-and-caching.md`.
 - **An action that cannot reach the server says so.** A create, a join, a bid or an admin save that fails because there is no connection (a socket failure, a timeout, a dropped connection) is refused with «لا يوجد اتصال بالإنترنت. يرجى المحاولة لاحقاً.» — never «حدث خطأ», and never a spinner. Finishing the wird is the one exception: it is queued locally and shows «سيُزامَن».
 
@@ -963,18 +966,22 @@ both the delete and the undo append a row to the insert-only
 - Only the app admin (`is_app_admin`) may change a state, delete or restore.
 - Moving to `done` sets `completed_at`; leaving `done` clears it.
 
-### 21.5 The reading position (owner, 2026-12-13)
+### 21.5 The reading position (owner, 2026-12-13; unified 2026-12-31)
 One position per member, and it is the page they were **last shown** — from the
-daily wird, a mazayada session, a surah jump or plain navigation, backward turns
-included. It is written when the page changes (never on opening the reader, never
-on a new day) and it is held against the authenticated account in
-`reading_positions`, a private table the two RPCs `my_reading_position` and
-`set_reading_position` are the only way into. A write is kept only when it is
-newer than what is stored, so nothing can move the position backwards, and the
-answer is always the row that won. The app asks the device first and the account
-behind the first frame, and a fresh install adopts the account's page instead of
-starting at page one. Reading *statistics* are untouched: the wird, the mazayada
-sessions and every history stay exactly where they were.
+daily wird, a mazayada session, a pledged bid, a surah jump or plain navigation,
+backward turns included. Every exit from the reader saves the current page
+locally immediately and uploads it to the account; read-now/continue buttons
+open this page (falling back to today's wird start only when no position exists),
+while explicit surah/juz/search navigation still opens the page it names. It is
+held against the authenticated account in `reading_positions`, a private table
+the two RPCs `my_reading_position` and `set_reading_position` are the only way
+into. A write is kept only when it is newer than what is stored, so the newest
+device wins and nothing moves the position backwards; the answer is the row that
+won. Offline positions stay local pending and upload on reconnect/next launch.
+On a new day, a saved page before today's wird start (from yesterday) opens at
+today's start instead of re-showing a finished page; a same-day backward page is
+kept for re-reading without changing the wird pointer/points. Reading
+*statistics* are untouched.
 
 ### 21.6 Invitations and referrals (owner, 2026-12-13)
 

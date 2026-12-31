@@ -477,20 +477,29 @@ List<UiMember> uiMembersWithBids(List<UiMember> members, List<GroupBid> bids) {
 /// `counted` the part that has scored; `pending` is what «أنهيت مزايدتي» still
 /// has to confirm, and `id` names the open session when there is one — the only
 /// one a cancel or a confirmation may touch.
-({String id, int pages, int counted, int pending, int startPage})? uiMyBid(
-  Iterable<GroupBid> bids,
-) {
+MyBidView? uiMyBid(Iterable<GroupBid> bids) {
   for (final bid in bids) {
     if (bid.isMe && !bid.isTransfer) {
-      final pending = bid.extraPages - bid.countedPages;
-      return (
+      final fallbackPending = bid.extraPages - bid.countedPages;
+      final activePages = bid.activePages > 0
+          ? bid.activePages
+          : (fallbackPending > 0 ? fallbackPending : 0);
+      return MyBidView(
         id: bid.id,
+        activeBidId: bid.activeBidId,
         pages: bid.extraPages,
         counted: bid.countedPages,
-        pending: pending < 0 ? 0 : pending,
-        // The exact page the extra reading begins on, so «اقرأ الآن» on a bid
-        // opens there and not on the day's first page.
-        startPage: bid.startPage ?? 1,
+        pending: activePages,
+        // The open session's own start first; otherwise the day's first extra
+        // page, so «اقرأ الآن» opens where the reading actually begins.
+        startPage:
+            bid.activeStartPage ??
+            bid.startPage ??
+            ((bid.endPage ?? 0) - bid.extraPages + 1).clamp(1, 604),
+        endPage: bid.endPage,
+        activePages: activePages,
+        activeStartPage: bid.activeStartPage,
+        activeEndPage: bid.activeEndPage,
       );
     }
   }
@@ -627,10 +636,10 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _goldTile,
     kind: l10n.bidWord,
   ),
-  'daily_winner' => (
+  'season_announcement' => (
     icon: LucideIcons.trophy,
     tile: _goldTile,
-    kind: l10n.notifKindWinner,
+    kind: l10n.notifKindAnnouncement,
   ),
   'group_streak_frozen' ||
   'group_frozen' ||

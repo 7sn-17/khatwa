@@ -19,33 +19,14 @@
 ///   a thin gold progress line at the card bottom.
 library;
 
+import 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+export 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart'
+    show AdhkarCardState;
+
 /// Which adhkar category the card currently points at.
-enum AdhkarCardState { morning, evening, sleep }
-
-/// Picks the card state from the clock and, when available, prayer times.
-///
-/// [now] is injectable for tests. [fajr] and [asr] come from the app's
-/// existing prayer-times calculation; when they are null the card falls
-/// back to fixed hours (morning 04:00–15:00, evening 15:00–21:00,
-/// sleep otherwise) so it never breaks without a location.
-AdhkarCardState adhkarCardStateFor({
-  required DateTime now,
-  DateTime? fajr,
-  DateTime? asr,
-}) {
-  final morningStart = fajr ?? DateTime(now.year, now.month, now.day, 4);
-  final eveningStart = asr ?? DateTime(now.year, now.month, now.day, 15);
-  final sleepStart = DateTime(now.year, now.month, now.day, 21);
-
-  if (!now.isBefore(sleepStart) || now.isBefore(morningStart)) {
-    return AdhkarCardState.sleep;
-  }
-  if (!now.isBefore(eveningStart)) return AdhkarCardState.evening;
-  return AdhkarCardState.morning;
-}
 
 /// The emerald adhkar card. Self-contained: drop it into the Today
 /// screen where the week container used to be and wire [onTap] to the
@@ -61,6 +42,7 @@ class AdhkarTodayCard extends StatelessWidget {
     this.completedCount,
     this.totalCount,
     this.isCompleted,
+    this.afterPrayerName,
   });
 
   /// Called with the resolved state so the caller opens the matching
@@ -87,13 +69,20 @@ class AdhkarTodayCard extends StatelessWidget {
   final int? totalCount;
   final bool? isCompleted;
 
+  /// Arabic prayer name for the after-prayer card subtitle.
+  final String? afterPrayerName;
+
   static const _emerald = Color(0xFF0E5A4F);
 
   @override
   Widget build(BuildContext context) {
     final resolved =
         state ??
-        adhkarCardStateFor(now: now ?? DateTime.now(), fajr: fajr, asr: asr);
+        adhkarCardSlotFor(
+          now: now ?? DateTime.now(),
+          fajr: fajr,
+          asr: asr,
+        ).state;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final total = totalCount;
@@ -108,6 +97,11 @@ class AdhkarTodayCard extends StatelessWidget {
         : null;
 
     final (title, freshSubtitle, stateIcon) = switch (resolved) {
+      AdhkarCardState.waking => (
+        'أذكار الاستيقاظ',
+        'ابدأ يومك بذكر الله',
+        LucideIcons.sunrise,
+      ),
       AdhkarCardState.morning => (
         'أذكار الصباح',
         'ابدأ يومك بذكر الله وحصّن نفسك',
@@ -123,6 +117,13 @@ class AdhkarTodayCard extends StatelessWidget {
         'اذكر الله قبل أن تنام',
         LucideIcons.moonStar,
       ),
+      AdhkarCardState.afterPrayer => (
+        'أذكار بعد الصلاة',
+        afterPrayerName == null
+            ? 'أكمل أذكار الصلاة'
+            : 'بعد صلاة $afterPrayerName',
+        LucideIcons.sparkles,
+      ),
     };
     final subtitle = completed
         ? 'أتممتها اليوم، تقبل الله'
@@ -134,10 +135,20 @@ class AdhkarTodayCard extends StatelessWidget {
     // Exact approved simulation gradients (135deg, three stops);
     // evening/night only deepen within the emerald family.
     final gradient = switch (resolved) {
+      AdhkarCardState.waking => const [
+        Color(0xFF1A8068),
+        Color(0xFF0F5F52),
+        Color(0xFF0A443A),
+      ],
       AdhkarCardState.morning => const [
         Color(0xFF177A63),
         Color(0xFF0E5A4F),
         Color(0xFF0A4238),
+      ],
+      AdhkarCardState.afterPrayer => const [
+        Color(0xFF166F5A),
+        Color(0xFF0E5448),
+        Color(0xFF0A3E35),
       ],
       AdhkarCardState.evening => const [
         Color(0xFF155C4B),

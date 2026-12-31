@@ -1,6 +1,7 @@
 import 'package:khatwa/data/models/badge_models.dart';
 import 'package:khatwa/data/models/ranking_board.dart';
 import 'package:khatwa/data/repositories/ranking_repository.dart';
+import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'ranking_provider.g.dart';
@@ -31,6 +32,7 @@ Future<RankingBoardSnapshot> rankingBoard(
     ),
     repository.fetchClock(effectivePeriod),
   ]);
+  ref.read(connectivityProvider.notifier).markOnline();
   return RankingBoardSnapshot(
     rows: results[0]! as List<RankingBoardRow>,
     position: results[1] as RankingPosition?,

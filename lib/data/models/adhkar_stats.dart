@@ -17,6 +17,16 @@ class AdhkarStats {
     this.afterPrayerDays = 0,
     this.wakingStreak = 0,
     this.wakingDays = 0,
+    this.morningToday = false,
+    this.eveningToday = false,
+    this.sleepToday = false,
+    this.afterPrayerToday = false,
+    this.wakingToday = false,
+    this.afterPrayerFajrToday = false,
+    this.afterPrayerDhuhrToday = false,
+    this.afterPrayerAsrToday = false,
+    this.afterPrayerMaghribToday = false,
+    this.afterPrayerIshaToday = false,
   });
 
   /// Decodes the single `my_adhkar_stats` row.
@@ -31,6 +41,17 @@ class AdhkarStats {
     afterPrayerDays: (json['after_prayer_days'] as num?)?.toInt() ?? 0,
     wakingStreak: (json['waking_streak'] as num?)?.toInt() ?? 0,
     wakingDays: (json['waking_days'] as num?)?.toInt() ?? 0,
+    morningToday: (json['morning_today'] as bool?) ?? false,
+    eveningToday: (json['evening_today'] as bool?) ?? false,
+    sleepToday: (json['sleep_today'] as bool?) ?? false,
+    afterPrayerToday: (json['after_prayer_today'] as bool?) ?? false,
+    wakingToday: (json['waking_today'] as bool?) ?? false,
+    afterPrayerFajrToday: (json['after_prayer_fajr_today'] as bool?) ?? false,
+    afterPrayerDhuhrToday: (json['after_prayer_dhuhr_today'] as bool?) ?? false,
+    afterPrayerAsrToday: (json['after_prayer_asr_today'] as bool?) ?? false,
+    afterPrayerMaghribToday:
+        (json['after_prayer_maghrib_today'] as bool?) ?? false,
+    afterPrayerIshaToday: (json['after_prayer_isha_today'] as bool?) ?? false,
   );
 
   /// Zero for a member with no completed dhikr days yet.
@@ -70,6 +91,18 @@ class AdhkarStats {
 
   /// Total completed waking-adhkar days.
   final int wakingDays;
+
+  /// Whether each category is complete on the server's current Damascus day.
+  final bool morningToday;
+  final bool eveningToday;
+  final bool sleepToday;
+  final bool afterPrayerToday;
+  final bool wakingToday;
+  final bool afterPrayerFajrToday;
+  final bool afterPrayerDhuhrToday;
+  final bool afterPrayerAsrToday;
+  final bool afterPrayerMaghribToday;
+  final bool afterPrayerIshaToday;
 
   /// Whether no category has a completed day yet.
   bool get isEmpty =>

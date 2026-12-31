@@ -397,3 +397,34 @@ Owner device-test round:
   + execute bar. All existing controls/keys and server calls are preserved.
 - Member-facing group notifications now say «المشرف» instead of «المدير» when a
   member is kicked, banned, approved, or told to rejoin by code.
+
+## 2026-12-31 — admin adjust fixes, optional reason and safe reading position
+
+- **Reason is optional:** both `admin_adjust_user_totals` and
+  `admin_adjust_member_days` accept an empty/omitted reason (the UI labels it
+  «سبب التعديل (اختياري)» and never blocks on it); empty is stored as an empty
+  audit reason.
+- **Explicit reading position:** both RPCs accept optional `p_reading_page`
+  (0..604). When supplied, the adjustment uses the safe path: pages/points
+  changes become durable `member_adjustments` (no deletion of `page_reads`,
+  completions, bids or streak), `admin_apply_safe_pointer` sets
+  `user_progress.page_pointer`, `group_members.personal_page_pointer` and
+  `reading_positions`, and updates today's pending assignment so tomorrow's
+  wird starts at pointer+1. This handles an accidental 25-page bid correction
+  (pointer/pages → 120, next page 121) without breaking points, streak,
+  completion or reading history. Without `p_reading_page` the legacy path is
+  preserved for old clients.
+- **Result confirmation:** RPCs return `reading_page_before/after`,
+  `next_page_after`, before/after points and pages; the screen shows a
+  «الحالة بعد التعديل» preview before executing and a result dialog with the
+  server's actual before → after numbers after executing.
+- **Screen UX:** summary 2×2, mode switch with hint, targets/totals cards, a
+  dedicated reading-position card with live next-page hint, after-preview card,
+  optional reason card, inline error banner and fixed bottom summary/execute
+  bar. The screen also invalidates ranking/profile/admin surfaces after
+  success.
+- **Tests:** updated `supabase/tests/admin_adjust_user_totals.sql` (empty
+  reason allowed), `mazayada_audit.sql` checks 6.1–6.3 (safe correction,
+  preserved points/streak/history, multi-day increase with pointer and empty
+  reason), and `admin_adjust_member_screen_test.dart` (empty reason,
+  reading-position hint).

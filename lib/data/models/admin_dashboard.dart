@@ -322,6 +322,7 @@ class PopupAnnouncement {
     required this.type,
     required this.title,
     required this.body,
+    this.data = const <String, Object?>{},
   });
 
   /// Decodes one `my_popup_notifications` row.
@@ -331,13 +332,16 @@ class PopupAnnouncement {
         type: (json['type'] as String?) ?? '',
         title: (json['title'] as String?) ?? '',
         body: (json['body'] as String?) ?? '',
+        data: Map<String, Object?>.from(
+          (json['data'] as Map?) ?? const <String, Object?>{},
+        ),
       );
 
   /// The notification row's id (the "seen" key).
   final int id;
 
   /// `member_limit_approved` / `member_limit_request_rejected` /
-  /// `app_announcement`.
+  /// `app_announcement` / `season_announcement`.
   final String type;
 
   /// The server's own headline.
@@ -345,6 +349,9 @@ class PopupAnnouncement {
 
   /// The server's own body.
   final String body;
+
+  /// Structured payload for rich in-app announcements (season top three).
+  final Map<String, Object?> data;
 }
 
 /// How a dashboard message reaches people.
