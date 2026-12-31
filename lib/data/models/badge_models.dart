@@ -121,6 +121,7 @@ class PointsSources {
     this.adjustments = 0,
     this.losses = 0,
     this.backlog = 0,
+    this.legacy = 0,
   });
 
   /// Decodes one row.
@@ -142,6 +143,7 @@ class PointsSources {
     adjustments: (json['adjustments'] as num?)?.toInt() ?? 0,
     losses: (json['losses'] as num?)?.toInt() ?? 0,
     backlog: (json['backlog'] as num?)?.toInt() ?? 0,
+    legacy: (json['legacy'] as num?)?.toInt() ?? 0,
   );
 
   /// Points from the daily wird.
@@ -177,4 +179,87 @@ class PointsSources {
   final int adjustments;
   final int losses;
   final int backlog;
+
+  /// Any historical points not represented by a newer component column
+  /// (displayed as its own row when non-zero, so the rows always sum exactly).
+  final int legacy;
+}
+
+/// One reward row from `my_points_reward_details`.
+class PointsRewardDetail {
+  /// Creates a reward detail row.
+  const PointsRewardDetail({
+    required this.id,
+    required this.kind,
+    required this.reason,
+    required this.points,
+    this.earnedOn,
+  });
+
+  /// Decodes one row.
+  factory PointsRewardDetail.fromJson(Map<String, Object?> json) =>
+      PointsRewardDetail(
+        id: (json['id'] as String?) ?? '',
+        kind: (json['kind'] as String?) ?? 'achievement',
+        reason: (json['reason'] as String?) ?? '',
+        points: (json['points'] as num?)?.toInt() ?? 0,
+        earnedOn: DateTime.tryParse('${json['earned_on']}'),
+      );
+
+  /// Stable server row id (`weekly:...`, `khatmah:...`, `legacy:...`).
+  final String id;
+
+  /// `achievement` or `encouragement`.
+  final String kind;
+
+  /// `full_week`, `khatmah`, or `legacy_speed`.
+  final String reason;
+
+  /// Points earned by this reward (positive).
+  final int points;
+
+  /// The Damascus day it was credited.
+  final DateTime? earnedOn;
+}
+
+/// One deduction row from `my_points_deduction_details`.
+class PointsDeductionDetail {
+  /// Creates a deduction detail row.
+  const PointsDeductionDetail({
+    required this.id,
+    required this.kind,
+    required this.reason,
+    required this.points,
+    this.day,
+    this.createdAt,
+  });
+
+  /// Decodes one row.
+  factory PointsDeductionDetail.fromJson(Map<String, Object?> json) =>
+      PointsDeductionDetail(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        kind: (json['kind'] as String?) ?? 'adjustment',
+        reason: (json['reason'] as String?) ?? '',
+        points: (json['points'] as num?)?.toInt() ?? 0,
+        day: DateTime.tryParse('${json['day']}'),
+        createdAt: DateTime.tryParse('${json['created_at']}'),
+      );
+
+  /// `member_adjustments.id`.
+  final int id;
+
+  /// `absence`, `freeze`, or `adjustment`.
+  final String kind;
+
+  /// Server reason (raw admin reason for adjustments, or `absence_penalty`).
+  final String reason;
+
+  /// Negative points value (matches `losses`).
+  final int points;
+
+  /// The Damascus day the deduction belongs to.
+  final DateTime? day;
+
+  /// When the adjustment row was written.
+  final DateTime? createdAt;
 }

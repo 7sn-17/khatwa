@@ -80,16 +80,23 @@
   is labelled السبت…الجمعة (green check = done, x = missed, gold clock = today,
   future days empty) with no summary sentence; badges section after rows shows
   **earned badges only** with ×N/الآن/مكتسبة, never locked/progress.
-- **Statistics:** «مصدر النقاط» five-source card (الورد، الزيادة، الأذكار،
-  السلسلة، المكافآت) with a **«يومي» / «الكل»** selector. «يومي» (default)
-  reads `my_points_sources_today` — the caller's single `global_points_days`
-  row for the current Asia/Damascus day, with `total` equal to the exact sum
-  of the five rows; a day with no row shows a clean zero state. «الكل» keeps
-  `my_points_sources`. The card follows the ranking screens' spacing, donut
-  proportions and row rhythm, and wraps/scales rather than clipping at large
-  fonts. All 16 badges remain in three groups (المواسم، كل الأوقات، الإنجازات)
-  with locked state and progress from `my_badge_stats`; readings fit large
-  fonts without clipping.
+- **Statistics — «مصدر النقاط» (redesigned 2026-12-31):** a sliding
+  **«يومي» / «الكل»** selector; an animated donut with the total at its centre;
+  only non-zero rows with circular library icons, coloured values and a gold
+  total bar at the bottom; light/dark follow the app tokens and reduce-motion
+  is respected. Rows cover الورد، المزايدة، نقاط التراكم، أذكار الصباح/المساء/
+  النوم/بعد الصلاة/الاستيقاظ/أخرى، السلسلة، المكافآت (once only)، الدعوات،
+  تعديلات النقاط، الخصومات، and «نقاط سابقة» only when a legacy remainder is
+  non-zero. Zero rows never render; earning rules stay in the points
+  explanation. «يومي» reads `my_points_sources_today` and «الكل» reads
+  `my_points_sources`; the displayed total equals the itemized rows, the sum of
+  those rows, and the adjusted ranking total. Rewards open
+  `my_points_reward_details` (achievement: khatmah/legacy speed; encouragement:
+  full week) and deductions open `my_points_deduction_details` (absence, freeze,
+  administrative adjustment) with cause/value/date, daily filtering today and
+  all-time filtering everything. All 16 badges remain in three groups (المواسم،
+  كل الأوقات، الإنجازات) with locked state and progress from `my_badge_stats`;
+  readings fit large fonts without clipping.
 - **Badges/celebrations:** 16 badge artworks rendered from the approved
   `medalArt` SVG (`assets` not needed — `flutter_svg`); `BadgeCelebration`
   pops one at a time from `my_badge_celebrations`, plain dim + gold radial glow

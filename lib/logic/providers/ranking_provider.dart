@@ -55,6 +55,18 @@ Future<PointsSources> pointsSources(Ref ref) =>
 Future<PointsSources> pointsSourcesToday(Ref ref) =>
     ref.watch(rankingRepositoryProvider).fetchTodayPointsSources();
 
+/// Reward detail rows (achievement/encouragement) for `today` or `all`.
+@riverpod
+Future<List<PointsRewardDetail>> pointsRewardDetails(Ref ref, String period) =>
+    ref.watch(rankingRepositoryProvider).fetchRewardDetails(period);
+
+/// Deduction detail rows (absence/freeze/adjustment) for `today` or `all`.
+@riverpod
+Future<List<PointsDeductionDetail>> pointsDeductionDetails(
+  Ref ref,
+  String period,
+) => ref.watch(rankingRepositoryProvider).fetchDeductionDetails(period);
+
 /// Pending server-queued badge celebrations; watched by the shell so a badge
 /// earned on device or backfilled for an existing member pops on the next open.
 @riverpod

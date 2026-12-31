@@ -277,8 +277,9 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   adhkar cap 30. `record_adhkar_item` human floor 50ms/repeat; local progress
   uses Damascus day; `my_adhkar_stats` returns today + per-prayer flags merged
   with local completion; itemized `my_points_sources(_today)` name every source
-  incl. adhkar groups, streak, rewards, invitations, adjustments, losses and
-  backlog, total = adjusted ranking total. Backlog pages = 1 point per two
+  incl. adhkar groups, streak, rewards, invitations, adjustments, losses,
+  backlog and any legacy remainder, total = adjusted ranking total and exact
+  itemized sum. Backlog pages = 1 point per two
   completed backlog pages per day (odd waits same day).
 - **Adhkar** (`docs/adhkar-screen.md`, `docs/azkar-reading-screen.md`): bundled
   content `assets/adhkar_content/` (411 items: morning 29, evening 30, sleep 15,
@@ -840,9 +841,19 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     `12 / 3 / 2026`; no role row general; no sanctions section; no «شجّعه» in
     profile; red report button; shared groups name-only; Sat–Fri labelled week
     strip (check/x/gold clock, no summary); earned-badges-only grid (×N/الآن).
-    Statistics: five-source «مصدر النقاط» card with «يومي»/«الكل» selector
-    (daily from `my_points_sources_today`, current Damascus day, sums exactly;
-    all-time from `my_points_sources`) + compact «انتظام الأذكار» table for all
+    Statistics: redesigned «مصدر النقاط» with sliding «يومي»/«الكل» selector,
+    animated donut + centre total, non-zero rows only (library circular icons,
+    coloured values), gold total bar, light/dark and reduce-motion. Daily reads
+    `my_points_sources_today`, all-time `my_points_sources`; rows sum exactly
+    to total and ranking classification. Rewards appear once and open
+    `my_points_reward_details` (achievement khatmah/legacy speed, encouragement
+    full week; reason/value/Damascus date; sum equals rewards); deductions show
+    explicit `−N` and open `my_points_deduction_details` (absence/freeze/admin
+    adjustment; today vs all; sum equals losses). Any negative
+    `member_adjustments` insert queues one immediate deduped notice
+    (`points_deduction` absence/freeze on streak switch, `points_deduction_admin`
+    always), inbox + push, tap opens Statistics → points source on deductions;
+    clearing a deduction removes its notice. + compact «انتظام الأذكار» table for all
     dhikr categories except du'a (morning, evening, sleep, after prayer, waking)
     + all 16 badges in three groups with
     locked/progress (`my_badge_stats`). Profile avatar header keeps top

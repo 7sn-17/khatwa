@@ -16,6 +16,7 @@ import 'package:khatwa/logic/providers/group_provider.dart';
 import 'package:khatwa/logic/providers/notifications_provider.dart';
 import 'package:khatwa/logic/providers/open_adhkar_provider.dart';
 import 'package:khatwa/logic/providers/open_admin_reports_provider.dart';
+import 'package:khatwa/logic/providers/open_points_deductions_provider.dart';
 import 'package:khatwa/logic/providers/open_ranking_provider.dart';
 import 'package:khatwa/logic/providers/open_suggestion_provider.dart';
 import 'package:khatwa/logic/providers/open_today_provider.dart';
@@ -32,11 +33,13 @@ import 'package:khatwa/ui/screens/notifications/notifications_screen.dart';
 import 'package:khatwa/ui/screens/onboarding/onboarding_screen.dart';
 import 'package:khatwa/ui/screens/profile/profile_screen.dart';
 import 'package:khatwa/ui/screens/ranking/ranking_screen.dart';
+import 'package:khatwa/ui/screens/statistics/statistics_screen.dart';
 import 'package:khatwa/ui/screens/suggestions/suggestions_screen.dart';
 import 'package:khatwa/ui/screens/wird/wird_screen.dart';
 import 'package:khatwa/ui/widgets/announcement_popup.dart';
 import 'package:khatwa/ui/widgets/badge_celebration_host.dart';
 import 'package:khatwa/ui/widgets/connectivity_watch.dart';
+import 'package:khatwa/ui/widgets/design/points_sources_card.dart';
 import 'package:khatwa/ui/widgets/first_run_prompts.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
 import 'package:khatwa/ui/widgets/referral_prompt.dart';
@@ -337,6 +340,12 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (waitingReports != 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showAdminReports());
     }
+    final waitingDeductions = ref.read(openPointsDeductionsProvider);
+    if (waitingDeductions != 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _showPointsDeductions(),
+      );
+    }
   }
 
   /// Shows what the app was asked for: the Today tab, choosing [request]'s
@@ -421,6 +430,19 @@ class _AppShellState extends ConsumerState<AppShell> {
       KhatwaSubRoute<void>(
         builder: (_) =>
             const AdminDashboardScreen(initialSection: AdminSection.reports),
+      ),
+    );
+  }
+
+  /// Opens «إحصائياتي» on the points source with its deductions detail sheet.
+  void _showPointsDeductions() {
+    if (!mounted) return;
+    Navigator.of(context).push(
+      KhatwaSubRoute<void>(
+        builder: (_) => const StatisticsScreen(
+          initialPointsPeriod: PointsSourcesPeriod.all,
+          openDeductionsOnStart: true,
+        ),
       ),
     );
   }
@@ -584,6 +606,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(openAdminReportsProvider, (_, next) {
       if (next == 0) return;
       WidgetsBinding.instance.addPostFrameCallback((_) => _showAdminReports());
+    });
+    // A tapped points-deduction notice opens the points source on deductions.
+    ref.listen<int>(openPointsDeductionsProvider, (previous, next) {
+      if (next <= (previous ?? 0)) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showPointsDeductions();
+      });
     });
     // A badge earned in-session (or queued while away) pops as soon as the
     // server read is refreshed by a points/adhkar/page change.

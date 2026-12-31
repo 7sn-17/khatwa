@@ -13,24 +13,30 @@ enum PointsSourcesPeriod {
   today,
 
   /// The member's lifetime totals (`my_points_sources`).
-  all,
+  all;
+
+  /// The server argument for the detail RPCs.
+  String get wire => name;
 }
 
-/// «مصدر النقاط» — the five economy sources, for today or for all time.
+/// «مصدر النقاط» — every real points source for today or all time.
 ///
-/// [sources] is the server's own breakdown for [period]; nothing on this card
-/// recomputes a number. The selector only swaps which server read the parent
-/// hands in, so «يومي» and «الكل» can never disagree with their ledgers.
+/// [sources] is the server's own itemized breakdown. Zero rows are never
+/// drawn, rewards and deductions are tappable for their detail sheets, and the
+/// gold total bar sits at the bottom of the card. Nothing here recomputes a
+/// total; the server's rows sum to it exactly.
 class PointsSourcesCard extends StatelessWidget {
   /// Creates the card.
   const PointsSourcesCard({
     required this.sources,
     this.period = PointsSourcesPeriod.all,
     this.onPeriodChanged,
+    this.onRewardsTap,
+    this.onDeductionsTap,
     super.key,
   });
 
-  /// The server's five totals for [period].
+  /// The server's itemized totals for [period].
   final PointsSources sources;
 
   /// The period currently shown.
@@ -39,14 +45,18 @@ class PointsSourcesCard extends StatelessWidget {
   /// Called when the member switches between «يومي» and «الكل».
   final ValueChanged<PointsSourcesPeriod>? onPeriodChanged;
 
+  /// Opens the rewards detail sheet (when rewards are non-zero).
+  final VoidCallback? onRewardsTap;
+
+  /// Opens the deductions detail sheet (when deductions are non-zero).
+  final VoidCallback? onDeductionsTap;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    // Every source, by its own name and value. Older server rows without
-    // the breakdown fall back to the aggregate adhkar/rewards columns.
     final hasBreakdown =
         sources.morning +
             sources.evening +
@@ -55,107 +65,158 @@ class PointsSourcesCard extends StatelessWidget {
             sources.waking +
             sources.adhkarOther >
         0;
-    final adhkarOther = hasBreakdown ? sources.adhkarOther : sources.adhkar;
-    final weekly = sources.weekly;
-    final invitations = sources.invitations;
-    final adjustments = sources.adjustments;
-    final losses = sources.losses;
-    final parts = <_SourcePart>[
-      _SourcePart(
-        icon: LucideIcons.bookOpen,
-        label: l10n.pointsSourceWird,
-        value: sources.wird,
-        color: t.pri,
-      ),
-      _SourcePart(
-        icon: LucideIcons.bookPlus,
-        label: l10n.pointsSourceExtra,
-        value: sources.extra,
-        color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
-      ),
-      _SourcePart(
-        icon: LucideIcons.history,
-        label: l10n.pointsSourceBacklog,
-        value: sources.backlog,
-        color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
-      ),
-      _SourcePart(
+    // Old server payloads (before the itemized adhkar/rewards columns) fall
+    // back to the aggregate columns; the current server always has both.
+    final hasCurrentShape =
+        hasBreakdown ||
+        sources.weekly != 0 ||
+        sources.invitations != 0 ||
+        sources.adjustments != 0 ||
+        sources.losses != 0 ||
+        sources.backlog != 0 ||
+        sources.legacy != 0;
+    final rewardsTotal = hasCurrentShape ? sources.weekly : sources.rewards;
+    final adhkarOther = hasBreakdown ? sources.adhkarOther : 0;
+    final parts = <_SourcePart>[];
+    void add({
+      required String key,
+      required IconData icon,
+      required String label,
+      required int value,
+      required Color color,
+      VoidCallback? onTap,
+    }) {
+      if (value == 0) return;
+      parts.add(
+        _SourcePart(
+          key: key,
+          icon: icon,
+          label: label,
+          value: value,
+          color: color,
+          onTap: onTap,
+        ),
+      );
+    }
+
+    add(
+      key: 'wird',
+      icon: LucideIcons.bookOpen,
+      label: l10n.pointsSourceWird,
+      value: sources.wird,
+      color: t.pri,
+    );
+    add(
+      key: 'extra',
+      icon: LucideIcons.bookPlus,
+      label: l10n.pointsSourceExtra,
+      value: sources.extra,
+      color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
+    );
+    add(
+      key: 'backlog',
+      icon: LucideIcons.history,
+      label: l10n.pointsSourceBacklog,
+      value: sources.backlog,
+      color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
+    );
+    if (hasBreakdown) {
+      add(
+        key: 'morning',
         icon: LucideIcons.sunrise,
         label: l10n.pointsSourceMorning,
         value: sources.morning,
         color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
-      ),
-      _SourcePart(
+      );
+      add(
+        key: 'evening',
         icon: LucideIcons.sunset,
         label: l10n.pointsSourceEvening,
         value: sources.evening,
         color: isDark ? KhatwaColors.heartDark : KhatwaColors.heart,
-      ),
-      _SourcePart(
+      );
+      add(
+        key: 'sleep',
         icon: LucideIcons.moonStar,
         label: l10n.pointsSourceSleep,
         value: sources.sleep,
         color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.emerald,
-      ),
-      _SourcePart(
+      );
+      add(
+        key: 'after_prayer',
         icon: LucideIcons.sparkles,
         label: l10n.pointsSourceAfterPrayer,
         value: sources.afterPrayer,
         color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
-      ),
-      _SourcePart(
+      );
+      add(
+        key: 'waking',
         icon: LucideIcons.sun,
         label: l10n.pointsSourceWaking,
         value: sources.waking,
         color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
-      ),
-      if (adhkarOther > 0)
-        _SourcePart(
-          icon: LucideIcons.sparkles,
-          label: l10n.pointsSourceAdhkarOther,
-          value: adhkarOther,
-          color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
-        ),
-      _SourcePart(
-        icon: LucideIcons.flame,
-        label: l10n.pointsSourceStreak,
-        value: sources.streak,
-        color: isDark ? KhatwaColors.heartDark : KhatwaColors.heart,
-      ),
-      _SourcePart(
-        icon: LucideIcons.gift,
-        label: l10n.pointsSourceRewards,
-        value: weekly,
-        color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
-      ),
-      _SourcePart(
-        icon: LucideIcons.users,
-        label: l10n.pointsSourceInvitations,
-        value: invitations,
+      );
+      add(
+        key: 'adhkar_other',
+        icon: LucideIcons.sparkles,
+        label: l10n.pointsSourceAdhkarOther,
+        value: adhkarOther,
         color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
-      ),
-      if (adjustments > 0)
-        _SourcePart(
-          icon: LucideIcons.slidersHorizontal,
-          label: l10n.pointsSourceAdjustments,
-          value: adjustments,
-          color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
-        ),
-      if (losses != 0)
-        _SourcePart(
-          icon: LucideIcons.arrowDown,
-          label: l10n.pointsSourceLosses,
-          value: losses,
-          color: isDark ? KhatwaColors.heartDark : KhatwaColors.danger,
-        ),
-      if (!hasBreakdown && sources.rewards > 0 && weekly == 0)
-        _SourcePart(
-          icon: LucideIcons.gift,
-          label: l10n.pointsSourceRewards,
-          value: sources.rewards,
-          color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
-        ),
-    ];
+      );
+    } else {
+      add(
+        key: 'adhkar',
+        icon: LucideIcons.sparkles,
+        label: l10n.pointsSourceAdhkar,
+        value: sources.adhkar,
+        color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
+      );
+    }
+    add(
+      key: 'streak',
+      icon: LucideIcons.flame,
+      label: l10n.pointsSourceStreak,
+      value: sources.streak,
+      color: isDark ? KhatwaColors.heartDark : KhatwaColors.heart,
+    );
+    add(
+      key: 'rewards',
+      icon: LucideIcons.gift,
+      label: l10n.pointsSourceRewards,
+      value: rewardsTotal,
+      color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
+      onTap: onRewardsTap,
+    );
+    add(
+      key: 'invitations',
+      icon: LucideIcons.users,
+      label: l10n.pointsSourceInvitations,
+      value: sources.invitations,
+      color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
+    );
+    add(
+      key: 'adjustments',
+      icon: LucideIcons.slidersHorizontal,
+      label: l10n.pointsSourceAdjustments,
+      value: sources.adjustments,
+      color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
+    );
+    add(
+      key: 'losses',
+      icon: LucideIcons.arrowDown,
+      label: l10n.pointsSourceLosses,
+      value: sources.losses,
+      color: isDark ? KhatwaColors.heartDark : KhatwaColors.danger,
+      onTap: onDeductionsTap,
+    );
+    add(
+      key: 'legacy',
+      icon: LucideIcons.clock,
+      label: l10n.pointsSourceLegacy,
+      value: sources.legacy,
+      color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
+    );
+
     final positive = parts.where((p) => p.value > 0).toList();
     final donutParts = positive.isEmpty ? parts : positive;
     final emptyMessage = period == PointsSourcesPeriod.today
@@ -163,7 +224,7 @@ class PointsSourcesCard extends StatelessWidget {
         : l10n.pointsEmptyAll;
     return Container(
       margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
         color: t.card,
         border: Border.all(color: t.line),
@@ -222,7 +283,7 @@ class PointsSourcesCard extends StatelessWidget {
             },
             child: KeyedSubtree(
               key: ValueKey<String>('points-content-${period.name}'),
-              child: sources.total == 0 && !parts.any((part) => part.value != 0)
+              child: parts.isEmpty
                   ? _EmptySources(message: emptyMessage)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,26 +299,20 @@ class PointsSourcesCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
                         for (final part in parts)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5),
-                            child: _SourceRow(
-                              part: part,
-                              amount: l10n.pointsAmount(part.value),
-                              muted: t.muted,
-                            ),
+                          _SourceRow(
+                            part: part,
+                            amount: _amountFor(l10n, part.value),
+                            muted: t.muted,
                           ),
-                        const SizedBox(height: 8),
-                        Divider(color: t.line, height: 1),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         _TotalRow(
                           label: l10n.pointsRowTotal,
                           total: sources.total,
                           isDark: isDark,
-                          ink: t.pri,
+                          ink: t.ink,
                           gold: isDark
                               ? KhatwaColors.goldTextDark
                               : KhatwaColors.goldText,
-                          soft: t.soft,
                         ),
                       ],
                     ),
@@ -267,6 +322,11 @@ class PointsSourcesCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _amountFor(AppLocalizations l10n, int value) {
+  if (value < 0) return l10n.pointsLossAmount(value.abs());
+  return l10n.pointsAmount(value);
 }
 
 class _PeriodToggle extends StatelessWidget {
@@ -364,16 +424,20 @@ class _PeriodToggle extends StatelessWidget {
 
 class _SourcePart {
   const _SourcePart({
+    required this.key,
     required this.icon,
     required this.label,
     required this.value,
     required this.color,
+    this.onTap,
   });
 
+  final String key;
   final IconData icon;
   final String label;
   final int value;
   final Color color;
+  final VoidCallback? onTap;
 }
 
 class _SourceRow extends StatelessWidget {
@@ -390,37 +454,58 @@ class _SourceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = KhatwaTokens.of(context);
-    final zero = part.value <= 0;
-    return Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: part.color.withValues(alpha: zero ? 0.08 : 0.14),
-            shape: BoxShape.circle,
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: part.color.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Icon(part.icon, size: 16, color: part.color),
           ),
-          alignment: Alignment.center,
-          child: Icon(part.icon, size: 16, color: zero ? muted : part.color),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            part.label,
-            softWrap: true,
-            style: KhatwaText.rowTitle(zero ? muted : t.ink),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              part.label,
+              softWrap: true,
+              style: KhatwaText.rowTitle(t.ink),
+            ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            amount,
-            textAlign: TextAlign.end,
-            softWrap: true,
-            style: KhatwaText.rowTitle(zero ? muted : part.color),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              amount,
+              textAlign: TextAlign.end,
+              softWrap: true,
+              style: KhatwaText.rowTitle(part.color),
+            ),
           ),
-        ),
-      ],
+          if (part.onTap != null) ...[
+            const SizedBox(width: 2),
+            Icon(LucideIcons.chevronLeft, size: 16, color: muted),
+          ],
+        ],
+      ),
+    );
+    if (part.onTap == null) {
+      return KeyedSubtree(
+        key: ValueKey<String>('points-source-${part.key}'),
+        child: content,
+      );
+    }
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey<String>('points-source-${part.key}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: part.onTap,
+        child: content,
+      ),
     );
   }
 }
@@ -432,7 +517,6 @@ class _TotalRow extends StatelessWidget {
     required this.isDark,
     required this.ink,
     required this.gold,
-    required this.soft,
   });
 
   final String label;
@@ -440,33 +524,52 @@ class _TotalRow extends StatelessWidget {
   final bool isDark;
   final Color ink;
   final Color gold;
-  final Color soft;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final reduce = MediaQuery.disableAnimationsOf(context);
+    final goldStart = isDark
+        ? KhatwaColors.goldSoftDark
+        : KhatwaColors.goldSoft;
+    final goldEnd = isDark
+        ? KhatwaColors.goldTextDark.withValues(alpha: 0.12)
+        : KhatwaColors.gold.withValues(alpha: 0.10);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      key: const ValueKey<String>('points-total-bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerRight,
           end: Alignment.centerLeft,
-          colors: [
-            soft,
-            if (isDark) KhatwaColors.goldSoftDark else KhatwaColors.goldSoft,
-          ],
+          colors: <Color>[goldStart, goldEnd],
         ),
-        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: (isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold)
+              .withValues(alpha: 0.28),
+        ),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: (isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold)
+                  .withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(LucideIcons.trophy, size: 15, color: gold),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               label,
               softWrap: true,
               style: KhatwaText.rowTitle(ink)
-                  .copyWith(fontWeight: FontWeight.w700),
+                  .copyWith(fontWeight: FontWeight.w800),
             ),
           ),
           const SizedBox(width: 8),
@@ -480,13 +583,13 @@ class _TotalRow extends StatelessWidget {
               builder: (context, progress, _) {
                 final shown = (total * progress).round();
                 return Text(
-                  l10n.pointsAmount(shown),
+                  _animatedAmount(l10n, shown, total),
                   textAlign: TextAlign.end,
                   softWrap: true,
                   style: TextStyle(
                     fontSize: 17,
                     height: 1.25,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     color: gold,
                     fontFamily: AppTheme.fontFamily,
                     fontFeatures: const <FontFeature>[
@@ -500,6 +603,11 @@ class _TotalRow extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _animatedAmount(AppLocalizations l10n, int shown, int target) {
+    if (target < 0) return l10n.pointsLossAmount(shown.abs());
+    return l10n.pointsAmount(shown);
   }
 }
 
@@ -571,15 +679,16 @@ class _SourcesDonut extends StatelessWidget {
       duration: reduce ? Duration.zero : const Duration(milliseconds: 750),
       curve: Curves.easeOutCubic,
       builder: (context, progress, _) {
-        final shown = (total * progress).round();
+        final shown = (total.abs() * progress).round();
+        final center = total < 0 ? '−$shown' : '$shown';
         return SizedBox(
-          width: 138,
-          height: 138,
+          width: 150,
+          height: 150,
           child: Stack(
             alignment: Alignment.center,
             children: [
               CustomPaint(
-                size: const Size.square(138),
+                size: const Size.square(150),
                 painter: _SourcesDonutPainter(
                   soft: soft,
                   slices: slices,
@@ -587,16 +696,16 @@ class _SourcesDonut extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 26),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        '$shown',
+                        center,
                         style: KhatwaText.rowTitle(ink).copyWith(
-                          fontSize: 25,
+                          fontSize: 27,
                           fontWeight: FontWeight.w800,
                           height: 1.1,
                           fontFeatures: const <FontFeature>[
@@ -637,7 +746,7 @@ class _SourcesDonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const thickness = 14.0;
+    const thickness = 15.0;
     final rect = (Offset.zero & size).deflate(thickness / 2 + 1);
     canvas.drawArc(
       rect,

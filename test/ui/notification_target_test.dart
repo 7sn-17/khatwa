@@ -93,6 +93,15 @@ void main() {
     expect(notificationTarget('friend_finished').opensNothing, isTrue);
   });
 
+  test('points-deduction notices open the points source on deductions', () {
+    for (final kind in const ['points_deduction', 'points_deduction_admin']) {
+      final target = notificationTarget(kind, groupId: 'g1');
+      expect(target.openPointsDeductions, isTrue, reason: kind);
+      expect(target.groupId, isNull, reason: kind);
+      expect(target.opensNothing, isFalse, reason: kind);
+    }
+  });
+
   test('a penalty inside a group still opens that group', () {
     final target = notificationTarget('penalty', groupId: 'g1');
 

@@ -124,7 +124,6 @@ void main() {
       l10n.pointsSourceEvening,
       l10n.pointsSourceSleep,
       l10n.pointsSourceAfterPrayer,
-      l10n.pointsSourceWaking,
       l10n.pointsSourceStreak,
       l10n.pointsSourceRewards,
       l10n.pointsSourceInvitations,
@@ -133,6 +132,70 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(find.text(l10n.pointsAmount(107)), findsOneWidget);
+    expect(find.text(l10n.pointsSourceWaking), findsNothing);
+    expect(find.text(l10n.pointsSourceAdjustments), findsNothing);
+  });
+
+  testWidgets('zero rows never render and rewards/deductions are tappable', (
+    tester,
+  ) async {
+    var rewardsTapped = 0;
+    var deductionsTapped = 0;
+    await tester.pumpWidget(
+      app(
+        Scaffold(
+          body: SingleChildScrollView(
+            child: PointsSourcesCard(
+              period: PointsSourcesPeriod.today,
+              onRewardsTap: () => rewardsTapped++,
+              onDeductionsTap: () => deductionsTapped++,
+              sources: const PointsSources(
+                wird: 12,
+                extra: 0,
+                adhkar: 0,
+                streak: 0,
+                rewards: 15,
+                weekly: 15,
+                total: 17,
+                losses: -10,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(PointsSourcesCard)),
+    );
+    expect(find.text(l10n.pointsSourceWird), findsOneWidget);
+    expect(find.text(l10n.pointsSourceRewards), findsOneWidget);
+    expect(find.text(l10n.pointsSourceLosses), findsOneWidget);
+    for (final label in <String>[
+      l10n.pointsSourceExtra,
+      l10n.pointsSourceBacklog,
+      l10n.pointsSourceMorning,
+      l10n.pointsSourceEvening,
+      l10n.pointsSourceSleep,
+      l10n.pointsSourceAfterPrayer,
+      l10n.pointsSourceWaking,
+      l10n.pointsSourceStreak,
+      l10n.pointsSourceInvitations,
+      l10n.pointsSourceAdjustments,
+      l10n.pointsSourceLegacy,
+    ]) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+    expect(find.text(l10n.pointsLossAmount(10)), findsOneWidget);
+    expect(find.textContaining('+−'), findsNothing);
+    expect(find.textContaining('+-'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('points-source-rewards')));
+    await tester.pump();
+    expect(rewardsTapped, 1);
+    await tester.tap(find.byKey(const ValueKey('points-source-losses')));
+    await tester.pump();
+    expect(deductionsTapped, 1);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('points source card switches between daily and all-time', (

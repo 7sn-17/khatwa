@@ -708,6 +708,11 @@ _NotifStyle _notifStyle(String type, AppLocalizations l10n) => switch (type) {
     tile: _alertTile,
     kind: l10n.notifKindPenalty,
   ),
+  'points_deduction' || 'points_deduction_admin' => (
+    icon: LucideIcons.arrowDown,
+    tile: _alertTile,
+    kind: l10n.notifKindPoints,
+  ),
   'report_received' => (
     icon: LucideIcons.flag,
     tile: _goldTile,

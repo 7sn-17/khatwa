@@ -98,6 +98,23 @@ group too:
   - Tests: `supabase/tests/streak_break_notifications.sql`; prefs/enforcement
     suites updated for the two new switchable kinds.
 
+## Points-deduction alerts (2026-12-31)
+
+- Any insert into `member_adjustments` with `points_delta < 0` queues exactly
+  one notification with dedupe key `points_deduction:<adjustment id>`:
+  `points_deduction` for absence/freeze deductions (mapped to the existing
+  «السلسلة» switch, and distinguished as absence vs freeze from the day's
+  assignment) and `points_deduction_admin` for administrative/other deductions
+  (no switch, always delivered). The statement-level poke sends it immediately
+  through `send-notifications` v35 with a simple blame-free amount/reason body;
+  the same row is in the inbox. Tapping a push or inbox row opens Statistics →
+  «مصدر النقاط» (all-time) with the deductions detail sheet already open.
+- A late offline finish that clears an absence penalty deletes its adjustment
+  and its notice, so no stale deduction remains. Repeated sync/retry cannot
+  duplicate a notice: the adjustment insert itself is idempotent and the unique
+  dedupe key is the second guard. Tests: `points_source_details_test.sql`,
+  `send-notifications/render_test.mjs`, `test/ui/notification_target_test.dart`.
+
 ## Local-notification reliability (all of it deliberate)
 
 | # | Rule | How |

@@ -80,6 +80,34 @@ class RankingRepository {
     return _pointsSourcesFrom(data);
   }
 
+  /// Reward detail rows for [period]: `today` or `all`.
+  Future<List<PointsRewardDetail>> fetchRewardDetails(String period) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_points_reward_details',
+      params: <String, Object?>{'p_period': period},
+    );
+    if (data is! List<dynamic>) return const <PointsRewardDetail>[];
+    return <PointsRewardDetail>[
+      for (final row in data)
+        PointsRewardDetail.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
+  /// Deduction detail rows for [period]: `today` or `all`.
+  Future<List<PointsDeductionDetail>> fetchDeductionDetails(
+    String period,
+  ) async {
+    final data = await SupabaseService.client.rpc<Object?>(
+      'my_points_deduction_details',
+      params: <String, Object?>{'p_period': period},
+    );
+    if (data is! List<dynamic>) return const <PointsDeductionDetail>[];
+    return <PointsDeductionDetail>[
+      for (final row in data)
+        PointsDeductionDetail.fromJson(row as Map<String, Object?>),
+    ];
+  }
+
   PointsSources _pointsSourcesFrom(Object? data) {
     final row = data is List ? (data.isEmpty ? null : data.first) : data;
     if (row is! Map<String, Object?>) {

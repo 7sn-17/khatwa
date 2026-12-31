@@ -100,6 +100,8 @@ const SAMPLE_DATA = {
   required: 7,
   available: 2,
   penalty: 10,
+  amount: 10,
+  kind: "absence",
 };
 
 // ---------------------------------------------------------------------------
@@ -265,6 +267,35 @@ test("penalty renders its effect, amount, duration and reason", () => {
   const warning = renderRow("app_warning", { message: "تنبيه مهم" });
   assert.equal(warning.title, "تحذير من إدارة التطبيق");
   assert.equal(warning.body, "تنبيه مهم");
+});
+
+test("points_deduction names the amount and reason in plain words", () => {
+  const absence = renderRow("points_deduction", {
+    amount: 10,
+    kind: "absence",
+    reason: "absence_penalty",
+  });
+  assert.equal(absence.title, "تحديث رصيد النقاط");
+  assert.ok(absence.body.includes("10"));
+  assert.ok(absence.body.includes("غياب"));
+  assert.ok(!absence.body.includes("absence_penalty"));
+  assert.ok(absence.body.includes("مصدر النقاط"));
+
+  const freeze = renderRow("points_deduction", {
+    amount: 10,
+    kind: "freeze",
+    reason: "absence_penalty",
+  });
+  assert.ok(freeze.body.includes("تجميد"));
+
+  const admin = renderRow("points_deduction_admin", {
+    amount: 25,
+    kind: "adjustment",
+    reason: "تسوية رصيد",
+  });
+  assert.ok(admin.body.includes("25"));
+  assert.ok(admin.body.includes("تسوية رصيد"));
+  assert.ok(admin.body.includes("\u2068تسوية رصيد\u2069"));
 });
 
 test("verification_badge renders clear grant/removal copy", () => {

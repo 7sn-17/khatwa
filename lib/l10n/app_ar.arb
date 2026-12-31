@@ -3614,7 +3614,33 @@
   "profileBadgeEarned": "مكتسبة",
   "pointsSourcesTitle": "مصدر النقاط",
   "pointsSourceWird": "الورد",
-  "pointsSourceExtra": "الزيادة",
+  "pointsSourceExtra": "المزايدة",
+  "pointsSourceLegacy": "نقاط سابقة",
+  "pointsRewardsDetailsTitle": "تفصيل المكافآت",
+  "pointsRewardsToday": "مكافآت اليوم",
+  "pointsRewardsAll": "كل المكافآت",
+  "pointsRewardsAchievement": "مكافآت الإنجاز",
+  "pointsRewardsEncouragement": "مكافآت التشجيع",
+  "pointsRewardFullWeek": "إتمام الأسبوع الكامل",
+  "pointsRewardKhatmah": "إتمام الختمة",
+  "pointsRewardLegacySpeed": "مكافأة إنجاز سابقة",
+  "pointsRewardsEmpty": "لا توجد مكافآت في هذه الفترة.",
+  "pointsDeductionsDetailsTitle": "تفصيل الخصومات",
+  "pointsDeductionsToday": "خصومات اليوم",
+  "pointsDeductionsAll": "كل الخصومات",
+  "pointsDeductionAbsence": "غياب عن ورد اليوم",
+  "pointsDeductionFreeze": "يوم تجميد",
+  "pointsDeductionAdjustment": "خصم من الإدارة",
+  "pointsDeductionsEmpty": "لا توجد خصومات في هذه الفترة.",
+  "pointsLossAmount": "{count, plural, one{− نقطة واحدة} two{− نقطتان} few{− {count} نقاط} many{− {count} نقطة} other{− {count} نقطة}}",
+  "@pointsLossAmount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifKindPoints": "خصم نقاط",
   "pointsSourceAdhkar": "الأذكار",
   "pointsSourceStreak": "السلسلة",
   "pointsSourceRewards": "المكافآت",
