@@ -152,7 +152,8 @@ AdhkarStats mergeAdhkarStatsWithLocal(
       at: clock.now(),
       timesFor: clock.timesFor,
     );
-    final deviceDay = DateTime(now.year, now.month, now.day);
+    final deviceNow = DateTime.now();
+    final deviceDay = DateTime(deviceNow.year, deviceNow.month, deviceNow.day);
     return service.progressFor(anchor, category).isCompleted ||
         service.progressFor(deviceDay, category).isCompleted;
   }
