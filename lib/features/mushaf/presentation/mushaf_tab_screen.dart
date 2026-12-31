@@ -150,8 +150,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
           groupId: group.id,
           groupName: group.name,
           assignmentId: assignment.id,
-          fromPage: assignment.currentPage ?? view.startPage,
-          toPage: view.endPage,
+          fromPage:
+              assignment.currentPage ?? view.startPage ?? assignment.startPage,
+          toPage: view.endPage ?? assignment.endPage,
         );
       });
     } on Object {

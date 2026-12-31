@@ -86,7 +86,7 @@ class MyGroups extends _$MyGroups {
       unawaited(_refreshFromServer(cache));
       return cached;
     }
-    return _loadFromServer(cache);
+    return await _loadFromServer(cache);
   }
 
   GroupDayStore? _readCache() {
