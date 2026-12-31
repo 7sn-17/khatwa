@@ -14,6 +14,7 @@ import 'package:khatwa/data/models/public_group.dart';
 import 'package:khatwa/data/repositories/group_realtime_repository.dart';
 import 'package:khatwa/data/repositories/group_repository.dart';
 import 'package:khatwa/logic/providers/invalidation.dart';
+import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/push_provider.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -385,7 +386,11 @@ class GroupDay extends _$GroupDay {
 
     // A foreground notification about this group means the same thing.
     ref.listen(foregroundMessagesProvider, (previous, next) {
-      if (next.value?.groupId == groupId) unawaited(_refresh());
+      if (next.value?.groupId == groupId) {
+        ref.invalidate(groupBidsProvider(groupId));
+        ref.invalidate(groupsTodayProvider);
+        unawaited(_refresh());
+      }
     });
 
     final cached = ref.watch(groupDayStoreProvider).readDayView(groupId);
@@ -403,6 +408,10 @@ class GroupDay extends _$GroupDay {
         .read(groupDayStoreProvider)
         .patchDayView(groupId, change.userId, change.status);
     if (patched.isNotEmpty && !_disposed) state = AsyncData(patched);
+    // A finish may also confirm that member's bid; refresh both the bidders
+    // row and the Today group totals rather than leaving stale numbers.
+    ref.invalidate(groupBidsProvider(groupId));
+    ref.invalidate(groupsTodayProvider);
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(seconds: 2), () {
       unawaited(_refresh());

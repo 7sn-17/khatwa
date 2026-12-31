@@ -309,6 +309,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         ref.read(todayWirdProvider(groupId)).value?.pendingSync ?? false;
     if (queued) {
       KhatwaToast.show(context, title: l10n.wirdPendingSync);
+      await _finishBidIfPending(groupId);
       return;
     }
     // The wird's write is on the server already. A bid placed before it was

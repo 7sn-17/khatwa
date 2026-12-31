@@ -380,6 +380,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     // rather than pretend the server confirmed it.
     if (ref.read(todayWirdProvider(groupId)).value?.pendingSync ?? false) {
       KhatwaToast.show(context, title: l10n.wirdPendingSync);
+      await _finishBidIfPending();
       return;
     }
     // A bid placed before the wird was finished is finished by the same press
