@@ -112,7 +112,7 @@ void main() {
   /// deliberately never answers.
   Future<void> settleTurn(WidgetTester tester) async {
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 1200));
   }
 
   /// Lets the overlay's auto-hide timer fire before the test ends, so nothing

@@ -172,7 +172,9 @@ void main() {
     final c = rendered(3);
     cache.put(c);
     expect(cache.length, 2);
-    expect(cache.get(a.key), isNull);
+    // Reading A refreshed it as most recent, so B is the evicted entry.
+    expect(cache.get(b.key), isNull);
+    expect(cache.get(a.key), same(a));
     expect(cache.get(c.key), same(c));
   });
 }

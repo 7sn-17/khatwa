@@ -398,7 +398,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _warmGeneration++;
     // Last-chance fallback for a route removed without the exit handler: keep
     // the current page locally and close an open mazayada session.
-    unawaited(_positionController.saveNow(_page, waitForUpload: false));
+    _savePageNow();
     final assignmentId = widget.assignmentId;
     if (assignmentId != null) {
       try {
@@ -440,6 +440,14 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     super.dispose();
   }
 
+  void _savePageNow() {
+    unawaited(
+      _positionController
+          .saveNow(_page, waitForUpload: false)
+          .catchError((Object _) {}),
+    );
+  }
+
   @override
   void didHaveMemoryPressure() {
     _cancelWarm();
@@ -454,11 +462,11 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       // Leaving the app saves the current page immediately and closes any
       // open mazayada session so it cannot keep counting afterwards.
       _cancelLivePage();
-      unawaited(_positionController.saveNow(_page, waitForUpload: false));
+      _savePageNow();
       unawaited(_closeMazayadaOnBackground());
     } else if (state == AppLifecycleState.inactive) {
       _cancelLivePage();
-      unawaited(_positionController.saveNow(_page, waitForUpload: false));
+      _savePageNow();
     } else if (state == AppLifecycleState.resumed) {
       _scheduleLivePage(_page);
     }
@@ -612,9 +620,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
 
   void _finishUserDragIfIdle() {
     if (!mounted || !_dragging.value) return;
-    if (_pages.hasClients && _pages.position.isScrollingNotifier.value) {
-      return;
-    }
     final index = _pages.hasClients
         ? (_pages.page?.round() ?? (_page - 1))
         : (_page - 1);
@@ -1265,7 +1270,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     if (result.status == MazayadaEnd.saved ||
         result.status == MazayadaEnd.queued) {
       if (mounted) {
-        unawaited(_positionController.saveNow(_page, waitForUpload: false));
+        _savePageNow();
         Navigator.of(context).pop();
       }
     }
