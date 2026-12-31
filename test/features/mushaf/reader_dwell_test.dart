@@ -13,9 +13,9 @@ import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
+import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/services/mazayada_session_store.dart';
 import 'package:khatwa/logic/services/offline_sync_service.dart';
-import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
