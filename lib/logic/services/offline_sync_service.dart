@@ -158,6 +158,9 @@ class OfflineQueueStore {
   Future<void> clear() async {
     await _preferences.remove(_key);
     await _preferences.remove(_seqKey);
+    // Legacy per-feature queues belong to the same account too.
+    await _preferences.remove('khatwa.reading.pages.pending.v1');
+    await _preferences.remove('khatwa.reading.adhkar.pending.v1');
   }
 
   Future<void> _write(List<OfflineAction> actions) async {

@@ -7,6 +7,7 @@ import 'package:khatwa/logic/providers/invalidation.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/name_cache.dart';
 import 'package:khatwa/logic/providers/notification_provider.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/profile_provider.dart';
 import 'package:khatwa/logic/providers/reminder_provider.dart';
 import 'package:khatwa/logic/providers/return_reminder_provider.dart';
@@ -125,6 +126,8 @@ class ProfileController extends _$ProfileController {
     // the next one must not inherit them (owner's report, 2026-12-15).
     await ref.read(pendingWirdStoreProvider).clear();
     await ref.read(mazayadaSessionStoreProvider).clearAll();
+    await ref.read(offlineQueueStoreProvider).clear();
+    await ref.read(offlineWorkSchedulerProvider).syncSchedule(0);
     await ref.read(selectedGroupIdProvider.notifier).select(null);
     await _clearReminders();
     await ref.read(authRepositoryProvider).signOut();
@@ -143,6 +146,8 @@ class ProfileController extends _$ProfileController {
     await ref.read(groupDayStoreProvider).clear();
     await ref.read(pendingWirdStoreProvider).clear();
     await ref.read(mazayadaSessionStoreProvider).clearAll();
+    await ref.read(offlineQueueStoreProvider).clear();
+    await ref.read(offlineWorkSchedulerProvider).syncSchedule(0);
     await ref.read(selectedGroupIdProvider.notifier).select(null);
     await _clearReminders();
     KhatwaInvalidation.afterSignOut(ref.invalidate);
