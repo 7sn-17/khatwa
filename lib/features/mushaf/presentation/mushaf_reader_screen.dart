@@ -13,11 +13,6 @@ import 'package:flutter/gestures.dart'
         ScaleStartDetails,
         ScaleUpdateDetails;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart'
-    show
-        GestureRecognizerFactory,
-        GestureRecognizerFactoryWithHandlers,
-        RawGestureDetector;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
@@ -234,7 +229,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   int? _livePage;
   bool _chromeVisible = true;
   _ReaderPanel _panel = _ReaderPanel.none;
-  ReadingDirection _readingDirection = ReadingDirection.fallback;
 
   /// How long a deliberate programmatic neighbour jump takes.
   static const Duration _turnDuration = Duration(milliseconds: 230);
@@ -357,7 +351,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       // already started turning pages here.
       unawaited(_followAccountPosition());
     }
-    _readingDirection = ref.read(readingDirectionControllerProvider);
     // Mushaf pages are big scans: a handful in the cache is plenty, and capping
     // it is what keeps a long reading session flat in memory.
     PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
@@ -1403,7 +1396,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // The page-turn direction: the pager below takes its axis from it, and
     // watching it here is what makes a change in the settings sheet rebuild.
     final direction = ref.watch(readingDirectionControllerProvider);
-    _readingDirection = direction;
     final l10n = AppLocalizations.of(context);
     final lastWirdPage = _wirdEndPage;
     final assignmentId = widget.assignmentId;
