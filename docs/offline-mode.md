@@ -55,6 +55,10 @@ and idempotency key, then synced in order when a connection returns.
   accepts completions within 7 days and rejects future/too-old timestamps.
 - Any old day touched refreshes today's pending assignment
   (`refresh_today_assignments`) so tomorrow's/current wird follows the pointer.
+- `20261231120000_pointer_sync_and_session_refresh.sql` keeps the account
+  pointer in step with completion and late measured sessions (trigger and
+  legacy `complete_bid` update `user_progress.page_pointer`; late session
+  refreshes today's assignment).
 
 ## Connectivity, battery and background sync
 

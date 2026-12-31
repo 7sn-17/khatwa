@@ -59,12 +59,14 @@ begin
     into err, dcheck from public.daily_assignments where id = a1;
   select coalesce(points, 0), coalesce(pages, 0) into y, z
     from public.global_points_days where user_id = um and day = d1;
+  select coalesce(page_pointer, 0) into x
+    from public.user_progress where user_id = um;
   insert into t_check (name, ok, detail)
-  values ('1.1 late offline finish lands on its own day with points and pages',
-    err = 'completed' and dcheck = d1 and z = 5 and y >= 10
+  values ('1.1 late offline finish lands on its own day with points/pages/pointer',
+    err = 'completed' and dcheck = d1 and z = 5 and y >= 10 and x = 5
       and not exists (select 1 from public.global_points_days
                       where user_id = um and day = today),
-    format('status=%s day=%s pts=%s pages=%s', err, dcheck, y, z));
+    format('status=%s day=%s pts=%s pages=%s ptr=%s', err, dcheck, y, z, x));
 
   -- A page read offline yesterday is accepted with its real day; a future
   -- timestamp is refused.

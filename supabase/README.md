@@ -1861,3 +1861,16 @@ Notes:
 
 | `20261231100000_mazayada_pages_admin_audit.sql` | Uncapped mazayada points and counted pages; 25s-dwell-compatible `record_mazayada_session` (accepts live-credited pages, marks non-live, shrinks/cancels pledge, syncs both pointers); `place_bid` notices first/increase delta/new session with no decrease/cancel notice (`notice_seq` event keys); `group_bids` exposes active bid range/pages; undo keeps live pages and never moves the pointer forward; admin adjustment optional reason + explicit safe reading position (`admin_apply_safe_pointer`, legacy engine kept for old callers) with before/after result. Tests: `mazayada_audit.sql`, `admin_adjust_user_totals.sql`, `admin_adjust_ranking_fixes.sql`, full harness |
 | `20261231110000_offline_sync_server.sql` | Full offline server support: `offline_client_time` (15min future guard), `complete_wird`/`undo_wird`/`place_bid`/`cancel_bid`/`complete_mazayada` optional `p_client_time` up to 7 days on the real assignment day, late frozen/missed repair (restore freeze, clear absence penalty, re-finalize group day), late page/adhkar within 7 days, pointer-driven refresh of today's assignment. Test: `offline_sync.sql` |
+| `20261231120000_pointer_sync_and_session_refresh.sql` | Pointer consistency: `on_completion_inserted` and legacy `complete_bid` now advance `user_progress.page_pointer` as well as the group membership pointer; a late offline measured mazayada on a past day refreshes today's pending assignment after its pointer moved. Test: `offline_sync.sql` (1.1 pointer check). |
+
+- **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-31**:
+  `20261231100000_mazayada_pages_admin_audit.sql`,
+  `20261231110000_offline_sync_server.sql`,
+  `20261231120000_pointer_sync_and_session_refresh.sql`. Verified live:
+  `bids.notice_seq` exists, `place_bid` is 3-arg with default client time,
+  `admin_adjust_user_totals` is 6-arg with reading page, `offline_client_time` exists,
+  and completion/session refresh update the account pointer. Edge
+  `send-notifications` v33 deployed (`verify_jwt: false`) with addition wording.
+  Production is synced with `origin/main`? No: these live on
+  `fix/mazayada-audit` until owner approval; only the backend is live for the
+  experimental APK.
