@@ -445,12 +445,12 @@ All notifications mentioned from the start of the project until now, collected h
 1. **Today's wird:** At 6:00 AM Syria time. "Today's wird: from page X to page Y".
 2. **Afternoon reminder:** If the user has not finished their wird, a reminder in the afternoon.
 3. **Last warning:** At 10:00 PM (two hours before the end of the day). "Two hours left, you have not finished your wird yet".
-4. **Weekly summary:** Once a week, a summary of the group's achievement.
+4. ~~Weekly summary~~ **removed 2026-12-31** (no row generated or shown; replaced by the weekly top-three in-app announcement).
 
 ### 12.2 Group Notifications
-5. **A friend finished:** "X finished their wird today".
-6. **A friend bid:** "X bid +5 pages".
-7. **Today's winner:** Announcement of today's winner and their points.
+5. **A friend finished:** "X finished their wird today". Push rule by current group size: ≤10 members every finisher; 11–15 first five finishers; ≥16 first finisher only; the rest inbox-only (`push_enabled=false`). Finisher never receives self; undo removes unsent rows and sent rows stay deduped.
+6. **A friend bid:** "X bid +5 pages". Same group-size rule/ranks (≤10 all bidders; 11–15 first five bidders; ≥16 first bidder), ranked by each person's first bid that day; increase keeps rank and announces delta only; decrease/cancel silent; retries/replays deduped.
+7. ~~Today's winner~~ **removed 2026-12-31** (never generated/sent/shown). Instead an in-app `season_announcement` popup on first entry after a week (Sat–Fri) and/or month ends announces the top three points, monthly section first when both end together, idempotent once per period/user, stays in inbox, uses the ranking podium/tie sheet; «عرض التصنيف» opens the live all-time points ranking.
 8. **Joining or leaving:** "X joined the group" / "X left the group" / "X was kicked".
 9. **Khatmah approaching:** When 10 pages remain, and when the khatmah finishes.
 
@@ -475,7 +475,7 @@ All notifications mentioned from the start of the project until now, collected h
 ### 12.4 The "Keep It Up" (Nudge) Button
 - In the members list, any member can press "Keep it up" on a friend who has not finished their wird yet.
 - The friend receives a notification: "X says to you: Keep it up, and finish your wird".
-- **Limit to prevent annoyance:** A maximum of twice a day, from the same person to the same friend. After that the button is disabled until the next day.
+- **Limit to prevent annoyance:** One nudge per sender/recipient/Damascus day. Recipient limit: ≤10 members unlimited received per day; >10 members first five senders/day (later senders get `recipient_daily_limit`). A recipient who muted encouragement gets nothing and the sender is told.
 - "Keep it up" does not affect the streak or points. It is encouragement only.
 
 ### 12.5 General Notification Rules
@@ -642,9 +642,8 @@ This is a logical schema, not final SQL code. Table and field names may change s
 - `groups.khatmah_number` and `khatmahs` (Phase 6): the khatmah closes the
   night `current_group_page` reaches 604, and the archive keeps the day, the
   members and a certificate payload the app renders.
-- `notifications_log` keeps **ten days** (owner, 2026-12-13; Phase 6 made it
-  bounded), pruned in bounded batches — the one table that would otherwise grow
-  without bound.
+- `notifications_log` keeps **seven days** (2026-12-31; was ten), pruned in
+  bounded batches — the one table that would otherwise grow without bound.
 - `groups.khatmah_started_at` and the `khatmahs.certificate` payload (Phase 6):
   the khatmah's date range, the pages per day, and every reader with the pages
   they read, so the app can draw the certificate without a migration.
@@ -698,7 +697,7 @@ The group admin's two fields are a real write, and they say when they land:
 - **Local cache in the app:** Today's wird, member status, and today's leaderboard are saved locally, and update only when a Realtime event arrives or when the app is opened. No new request without need.
 - **Leaderboard cache:** The leaderboard is calculated once a day and saved in a ready table. Opening the leaderboard page reads the ready table, and does not recalculate.
 - **Image cache:** Google images are saved locally after the first download, and are not downloaded every time.
-- **The policy is hybrid, and the split is binding (2026-12-11; offline correction 2026-12-31).** Dynamic reads — today's wird and the group's day view, the leaderboards, the member's groups — always read the server and a fresh answer replaces saved data immediately (a mutation invalidates immediately, Realtime updates in place). Saved rows paint the same real screen immediately (no offline card, empty state or loading skeleton) and are never left stale when online. The member's own facts — their profile name and photo, their mushaf reading position and downloaded pages, their appearance and reading direction, their reminder times — are **cache-first**: they draw from the device on the first frame and refresh silently behind it. The locally saved wird is an **offline fallback**, used only when the read fails and only when the saved row is *today's*; a saved range from yesterday is never shown as today's. Offline, the only marker is a centred «بيانات محفوظة» label at the top of Today's wird card; all main screens support pull-to-refresh that awaits fresh data and reports failure without blanking old data.
+- **The policy is hybrid, and the split is binding (2026-12-11; offline correction 2026-12-31).** Dynamic reads — today's wird and the group's day view, the leaderboards, the member's groups — read the server first; a fresh answer replaces saved data immediately (a mutation invalidates immediately, Realtime updates in place). First entry shows the loading skeleton while that read runs; if it succeeds real data paints directly; if it fails (offline/weak) the saved data paints the same real screen with no offline card, empty state or loading skeleton. Saved rows are never left stale when online. The member's own facts — their profile name and photo, their mushaf reading position and downloaded pages, their appearance and reading direction, their reminder times — are **cache-first**: they draw from the device on the first frame and refresh silently behind it. The locally saved wird is an **offline fallback**, used only when the read fails and only when the saved row is *today's*; a saved range from yesterday is never shown as today's. Offline, the only marker is a centred label at the top of the wird card: «وضع عدم اتصال بالإنترنت (آخر بيانات محفوظة تُعرض الآن)»; all main screens support pull-to-refresh that awaits fresh data and reports failure without blanking old data.
 - **Waiting is honest and invisible.** No loading UI appears for the first 300 ms of a read (a quick read shows nothing at all); a longer wait shows a skeleton drawn at the size of the content it replaces; a failed first read shows one sentence and «إعادة المحاولة» rather than a spinner that never ends. See `docs/loading-and-caching.md`.
 - **An action that cannot reach the server says so.** A create, a join, a bid or an admin save that fails because there is no connection (a socket failure, a timeout, a dropped connection) is refused with «لا يوجد اتصال بالإنترنت. يرجى المحاولة لاحقاً.» — never «حدث خطأ», and never a spinner. Finishing the wird is the one exception: it is queued locally and shows «سيُزامَن».
 
@@ -966,18 +965,22 @@ both the delete and the undo append a row to the insert-only
 - Only the app admin (`is_app_admin`) may change a state, delete or restore.
 - Moving to `done` sets `completed_at`; leaving `done` clears it.
 
-### 21.5 The reading position (owner, 2026-12-13)
+### 21.5 The reading position (owner, 2026-12-13; unified 2026-12-31)
 One position per member, and it is the page they were **last shown** — from the
-daily wird, a mazayada session, a surah jump or plain navigation, backward turns
-included. It is written when the page changes (never on opening the reader, never
-on a new day) and it is held against the authenticated account in
-`reading_positions`, a private table the two RPCs `my_reading_position` and
-`set_reading_position` are the only way into. A write is kept only when it is
-newer than what is stored, so nothing can move the position backwards, and the
-answer is always the row that won. The app asks the device first and the account
-behind the first frame, and a fresh install adopts the account's page instead of
-starting at page one. Reading *statistics* are untouched: the wird, the mazayada
-sessions and every history stay exactly where they were.
+daily wird, a mazayada session, a pledged bid, a surah jump or plain navigation,
+backward turns included. Every exit from the reader saves the current page
+locally immediately and uploads it to the account; read-now/continue buttons
+open this page (falling back to today's wird start only when no position exists),
+while explicit surah/juz/search navigation still opens the page it names. It is
+held against the authenticated account in `reading_positions`, a private table
+the two RPCs `my_reading_position` and `set_reading_position` are the only way
+into. A write is kept only when it is newer than what is stored, so the newest
+device wins and nothing moves the position backwards; the answer is the row that
+won. Offline positions stay local pending and upload on reconnect/next launch.
+On a new day, a saved page before today's wird start (from yesterday) opens at
+today's start instead of re-showing a finished page; a same-day backward page is
+kept for re-reading without changing the wird pointer/points. Reading
+*statistics* are untouched.
 
 ### 21.6 Invitations and referrals (owner, 2026-12-13)
 

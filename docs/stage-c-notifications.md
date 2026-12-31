@@ -35,6 +35,12 @@ Two halves, and the split is the whole design:
   the two kinds are absent from the screen by construction, and the suite that
   enumerates what a client may call caught two helper functions that had been
   granted `EXECUTE` they did not need.
+> **2026-12-31 update:** `winner` and `weekly_summary` are removed entirely;
+> finish/bid push rules are now group-size based (≤10 all, 11–15 first 5,
+> ≥16 first 1), nudge limit is unlimited ≤10 / first 5 >10, and retention is
+> 7 days. Weekly/monthly top-three points use an in-app `season_announcement`
+> popup. See AGENTS.md and `20261231140000_group_notifications_announcements.sql`.
+
 - **`winner` shares the bidding switch.** The day's leaderboard and the bids are
   the same competitive corner of the app, and the product owner's mapping says so.
 - **The copy never repeats itself.** A notification's text must not restate its

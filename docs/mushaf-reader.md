@@ -816,15 +816,21 @@ the old 30-second rule were backfilled by migration `20261226010000`.
 - Battery/CPU: no periodic timer, no rebuild per second; the only work is one
   Timer per page and one network write on expiry (queued offline).
 
-## 2026-12-31 — Mushaf tab today's wird card
+## 2026-12-31 — unified reading position and session auto-close
 
-- The Mushaf tab always opens `MushafScreen` first (never the reader or last
-  page directly). Below the hero it shows a compact today's-wird card with the
-  saved range/group and one «اقرأ الآن» button; the button opens the one reader
-  on that range with the finish callback.
-- The card reads the device cache synchronously (offline works with no spinner)
-  and refreshes silently when online; the Mushaf tab also supports pull-to-
-  refresh for today's wird and reading position.
+- One saved position for every reader entry (wird, mazayada session, pledged
+  bid, free reading): read-now/continue opens that page, never the wird/bid
+  start; explicit surah/juz/search still opens its page. No saved position
+  falls back to today's wird start. On a new day, a saved page before today's
+  wird start opens at today's start; a same-day backward page is kept without
+  touching the wird pointer.
+- Every exit (back/close, pause, dispose) saves the current page locally at
+  once and uploads it; offline saves stay pending and flush on reconnect/app
+  start/background; newest timestamp wins across devices.
+- Leaving the reader/app closes an open mazayada session immediately (last
+  page counted only if its 25s completed); a killed app's open session is
+  recovered and closed at next launch. A live session is never overwritten by
+  starting another.
 
 ## 2026-12-27 — tafsir across the Quran, chrome press feedback, appearance grid
 

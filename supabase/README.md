@@ -1863,10 +1863,17 @@ Notes:
 | `20261231110000_offline_sync_server.sql` | Full offline server support: `offline_client_time` (15min future guard), `complete_wird`/`undo_wird`/`place_bid`/`cancel_bid`/`complete_mazayada` optional `p_client_time` up to 7 days on the real assignment day, late frozen/missed repair (restore freeze, clear absence penalty, re-finalize group day), late page/adhkar within 7 days, pointer-driven refresh of today's assignment. Test: `offline_sync.sql` |
 | `20261231120000_pointer_sync_and_session_refresh.sql` | Pointer consistency: `on_completion_inserted` and legacy `complete_bid` now advance `user_progress.page_pointer` as well as the group membership pointer; a late offline measured mazayada on a past day refreshes today's pending assignment after its pointer moved. Test: `offline_sync.sql` (1.1 pointer check). |
 
+| `20261231130000_fix_wajed_mazayada.sql` | Initial guarded repair of Wajed Shaker's accidental 25-page mazayada (kept 117-119 = +3, pointer 120, removed pages 120-141, recomputed day points). |
+| `20261231140000_group_notifications_announcements.sql` | Group-size finish/bid push rules (≤10 all, 11–15 first 5, ≥16 first 1), first-bid rank + delta increases, undo dedupe; removes `winner` and `weekly_summary`; adds `season_announcement` combined weekly/monthly top-three in-app popup/inbox; nudge limits (unlimited ≤10, first 5 >10); 7-day retention; popup read includes `data`. Test: `group_notification_rules.sql`. |
+| `20261231150000_wajed_mazayada_correction_final.sql` | Final targeted Wajed correction after stale-client writes: completed bids = only 117-119 (+3), all others cancelled, pages 120-141 removed, pointer 120 (next wird 121), recomputed points/streak. |
+
 - **Applied to the remote project `nauuumdjpdqnqgcdtwkb` on 2026-12-31**:
   `20261231100000_mazayada_pages_admin_audit.sql`,
   `20261231110000_offline_sync_server.sql`,
-  `20261231120000_pointer_sync_and_session_refresh.sql`. Verified live:
+  `20261231120000_pointer_sync_and_session_refresh.sql`,
+  `20261231130000_fix_wajed_mazayada.sql`,
+  `20261231140000_group_notifications_announcements.sql`,
+  `20261231150000_wajed_mazayada_correction_final.sql`. Verified live:
   `bids.notice_seq` exists, `place_bid` is 3-arg with default client time,
   `admin_adjust_user_totals` is 6-arg with reading page, `offline_client_time` exists,
   and completion/session refresh update the account pointer. Edge

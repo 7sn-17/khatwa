@@ -118,10 +118,14 @@ constant (`kRealtimeMaxMembers`); no rule re-hardcodes them.
 
 | Members | «صديقك أنهى» | A bid | Realtime |
 | --- | --- | --- | --- |
-| 1–10 | the day's first 3 finishers | the day's **first 3 bids** | on |
-| 11–30 | the day's first 3 finishers | the day's first 3 bids | on |
-| 31–100 | nobody (in-app only) | the day's first 3 bids | **off** |
-| 101–300 | nobody (in-app only) | the day's first 3 bids | **off** |
+| ≤10 | every finisher (≤10) | every bidder | on |
+| 11–15 | first 5 finishers | first 5 bidders | on (no Realtime above 30) |
+| 16–300 | first finisher only | first bidder only | off above 30 |
+
+The 2026-12-31 owner rules replace the old first-3 tiers: the rest of each
+group still gets the inbox row with `push_enabled=false`; first-bid rank is each
+person's first bid of the day, increases keep that rank and send delta only;
+undo removes unsent finish rows and sent rows stay deduped.
 
 The bid cap holds at **every** size (owner, 2026-12-12): a busy small group
 should not ring for every raise. It changed from "every bid in a group of 1–10"

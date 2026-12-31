@@ -71,6 +71,12 @@ void main() {
     }
   });
 
+  test('a season announcement opens the live points ranking', () {
+    final target = notificationTarget('season_announcement');
+    expect(target.openRanking, isTrue);
+    expect(target.opensNothing, isFalse);
+  });
+
   test('a new-report notice opens the app-admin reports desk', () {
     for (final groupId in <String?>[null, 'g1']) {
       final target = notificationTarget('report_received', groupId: groupId);

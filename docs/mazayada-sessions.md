@@ -36,7 +36,11 @@ points, the same boards, the same notices.
    - **«مزايدة»** — the wird is finished **first** (the very same provider write
      اليوم makes, so the two screens can never disagree about the day), and then
      a session opens. The reader stays exactly where it is.
-4. Pages count only after **25 continuous seconds** on screen (one cancellable
+4. Leaving the reader (back/close), pausing the app or a killed app closes the
+   open session immediately; a killed app's persisted session is recovered and
+   closed on next launch. Only a page whose 25s completed is counted, and the
+   same page can never be counted twice.
+5. Pages count only after **25 continuous seconds** on screen (one cancellable
    Timer per page; leaving cancels and returning restarts). The page behind the
    completion card never counts while it is open; «إنهاء الورد» leaves it
    uncounted, while «مزايدة» starts its 25 seconds from that press. While a

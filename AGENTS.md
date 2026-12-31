@@ -304,23 +304,32 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   while confirmed offline (8/16/32/60s, cancelled on pause/online), auto sync +
   provider invalidation on reconnect; WorkManager periodic 15min only while the
   queue is non-empty and cancelled when empty. **There is no offline card and
-  no offline announcement toast/strip:** offline keeps the exact same screen
-  and design with the saved/correct data; only the top of Today's wird card
-  shows a centred «بيانات محفوظة» label (removed immediately on reconnect,
-  without interrupting the reader). MyGroups paints cached groups immediately
-  (silent refresh online); group bids cache + overlay optimistic bid state;
-  pulls reload network-first and show «تعذّر تحديث البيانات» on failure while
-  keeping old data; group/day/week caches back offline opens; sign-out clears
-  the queue. Mushaf tab shows today's saved wird card with «اقرأ الآن» (the
-  Mushaf entry opens the screen first, never the reader directly). Tests:
+  no offline announcement toast/strip:** first app entry shows the skeleton
+  while loading; success paints real data, failure paints the saved data on the
+  exact same screen and design. The only marker is a centred label at the top
+  of Today's/Group's wird card: «وضع عدم اتصال بالإنترنت (آخر بيانات محفوظة
+  تُعرض الآن)» (removed immediately on reconnect, without interrupting the
+  reader). `MyGroups` is network-first with saved-group fallback on failure;
+  group bids cache + overlay optimistic bid state; pulls reload network-first
+  and show «تعذّر تحديث البيانات» on failure while keeping old data; group/day/
+  week caches back offline opens; sign-out clears the queue. **Reading position
+  is one source for every reader entry:** the reader always resumes the saved
+  page for read-now/continue (not wird/bid start), explicit navigation still
+  opens its exact page, every exit saves the page locally immediately and
+  uploads it (retried on reconnect/next launch/background), newest timestamp
+  wins across devices, and a new day skips yesterday's page if it is before
+  today's wird start. **Mazayada closes on leaving the reader/app:** back,
+  close, pause, kill (recovered on next open) record the session immediately;
+  the last page counts only if its 25s dwell completed. Tests:
   `offline_sync.sql`, `offline_sync_test.dart`, `offline_saved_label_test.dart`,
-  updated `reader_dwell_test.dart`.
+  `reading_position_test.dart`, `reader_dwell_test.dart`.
 - **Caching/loading/empty:** hybrid — dynamic reads (wird/day view/leaderboards/
   groups) network-first, never stale; own facts cache-first, silent refresh.
-  `GroupDayStore` offline fallback only for today's row. `KhatwaLoadGate` /
-  `KhatwaLoadingPlaceholder` / `KhatwaSkeleton`: existing data wins, nothing
-  first 300ms, failure states «إعادة المحاولة», 150ms swap; skeletons mirror
-  geometry. Buttons waiting on server take `busy`/`busyLabel`, dead + spinner
+  `GroupDayStore` offline fallback only for today's row. First app entry shows
+  the skeleton while the network read runs; a failed read paints saved data
+  with the offline label. `KhatwaLoadGate` / `KhatwaLoadingPlaceholder` /
+  `KhatwaSkeleton`: existing data wins, nothing first 300ms, failure states
+  «إعادة المحاولة», 150ms swap; skeletons mirror geometry. Buttons waiting on server take `busy`/`busyLabel`, dead + spinner
   inside; only exception «أنهيت وردي» offline queue shows «سيُزامَن». Every
   empty list uses `KhatwaEmptyState` (SVG tinted emerald; action way out);
   dynamic screens pull-to-refresh awaiting providers: Today, Groups, Group
@@ -504,12 +513,14 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   panel with prayer names flush right and the location pin kept. Every share
   payload is image-only (no caption/subject/text). The QR encoder has zero
   imports/dependencies; adding it is OTA-safe.
-- **Invitation copy:** `AppConstants.referralShareAr` lists the key features
-  (daily group wird, mushaf with tafsir/listening, adhkar/duas, prayer times,
-  ranking/badges/statistics) and links the website `https://7sn-17.github.io`
-  (never an APK link); `AppConstants.shareInviteAr` is the group invitation with
-  the group name, group code and the same website link. `AppConstants.websiteUrl`
-  is the one website constant.
+- **Invitation copy:** `AppConstants.referralShareAr` is the owner's exact
+  message (one constant for «مشاركة التطبيق» and «دعوة الأصدقاء»): the emerald
+  title line, the short app intro, ` *أهم المزايا:*` with the five bullets,
+  `استخدم كود الدعوة الخاص بي: *<code>*`, and
+  `🌐 *زُر موقعنا لتحميل التطبيق:*` + `https://7sn-17.github.io` (never an APK
+  link, no extra «انضم إليّ» line); `AppConstants.shareInviteAr` is the group
+  invitation with group name/code and the same website link.
+  `AppConstants.websiteUrl` is the one website constant.
 
 ## Cloud resources
 - Supabase project `khatwa`, ref `nauuumdjpdqnqgcdtwkb`, `eu-central-1`;
@@ -539,7 +550,7 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   prompts, skip final.
 - **Free tier:** cache aggressively, no polling, batch jobs, no `SELECT *`,
   paginate, precomputed leaderboards. Usage alerts 70%/90% one/metric/day with
-  metric+size, log keeps 10 days (`notification_retention_days()`), pruned
+  metric+size, log keeps 7 days (`notification_retention_days()`), pruned
   bounded. No heavy binaries through Supabase. Bounded scrollable data + prune
   (group log trigger-recorded, paged RPC, nightly bounded delete, not Realtime).
 - **App-admin dashboard:** `admin_stats` one row maintained by triggers
@@ -553,21 +564,31 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   `notification_pref_kind(type)` single kind→switch mapping (null = always
   delivered); `notification_allowed` asked before row write (single enqueue and
   bulk predicates); warnings/announcements/join/leave/kick/ban/app-admin
-  decisions have no switch; helpers not client-executable. Push tiers by group
-  size (`push_tier` server, `kRealtimeMaxMembers` app, both 30; first 3 finishers
-  pushed only 1–30, first 3 bids pushed at all sizes, 31+ no Realtime). Big group
-  news delivered via inbox (`push_enabled=false`); weekly summary in-app one row
-  per member per week; achievements personal once per member/milestone. Every
-  queued notification pokes sender once per transaction via statement-level
-  `notify_after_insert`; poke failure never rolls back. Device reminders:
-  three Damascus times per group local (`ReminderService`,
-  `flutter_local_notifications`+`timezone`); server sends no afternoon/evening
-  reminder (06:00 assignment stays); device-wide 22:00 warning once per device
-  (`kDeviceEveningKey`/`planDeviceEvening`), streak-aware from the per-group
-  snapshot (`personal_streak`/`group_streak`/`group_name`/`streak_day`) when
-  today's wird is unfinished; server `streak_broken` and `group_broken` notices
-  at midnight ride the `streak` switch beside `group_frozen`/`achievement`/
-  `weekly_summary`; reminder text off l10n pipeline like
+  decisions have no switch; helpers not client-executable. **Group notification
+  push rules (2026-12-31):** by current group size — ≤10 members: every
+  finisher/bidder is pushed; 11–15: first 5 finishers/first 5 bidders; ≥16
+  (to ceiling): first finisher/first bidder only; everyone else still gets an
+  inbox row (`push_enabled=false`). First-bid rank is each person's first bid
+  that day; increases keep that rank (delta only), decrease/cancel silent.
+  Undo removes unsent finish rows and sent rows stay deduped. **Daily winner and
+  weekly-summary notifications are removed** (no rows generated; hidden from
+  inbox/unread; settings copy cleaned). Instead weekly/monthly top-three points
+  are one in-app popup (`season_announcement`) on first entry after period end,
+  combined with month first when both end together, idempotent per period/user,
+  kept in inbox, using the existing ranking podium/tie sheet; «عرض التصنيف»
+  switches to the live all-time points ranking. **Encouragement limit:** ≤10
+  members unlimited received per recipient/day; >10 members first five senders
+  delivered, later refused with `recipient_daily_limit`. Retention is **7 days**
+  (`notification_retention_days()`), bounded batches. Achievements personal once
+  per member/milestone. Every queued notification pokes sender once per
+  transaction via statement-level `notify_after_insert`; poke failure never
+  rolls back. Device reminders: three Damascus times per group local
+  (`ReminderService`, `flutter_local_notifications`+`timezone`); server sends
+  no afternoon/evening reminder (06:00 assignment stays); device-wide 22:00
+  warning once per device (`kDeviceEveningKey`/`planDeviceEvening`),
+  streak-aware from the per-group snapshot when today's wird is unfinished;
+  server `streak_broken`/`group_broken` ride the `streak` switch beside
+  `group_frozen`/`achievement`; reminder text off l10n pipeline like
   `AppConstants.shareTextAr`.
 - **Group size:** default 10, ceiling 300. Self-service 2–10 (`update_group`);
   above 10 via app-admin `member_limit_request` with written reason
@@ -722,10 +743,14 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   provider `mazayadaSessionControllerProvider` shared by reader
   and Today; offline held with key and landed by `pendingMazayada`; «أنهيت
   مزايدتي» confirms whole day (`complete_mazayada`); no second extra mode/board.
-- **«شجّعه»:** once per sender/recipient/Damascus day; recipient max 5/group/
-  day; recipient muted refused; distinct codes `already_nudged_today`,
-  `recipient_daily_limit`, `recipient_muted` each one clean sentence; settled
-  state server `nudges_today`; `can_nudge` says whether taking encouragement.
+  Leaving the reader/app (back, close, pause, kill) closes the open session
+  immediately; the last page counts only if its 25s completed; a killed app's
+  open session is recovered/closed at next launch (`recoverOpenMazayadaSessions`).
+- **«شجّعه»:** once per sender/recipient/Damascus day; ≤10 members unlimited
+  received/group/day; >10 members max first five senders/day; recipient muted
+  refused; distinct codes `already_nudged_today`, `recipient_daily_limit`,
+  `recipient_muted` each one clean sentence; settled state server
+  `nudges_today`; `can_nudge` says whether taking encouragement.
 - **Ranking V2/V3 — current points, ranking, badges, profile (2026-12-25/26)**
   (`docs/points-economy.md`, `docs/ranking-and-tiers.md`, PRD §10.4/§11). Older
   "10 + 1/page + before-noon + first-three" scale is historical; days from

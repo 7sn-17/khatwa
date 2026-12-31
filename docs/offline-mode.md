@@ -82,27 +82,30 @@ and idempotency key, then synced in order when a connection returns.
 
 ## Offline UI
 
-- **No offline card, strip or announcement.** Offline keeps the exact same
-  Today/Group/Mushaf/Adhkar/Prayer screens and design with the saved data or
-  the correct current-day data. The only marker is a small centred
-  `OfflineSavedLabel` («بيانات محفوظة») at the top of Today's wird card while
-  `connectivityProvider == false`; it disappears the moment the connection
-  returns and the screen refreshes. Weak loading (DNS still not confirmed
-  offline) keeps its small top notice; there is no empty screen or loading
-  skeleton over saved data.
-- **Mushaf entry:** the Mushaf tab opens `MushafScreen` first, showing today's
-  saved wird card (range + group) with one «اقرأ الآن» button underneath; it
-  never jumps straight into the reader or last page.
-- **Caches:** `GroupDayStore` also caches my groups, today counts and group
-  bids; `MyGroups` paints cached groups immediately and refreshes silently,
+- **No offline card, strip or announcement.** First entry shows the loading
+  skeleton while the network read runs: success paints real data directly;
+  failure paints the saved data on the exact same Today/Group/Mushaf/Adhkar/
+  Prayer screens and design. The only marker is a small centred
+  `OfflineSavedLabel` at the top of the wird card: «وضع عدم اتصال بالإنترنت
+  (آخر بيانات محفوظة تُعرض الآن)» while `connectivityProvider == false`; it
+  disappears the moment the connection returns and the screen refreshes. Weak
+  loading (DNS still not confirmed offline) keeps its small top notice.
+- **Mushaf screen:** unchanged; the Mushaf tab is as before (no added card).
+- **Caches:** `GroupDayStore` caches my groups, today counts and group bids;
+  `MyGroups` is network-first with saved-group fallback on failure;
   `groupsToday`, `GroupDay`, `TodayWird`, `WeekSummary` and `groupBids` fall
   back to cache offline. Pull-to-refresh on Today, Groups, Group (all tabs:
-  members/done, bids, group streak, khatmah), Ranking, Profile, Statistics,
-  Mushaf and the notifications/group-log sheets awaits real network reloads
-  and shows «تعذّر تحديث البيانات» on failure while keeping the old data.
+  members/done, bids, group streak, khatmah), Ranking, Profile, Statistics and
+  the notifications/group-log sheets awaits real network reloads and shows
+  «تعذّر تحديث البيانات» on failure while keeping the old data.
 - Reader: every page uses one cancellable 25-second Timer (see
   `docs/mushaf-reader.md`); offline reads queue through the same ordered queue;
-  reconnecting never closes or interrupts the reader.
+  reconnecting never closes or interrupts the reader. Reading position is one
+  unified record: every exit saves the current page locally at once and
+  uploads it (retried on reconnect/next launch/background); the latest moment
+  wins across devices. Leaving the reader/app closes an open mazayada session
+  (killed app sessions are recovered/closed on next launch); only a page whose
+  25s dwell completed is counted.
 - Bid sheet: state-aware (never/active/completed), shows old → new range and
   delta before confirm, disables every button and shows a spinner on the
   pressed action while in flight, inline Arabic failure and success toast;
@@ -142,6 +145,6 @@ and idempotency key, then synced in order when a connection returns.
 - `test/logic/offline_sync_test.dart`: ordered drain, stop on retryable,
   permanent drop continues, overlay active/complete/cancel, corrupted queue.
 - `test/features/mushaf/reader_dwell_test.dart`: 25s dwell, cancel/restart.
-- `test/ui/offline_saved_label_test.dart`: the single centred «بيانات محفوظة»
-  marker (no card, no icon, no extra explanation).
+- `test/ui/offline_saved_label_test.dart`: the single centred offline label
+  (no card, no icon, no extra explanation).
 - `supabase/functions/send-notifications/render_test.mjs`: addition wording.

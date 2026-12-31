@@ -421,6 +421,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       unawaited(_closeMazayadaOnBackground());
     } else if (state == AppLifecycleState.inactive) {
       _cancelLivePage();
+      unawaited(_positionController.saveNow(_page, waitForUpload: false));
     } else if (state == AppLifecycleState.resumed) {
       _scheduleLivePage(_page);
     }
@@ -1334,7 +1335,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _showMazayadaEndToast(result);
     if (result.status == MazayadaEnd.saved ||
         result.status == MazayadaEnd.queued) {
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        unawaited(_positionController.saveNow(_page, waitForUpload: false));
+        Navigator.of(context).pop();
+      }
     }
   }
 

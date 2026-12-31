@@ -80,6 +80,23 @@ void main() {
       expect(store.readOpen('a2')!.pages, <int>[41]);
     });
 
+    test(
+      'readAllOpen lists every open session for cold-start recovery',
+      () async {
+        await store.writeOpen(session(pages: const <int>[9]));
+        await store.writeOpen(
+          MazayadaSession(
+            assignmentId: 'a2',
+            groupId: 'g2',
+            startedAt: DateTime.now(),
+            pages: const <int>[41, 42],
+          ),
+        );
+        final open = store.readAllOpen();
+        expect(open.map((s) => s.assignmentId).toSet(), <String>{'a1', 'a2'});
+      },
+    );
+
     test('drops a session from a day that has ended', () async {
       await store.writeOpen(
         session(startedAt: DateTime.now().subtract(const Duration(days: 1))),

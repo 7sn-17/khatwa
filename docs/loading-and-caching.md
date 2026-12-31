@@ -65,7 +65,7 @@ queue is drained on the next load, and the server accepts a claimed finish for
 
 | Data | Policy | Where it comes from |
 |---|---|---|
-| Today's wird (`todayWirdProvider`), the group's day view (`groupDayProvider`), the leaderboards (`groupLeaderboardProvider`, `globalLeaderboardProvider`), the member's groups (`myGroupsProvider`) | **Network-first; fresh answer always replaces.** Saved rows (when present) paint the real screen immediately and a silent network refresh replaces them; a mutation invalidates immediately (`KhatwaInvalidation`), and Realtime pushes bypass the gate entirely (rule 1). Offline, the same screens keep the saved rows with no card/skeleton. | Supabase + `GroupDayStore` offline fallback |
+| Today's wird (`todayWirdProvider`), the group's day view (`groupDayProvider`), the leaderboards (`groupLeaderboardProvider`, `globalLeaderboardProvider`), the member's groups (`myGroupsProvider`) | **Network-first; fresh answer always replaces.** First app entry shows the skeleton while the read runs; success paints real data, failure falls back to saved rows on the same screen with no card/skeleton (offline label on the wird card). A mutation invalidates immediately (`KhatwaInvalidation`), and Realtime pushes bypass the gate entirely (rule 1). | Supabase + `GroupDayStore` offline fallback |
 | The member's profile (name, photo), the mushaf reading position and downloaded pages, the appearance and reading-direction settings, the reminder times | **Cache-first.** They are the member's own device facts: they paint on frame 1 from local storage, then the server read (when there is one) updates the cache silently behind them. | `SharedPreferences` through the existing stores (`name_cache`, `avatar_cache`, `mushaf_*`, `theme_mode_controller`, `reminder_prefs_store`). |
 | Today's assignment **as an offline fallback** | The `GroupDayStore` row is written on every successful read and used **only** when the read fails (and only when it is *today's* row — a cached range from yesterday is a lie and is ignored). | device storage |
 
@@ -114,9 +114,9 @@ not visibly shift when the skeleton is replaced.
 
 Every **dynamic** screen can be pulled down to re-read itself: Today, the Groups
 tab (discovery + the caller's groups), Group (all three tabs: members/done,
-bids, group streak and khatmah progress), Rankings, Profile, Statistics, the
-Mushaf tab (today's wird card/reading position), and the notifications and
-group-log sheets. The rule is the cache rule, said with a gesture:
+bids, group streak and khatmah progress), Rankings, Profile, Statistics, and
+the notifications and group-log sheets. The rule is the cache rule, said with
+a gesture:
 
 - the gesture **reloads** every provider the screen is made of (network-first
   `reload()` methods on the async notifiers, or invalidate + await `.future`),
