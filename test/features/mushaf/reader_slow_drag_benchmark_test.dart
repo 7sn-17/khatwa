@@ -153,6 +153,8 @@ void main() {
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pump(const Duration(seconds: 5));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 500));
     downloader.dispose();
     runtime.service.dispose();
   });

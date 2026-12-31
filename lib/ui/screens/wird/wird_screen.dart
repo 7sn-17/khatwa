@@ -9,6 +9,8 @@ import 'package:khatwa/core/errors/wird_exception.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/damascus_time.dart';
+import 'package:khatwa/data/models/adhkar_stats.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/mushaf/presentation/mushaf_names.dart';
@@ -622,14 +624,16 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
   }
 
   Future<void> _openAdhkarCard(
-    AdhkarCardState state,
+    AdhkarCardSlot slot,
     PrayerController prayer,
     AdhkarProgressService progress,
   ) async {
-    final category = switch (state) {
+    final category = switch (slot.state) {
+      AdhkarCardState.waking => AdhkarCategoryId.misc,
       AdhkarCardState.morning => AdhkarCategoryId.morning,
       AdhkarCardState.evening => AdhkarCategoryId.evening,
       AdhkarCardState.sleep => AdhkarCategoryId.sleep,
+      AdhkarCardState.afterPrayer => AdhkarCategoryId.afterPrayer,
     };
     try {
       final content = await AdhkarContent.load();
@@ -639,7 +643,10 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         category,
         content: content,
         progress: progress,
-        day: prayer.now,
+        // The adhkar day is the Damascus day (the server's boundary), not the
+        // prayer location's wall-clock display value.
+        day: DateTime.now(),
+        prayerKey: slot.prayerKey,
       );
     } on Object {
       if (!mounted) return;
@@ -838,6 +845,9 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
     final adhkarProgress = display == null
         ? null
         : ref.watch(adhkarProgressProvider);
+    final adhkarStats = display == null
+        ? null
+        : ref.watch(myAdhkarStatsProvider).value;
 
     // The member's own identity, resolved exactly as the profile card
     // resolves it — the loaded profile first, then the name and photo kept for
@@ -1030,6 +1040,7 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
                   _TodayAdhkarCard(
                     controller: prayerController,
                     progress: adhkarProgress,
+                    stats: adhkarStats,
                     onOpen: (state) => unawaited(
                       _openAdhkarCard(state, prayerController, adhkarProgress),
                     ),
@@ -2723,11 +2734,13 @@ class _TodayAdhkarCard extends StatefulWidget {
     required this.controller,
     required this.progress,
     required this.onOpen,
+    this.stats,
   });
 
   final PrayerController controller;
   final AdhkarProgressService progress;
-  final ValueChanged<AdhkarCardState> onOpen;
+  final AdhkarStats? stats;
+  final ValueChanged<AdhkarCardSlot> onOpen;
 
   @override
   State<_TodayAdhkarCard> createState() => _TodayAdhkarCardState();
@@ -2736,6 +2749,10 @@ class _TodayAdhkarCard extends StatefulWidget {
 class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     with WidgetsBindingObserver {
   String? _signature;
+  String? _lastKey;
+  bool? _lastDone;
+  String? _celebratingKey;
+  Timer? _celebrateTimer;
 
   @override
   void initState() {
@@ -2744,10 +2761,14 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     widget.controller.addListener(_onChanged);
     widget.progress.addListener(_onChanged);
     _signature = _readSignature();
+    final now = DateTime.now();
+    final slot = _slotFor(widget.controller.now);
+    _lastKey = slot.progressKey;
+    _lastDone = _done(slot.progressKey, now);
   }
 
   @override
-  void didUpdateWidget(_TodayAdhkarCard oldWidget) {
+  void didUpdateWidget(covariant _TodayAdhkarCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onChanged);
@@ -2757,10 +2778,16 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
       oldWidget.progress.removeListener(_onChanged);
       widget.progress.addListener(_onChanged);
     }
+    if (oldWidget.stats != widget.stats) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onChanged();
+      });
+    }
   }
 
   @override
   void dispose() {
+    _celebrateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onChanged);
     widget.progress.removeListener(_onChanged);
@@ -2792,52 +2819,136 @@ class _TodayAdhkarCardState extends State<_TodayAdhkarCard>
     if (mounted) setState(() {});
   }
 
-  AdhkarCardState _stateFor(PrayerController c) {
-    final today = c.today;
-    return adhkarCardStateFor(
-      now: c.now,
+  bool _serverCompleted(String key) {
+    final stats = widget.stats;
+    if (stats == null) return false;
+    return switch (key) {
+      'waking' => stats.wakingToday,
+      'morning' => stats.morningToday,
+      'evening' => stats.eveningToday,
+      'sleep' => stats.sleepToday,
+      'after_prayer:fajr' => stats.afterPrayerFajrToday,
+      'after_prayer:dhuhr' => stats.afterPrayerDhuhrToday,
+      'after_prayer:asr' => stats.afterPrayerAsrToday,
+      'after_prayer:maghrib' => stats.afterPrayerMaghribToday,
+      'after_prayer:isha' => stats.afterPrayerIshaToday,
+      _ => false,
+    };
+  }
+
+  bool _done(String key, DateTime instant) {
+    return widget.progress.progressFor(instant, key).isCompleted ||
+        _serverCompleted(key);
+  }
+
+  AdhkarCardSlot _slotFor(DateTime now) {
+    final today = widget.controller.today;
+    return adhkarCardSlotFor(
+      now: now,
       fajr: today[Prayer.fajr],
+      sunrise: today[Prayer.sunrise],
+      dhuhr: today[Prayer.dhuhr],
       asr: today[Prayer.asr],
+      maghrib: today[Prayer.maghrib],
+      isha: today[Prayer.isha],
+      isCompleted: (key) => _done(key, DateTime.now()),
     );
   }
 
-  String _categoryKey(AdhkarCardState state) => switch (state) {
-    AdhkarCardState.morning => 'morning',
-    AdhkarCardState.evening => 'evening',
-    AdhkarCardState.sleep => 'sleep',
+  AdhkarCardSlot _slotForKey(String key) {
+    if (key.startsWith('after_prayer:')) {
+      return AdhkarCardSlot(
+        state: AdhkarCardState.afterPrayer,
+        progressKey: key,
+        prayerKey: key.substring('after_prayer:'.length),
+      );
+    }
+    final state = switch (key) {
+      'waking' => AdhkarCardState.waking,
+      'evening' => AdhkarCardState.evening,
+      'sleep' => AdhkarCardState.sleep,
+      _ => AdhkarCardState.morning,
+    };
+    return AdhkarCardSlot(state: state, progressKey: key);
+  }
+
+  int _canonicalTotal(AdhkarCardState state) => switch (state) {
+    AdhkarCardState.waking => 3,
+    AdhkarCardState.morning => 29,
+    AdhkarCardState.evening => 30,
+    AdhkarCardState.sleep => 15,
+    AdhkarCardState.afterPrayer => 13,
   };
 
   String _readSignature() {
-    final c = widget.controller;
-    final state = _stateFor(c);
-    final progress = widget.progress.progressFor(c.now, _categoryKey(state));
-    return '${state.name}|${c.now.year}-${c.now.month}-${c.now.day}|'
+    final nowWall = widget.controller.now;
+    final now = DateTime.now();
+    var slot = _slotFor(nowWall);
+    if (_celebratingKey != null) slot = _slotForKey(_celebratingKey!);
+    final progress = widget.progress.progressFor(now, slot.progressKey);
+    final serverDone = _serverCompleted(slot.progressKey);
+    return '${slot.progressKey}|${DamascusTime.dayKey(now)}|'
         '${progress.completedCount}|${progress.totalCount}|'
-        '${progress.isCompleted}';
+        '${progress.isCompleted}|$serverDone|${_celebratingKey ?? ''}';
   }
 
   void _onChanged() {
     if (!mounted) return;
-    final next = _readSignature();
-    if (next == _signature) return;
-    setState(() => _signature = next);
+    final now = DateTime.now();
+    final slot = _slotFor(widget.controller.now);
+    final done = _done(slot.progressKey, now);
+    if (_celebratingKey == null &&
+        _lastKey == slot.progressKey &&
+        _lastDone == false &&
+        done) {
+      _celebratingKey = slot.progressKey;
+      _celebrateTimer?.cancel();
+      _celebrateTimer = Timer(const Duration(milliseconds: 2200), () {
+        if (!mounted) return;
+        final next = _slotFor(widget.controller.now);
+        setState(() {
+          _celebratingKey = null;
+          _lastKey = next.progressKey;
+          _lastDone = _done(next.progressKey, DateTime.now());
+          _signature = _readSignature();
+        });
+      });
+    }
+    _lastKey = slot.progressKey;
+    _lastDone = done;
+    final nextSignature = _readSignature();
+    if (nextSignature == _signature) return;
+    setState(() => _signature = nextSignature);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final state = _stateFor(c);
-    final progress = widget.progress.progressFor(c.now, _categoryKey(state));
+    final nowWall = c.now;
+    final now = DateTime.now();
+    var slot = _slotFor(nowWall);
+    if (_celebratingKey != null) slot = _slotForKey(_celebratingKey!);
+    final progress = widget.progress.progressFor(now, slot.progressKey);
+    final serverDone = _serverCompleted(slot.progressKey);
+    final total = progress.totalCount > 0
+        ? progress.totalCount
+        : _canonicalTotal(slot.state);
+    final done = serverDone && !progress.isCompleted
+        ? total
+        : progress.completedCount;
     _signature = _readSignature();
     return AdhkarTodayCard(
-      state: state,
-      now: c.now,
+      state: slot.state,
+      now: nowWall,
       fajr: c.today[Prayer.fajr],
       asr: c.today[Prayer.asr],
-      completedCount: progress.completedCount,
-      totalCount: progress.totalCount,
-      isCompleted: progress.isCompleted,
-      onTap: widget.onOpen,
+      completedCount: done,
+      totalCount: total,
+      isCompleted: progress.isCompleted || serverDone,
+      afterPrayerName: slot.prayerKey == null
+          ? null
+          : kAdhkarPrayerNames[slot.prayerKey],
+      onTap: (_) => widget.onOpen(slot),
     );
   }
 }

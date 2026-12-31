@@ -26,8 +26,9 @@ class _NoopPositionRepository implements ReadingPositionRepository {
   Future<AccountReadingPosition?> save({
     required int page,
     required DateTime at,
+    String? scope,
     String? idempotencyKey,
-  }) async => AccountReadingPosition(page: page, updatedAt: at);
+  }) async => AccountReadingPosition(page: page, updatedAt: at, scope: scope);
 }
 
 class _FixedPositionRepository implements ReadingPositionRepository {
@@ -42,6 +43,7 @@ class _FixedPositionRepository implements ReadingPositionRepository {
   Future<AccountReadingPosition?> save({
     required int page,
     required DateTime at,
+    String? scope,
     String? idempotencyKey,
   }) async => position;
 }

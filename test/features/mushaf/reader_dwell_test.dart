@@ -12,6 +12,7 @@ import 'package:khatwa/features/mushaf/presentation/mushaf_reader_screen.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
+import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/services/mazayada_session_store.dart';
@@ -142,6 +143,60 @@ void main() {
       await tester.pump(const Duration(seconds: 26));
     },
   );
+
+  testWidgets('fast flipping moves browsing only; 25s moves reading', (
+    tester,
+  ) async {
+    final sync = _RecordingSync(preferences);
+    final c = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        currentUserProvider.overrideWithValue(null),
+        readingActivitySyncProvider.overrideWithValue(sync),
+      ],
+    );
+    addTearDown(c.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: const MaterialApp(
+          locale: Locale('ar'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MushafReaderScreen(
+            initialPage: 72,
+            wirdPages: [72, 73, 74, 75, 76],
+            wirdStart: 72,
+            assignmentId: 'assignment-1',
+            resumeFromSaved: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await goToPage(tester, '74');
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(c.read(mushafBrowsingPositionProvider), 74);
+    expect(c.read(mushafReadingPositionProvider), isNull);
+    // Complete the continuous 25-second dwell: only now does 74 count.
+    await tester.pump(const Duration(seconds: 25));
+    expect(c.read(mushafReadingPositionProvider), 74);
+    // Flip onwards and leave before 25 seconds: browsing moves, reading stays.
+    await goToPage(tester, '75');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(c.read(mushafBrowsingPositionProvider), 75);
+    expect(c.read(mushafReadingPositionProvider), 74);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(c.read(mushafBrowsingPositionProvider), 75);
+    expect(c.read(mushafReadingPositionProvider), 74);
+    await tester.pump(const Duration(seconds: 26));
+  });
 
   testWidgets('leaving closes an open mazayada and counts only a 25s page', (
     tester,

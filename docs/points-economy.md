@@ -70,11 +70,19 @@ Daily points (per member, once per day across all groups):
   no-op.
 - **Adhkar are completed item by item** (`record_adhkar_item`), with half/full
   group state derived on the server from canonical category totals (morning 29,
-  evening 30, sleep 15, after_prayer 13); inhumanly fast taps are refused
-  (`too_fast`), a client start older than the 7-day offline window is bounded,
-  replays are idempotent, and offline sync is accepted within 7 days on its real
-  day. Damascus Fajr/Asr windows
-  are computed server-side with the same MWL/majority method.
+  evening 30, sleep 15, after_prayer 13 per prayer); after-prayer is five
+  prayer sets (`fajr:item`, …) worth **1 point each, max 5/day**, idempotent per
+  prayer/item; sleep 5, morning 10, evening 10, **adhkar cap 30/day** (base
+  wird+adhkar+extra ceiling 105; ranking help says 70 base). Inhumanly fast taps
+  are refused at **50 ms/repeat** (`too_fast`), a client start older than the
+  7-day offline window is bounded, replays are idempotent, and offline sync is
+  accepted within 7 days on its real day. Damascus Fajr/Asr windows are computed
+  server-side with the same MWL/majority method.
+- **Points sources:** `my_points_sources` and `my_points_sources_today` name
+  every source/deduction (wird, extra, morning/evening/sleep/after-prayer/waking
+  adhkar, streak, weekly rewards, invitations, positive adjustments, losses) and
+  its total equals the adjusted ranking day row exactly; legacy columns stay for
+  old clients. `global_points_days` stores the adhkar breakdown per day.
 - **V3 audit and repair:** only completed assignments/bids count (pending and
   frozen days cannot leak pages), a frozen day cannot be completed, streak
   counters stay live on the board whenever a day/streak is recomputed, and

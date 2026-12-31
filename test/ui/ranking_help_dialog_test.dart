@@ -64,6 +64,7 @@ void main() {
       l10n.rankingHelpAdhkarMorningValue,
       l10n.rankingHelpAdhkarEveningValue,
       l10n.rankingHelpAdhkarSleepValue,
+      l10n.rankingHelpAdhkarAfterPrayerValue,
       l10n.rankingHelpStreakPointValue,
       l10n.rankingHelpRewardWeekValue,
       l10n.rankingHelpRewardKhatmahValue,

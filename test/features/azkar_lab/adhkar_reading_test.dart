@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
@@ -70,6 +71,32 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets('completing a dhikr reports its category and repeat', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final events = <AdhkarItemEvent>[];
+    final service = AdhkarProgressService(
+      AdhkarProgressStore(prefs),
+      onItemCompleted: (event) async => events.add(event),
+    );
+    await _pump(
+      tester,
+      progressService: service,
+      progressCategory: AdhkarCategoryId.morning,
+      progressDay: DateTime(2026, 12, 20),
+    );
+    await tester.tap(find.byKey(const ValueKey('repeat_b')));
+    await tester.pump();
+    expect(events, hasLength(1));
+    expect(events.single.category, 'morning');
+    expect(events.single.itemId, 'b');
+    expect(events.single.repeat, 1);
+    expect(events.single.totalItems, 2);
+    service.dispose();
+  });
+
   testWidgets('the floating pill shows the remaining count and decrements', (
     tester,
   ) async {
@@ -107,17 +134,19 @@ void main() {
     expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
     expect(find.byKey(const ValueKey('done')), findsOneWidget);
 
-    // One tap past complete resets the cycle to the full remaining count.
+    // A completed dhikr is final for today: further taps do nothing at all.
     await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('text_a')));
     await tester.pump();
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('repeat_a')),
-        matching: find.text('2'),
+        matching: find.text('0'),
       ),
       findsOneWidget,
     );
-    expect(find.text('تم إنجاز 0 من 2'), findsOneWidget);
+    expect(find.text('تم إنجاز 1 من 2'), findsOneWidget);
     expect(find.byKey(const ValueKey('text_a')), findsOneWidget);
   });
 

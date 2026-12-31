@@ -45,6 +45,21 @@ class PointsSourcesCard extends StatelessWidget {
     final t = KhatwaTokens.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduce = MediaQuery.disableAnimationsOf(context);
+    // Every source, by its own name and value. Older server rows without
+    // the breakdown fall back to the aggregate adhkar/rewards columns.
+    final hasBreakdown =
+        sources.morning +
+            sources.evening +
+            sources.sleep +
+            sources.afterPrayer +
+            sources.waking +
+            sources.adhkarOther >
+        0;
+    final adhkarOther = hasBreakdown ? sources.adhkarOther : sources.adhkar;
+    final weekly = sources.weekly;
+    final invitations = sources.invitations;
+    final adjustments = sources.adjustments;
+    final losses = sources.losses;
     final parts = <_SourcePart>[
       _SourcePart(
         icon: LucideIcons.bookOpen,
@@ -60,10 +75,41 @@ class PointsSourcesCard extends StatelessWidget {
       ),
       _SourcePart(
         icon: LucideIcons.sunrise,
-        label: l10n.pointsSourceAdhkar,
-        value: sources.adhkar,
+        label: l10n.pointsSourceMorning,
+        value: sources.morning,
         color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
       ),
+      _SourcePart(
+        icon: LucideIcons.sunset,
+        label: l10n.pointsSourceEvening,
+        value: sources.evening,
+        color: isDark ? KhatwaColors.heartDark : KhatwaColors.heart,
+      ),
+      _SourcePart(
+        icon: LucideIcons.moonStar,
+        label: l10n.pointsSourceSleep,
+        value: sources.sleep,
+        color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.emerald,
+      ),
+      _SourcePart(
+        icon: LucideIcons.sparkles,
+        label: l10n.pointsSourceAfterPrayer,
+        value: sources.afterPrayer,
+        color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
+      ),
+      _SourcePart(
+        icon: LucideIcons.sun,
+        label: l10n.pointsSourceWaking,
+        value: sources.waking,
+        color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
+      ),
+      if (adhkarOther > 0)
+        _SourcePart(
+          icon: LucideIcons.sparkles,
+          label: l10n.pointsSourceAdhkarOther,
+          value: adhkarOther,
+          color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
+        ),
       _SourcePart(
         icon: LucideIcons.flame,
         label: l10n.pointsSourceStreak,
@@ -73,10 +119,39 @@ class PointsSourcesCard extends StatelessWidget {
       _SourcePart(
         icon: LucideIcons.gift,
         label: l10n.pointsSourceRewards,
-        value: sources.rewards,
+        value: weekly,
+        color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
+      ),
+      _SourcePart(
+        icon: LucideIcons.users,
+        label: l10n.pointsSourceInvitations,
+        value: invitations,
         color: isDark ? KhatwaColors.successBright : KhatwaColors.success,
       ),
+      if (adjustments > 0)
+        _SourcePart(
+          icon: LucideIcons.slidersHorizontal,
+          label: l10n.pointsSourceAdjustments,
+          value: adjustments,
+          color: isDark ? KhatwaColors.freezeBlue : KhatwaColors.info,
+        ),
+      if (losses != 0)
+        _SourcePart(
+          icon: LucideIcons.arrowDown,
+          label: l10n.pointsSourceLosses,
+          value: losses,
+          color: isDark ? KhatwaColors.heartDark : KhatwaColors.danger,
+        ),
+      if (!hasBreakdown && sources.rewards > 0 && weekly == 0)
+        _SourcePart(
+          icon: LucideIcons.gift,
+          label: l10n.pointsSourceRewards,
+          value: sources.rewards,
+          color: isDark ? KhatwaColors.goldTextDark : KhatwaColors.gold,
+        ),
     ];
+    final positive = parts.where((p) => p.value > 0).toList();
+    final donutParts = positive.isEmpty ? parts : positive;
     final emptyMessage = period == PointsSourcesPeriod.today
         ? l10n.pointsEmpty
         : l10n.pointsEmptyAll;
@@ -141,14 +216,14 @@ class PointsSourcesCard extends StatelessWidget {
             },
             child: KeyedSubtree(
               key: ValueKey<String>('points-content-${period.name}'),
-              child: sources.total <= 0
+              child: sources.total == 0 && !parts.any((part) => part.value != 0)
                   ? _EmptySources(message: emptyMessage)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Center(
                           child: _SourcesDonut(
-                            parts: parts,
+                            parts: donutParts,
                             total: sources.total,
                             ink: t.ink,
                             muted: t.muted,

@@ -165,7 +165,10 @@ small and faded near the top, note/reference small and faded under the dhikr).
   total completed days from `my_adhkar_stats()` over real
   `adhkar_item_completions` using canonical category totals and server Damascus
   days. A day counts only when the whole category is completed; today-incomplete
-  keeps a live streak, a missed yesterday resets it to zero.
+  keeps a live streak, a missed yesterday resets it to zero. The stats RPC also
+  returns today/per-prayer flags and the client merges local completion so the
+  card, consistency table and points never disagree; the card now schedules
+  waking/morning/evening/sleep/five after-prayer windows from prayer times.
 
 ## Legacy `AdhkarScreen`
 

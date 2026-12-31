@@ -8,7 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// One reading position as the **account** holds it.
 class AccountReadingPosition {
   /// Creates an account position.
-  const AccountReadingPosition({required this.page, required this.updatedAt});
+  const AccountReadingPosition({
+    required this.page,
+    required this.updatedAt,
+    this.scope,
+  });
 
   /// Decodes a `reading_positions` row (or the answer of a write).
   static AccountReadingPosition? fromRow(Object? data) {
@@ -17,7 +21,12 @@ class AccountReadingPosition {
     final page = (row['page'] as num?)?.toInt();
     final at = row['updated_at'];
     if (page == null || at is! String) return null;
-    return AccountReadingPosition(page: page, updatedAt: DateTime.parse(at));
+    final scope = row['scope'];
+    return AccountReadingPosition(
+      page: page,
+      updatedAt: DateTime.parse(at),
+      scope: scope is String && scope.isNotEmpty ? scope : null,
+    );
   }
 
   /// The page the member was on.
@@ -25,6 +34,12 @@ class AccountReadingPosition {
 
   /// When their device turned to it.
   final DateTime updatedAt;
+
+  /// The reading context of the counted page: assignment id or `free`.
+  ///
+  /// Null on legacy rows written before counted-reading separation; those are
+  /// treated as unproven browsing, never as a computed read position.
+  final String? scope;
 }
 
 /// The member's own reading position: one page per account, for every way into
@@ -62,12 +77,14 @@ class ReadingPositionRepository {
   Future<AccountReadingPosition?> save({
     required int page,
     required DateTime at,
+    String? scope,
     String? idempotencyKey,
   }) async {
     return AccountReadingPosition.fromRow(
       await _rpc('set_reading_position', <String, Object?>{
         'p_page': page,
         'p_updated_at': at.toUtc().toIso8601String(),
+        if (scope != null) 'p_scope': scope,
       }),
     );
   }

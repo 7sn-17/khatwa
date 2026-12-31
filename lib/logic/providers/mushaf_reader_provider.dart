@@ -102,20 +102,24 @@ class MushafAyahBookmarks extends _$MushafAyahBookmarks {
 
 /// Chooses the page a resume-style opening starts on.
 ///
-/// One source: the saved position is the page the member last stopped on,
-/// whichever way they read (wird, mazayada session, pledged bid, free reading
-/// from the Mushaf tab). [fallbackPage] is used only when no position exists.
+/// [savedPage] is the **computed reading position** — the last page that
+/// actually completed its 25-second dwell and was counted — never the last
+/// page merely browsed to. [savedScope] / [currentScope] keep a wird or
+/// mazayada counted page attached to its own assignment; a page counted in an
+/// older assignment (new day, switched group, new khatmah) cannot make a fresh
+/// wird open somewhere other than its own start.
 ///
-/// On a new Damascus day, a saved page that lies *before* today's wird start is
-/// a page already finished yesterday, so the reader opens at today's start
-/// instead of sending the member back to finished pages. A page saved today is
-/// always kept, even if the member deliberately turned back to re-read it.
+/// On a new Damascus day, a saved page before today's wird start is a page
+/// already finished yesterday, so the reader opens at today's start instead.
+/// A page saved today is kept, including a deliberate backward re-read.
 int resolveReaderStartPage({
   required int? savedPage,
   required DateTime? savedAt,
   required int fallbackPage,
   required List<int> wirdPages,
   required DateTime now,
+  String? savedScope,
+  String? currentScope,
 }) {
   int clamp(int page) => page.clamp(1, AppConstants.totalMushafPages);
   var firstWird = 0;
@@ -124,14 +128,25 @@ int resolveReaderStartPage({
     firstWird = wirdPages.reduce((a, b) => a < b ? a : b);
     lastWird = wirdPages.reduce((a, b) => a > b ? a : b);
   }
-  if (savedPage == null) {
-    final fallback = clamp(fallbackPage);
-    if (wirdPages.isNotEmpty && (fallback < firstWird || fallback > lastWird)) {
+  int fallback() {
+    final value = clamp(fallbackPage);
+    if (wirdPages.isNotEmpty && (value < firstWird || value > lastWird)) {
       return firstWird;
     }
-    return fallback;
+    return value;
   }
+
+  if (savedPage == null) return fallback();
   final saved = clamp(savedPage);
+  // A counted page belongs to one assignment. If the member now opened a
+  // different wird (new day/group/khatmah), no page of this wird has been
+  // counted yet, so its own start is the honest answer. A free-reading page
+  // (`free`) is global and keeps the existing rules below.
+  final scopedAssignment =
+      savedScope != null && savedScope != 'free' && currentScope != null;
+  if (scopedAssignment && savedScope != currentScope) {
+    return fallback();
+  }
   if (wirdPages.isNotEmpty) {
     final sameDay =
         savedAt != null &&
@@ -156,6 +171,9 @@ int resolveReaderStartPage({
 /// the account is told in the background: a request never delays a page turn,
 /// and a failure leaves the value on the device, marked pending, for the next
 /// navigation or the next session.
+/// The computed reading position: the last page that completed its 25-second
+/// dwell and was counted, never a page only flipped past. Browsing is the
+/// separate, device-local [MushafBrowsingPosition].
 @Riverpod(keepAlive: true)
 class MushafReadingPosition extends _$MushafReadingPosition {
   String? _userId;
@@ -174,7 +192,19 @@ class MushafReadingPosition extends _$MushafReadingPosition {
     final userId = ref.watch(currentUserProvider)?.id;
     _userId = userId;
     if (userId == null) return null;
-    final stored = ref.watch(mushafPrefsStoreProvider).readPosition(userId);
+    final store = ref.watch(mushafPrefsStoreProvider);
+    final stored = store.readPosition(userId);
+    if (stored != null && stored.scope == null) {
+      // A pre-separation record was moved on every page turn, so it is the
+      // last browsed page, not proof of a counted read. Keep it for «تابع من
+      // حيث وقفت» and let «اقرأ الآن» start from the wird's own beginning.
+      if (store.readBrowsing(userId) == null) {
+        unawaited(store.writeBrowsing(userId, stored.page));
+      }
+      unawaited(store.removePosition(userId));
+      _reconciling = _reconcile();
+      return null;
+    }
     // Behind the first frame, never in front of it.
     _reconciling = _reconcile();
     return stored?.page;
@@ -198,7 +228,7 @@ class MushafReadingPosition extends _$MushafReadingPosition {
   /// Opening the reader on the page that is already saved is **not** a
   /// navigation: nothing is written, so reopening can never move the moment (or
   /// the position) around.
-  Future<void> setPage(int page) async {
+  Future<void> setPage(int page, {String scope = 'free'}) async {
     final clamped = page.clamp(1, AppConstants.totalMushafPages);
     final userId = _userId;
     if (userId == null) {
@@ -209,6 +239,7 @@ class MushafReadingPosition extends _$MushafReadingPosition {
     final existing = ref.read(mushafPrefsStoreProvider).readPosition(userId);
     if (state == clamped &&
         existing?.page == clamped &&
+        existing?.scope == scope &&
         !(existing?.pending ?? false)) {
       return;
     }
@@ -218,6 +249,7 @@ class MushafReadingPosition extends _$MushafReadingPosition {
       page: clamped,
       updatedAt: at,
       pending: true,
+      scope: scope,
     );
     await ref.read(mushafPrefsStoreProvider).writePosition(userId, record);
     await _push(userId, record);
@@ -229,7 +261,11 @@ class MushafReadingPosition extends _$MushafReadingPosition {
   /// not change, so the account's newest position is the device the member just
   /// left. The local write is awaited; the upload is fired immediately and a
   /// failure leaves the record pending for reconnect/next launch.
-  Future<void> saveNow(int page, {bool waitForUpload = true}) async {
+  Future<void> saveNow(
+    int page, {
+    bool waitForUpload = true,
+    String scope = 'free',
+  }) async {
     final clamped = page.clamp(1, AppConstants.totalMushafPages);
     final userId = _userId;
     state = clamped;
@@ -239,6 +275,7 @@ class MushafReadingPosition extends _$MushafReadingPosition {
       page: clamped,
       updatedAt: at,
       pending: true,
+      scope: scope,
     );
     await ref.read(mushafPrefsStoreProvider).writePosition(userId, record);
     if (waitForUpload) {
@@ -266,8 +303,13 @@ class MushafReadingPosition extends _$MushafReadingPosition {
     try {
       final saved = await ref
           .read(readingPositionRepositoryProvider)
-          .save(page: record.page, at: at);
+          .save(page: record.page, at: at, scope: record.scope);
       if (_disposed || userId != _userId) return;
+      if (saved != null && saved.scope == null) {
+        // A legacy row from before counted-reading separation won by time;
+        // it is unproven browsing, so do not adopt it as a computed position.
+        return;
+      }
       if (saved != null &&
           (saved.page != record.page ||
               readingPositionTakesAccount(
@@ -278,6 +320,7 @@ class MushafReadingPosition extends _$MushafReadingPosition {
         final adopted = StoredReadingPosition(
           page: saved.page,
           updatedAt: saved.updatedAt,
+          scope: saved.scope,
         );
         await store.writePosition(userId, adopted);
         if (!_disposed) state = adopted.page;
@@ -288,6 +331,7 @@ class MushafReadingPosition extends _$MushafReadingPosition {
         StoredReadingPosition(
           page: record.page,
           updatedAt: saved?.updatedAt ?? at,
+          scope: record.scope,
         ),
       );
     } on Object {
@@ -305,13 +349,28 @@ class MushafReadingPosition extends _$MushafReadingPosition {
     try {
       final account = await ref.read(readingPositionRepositoryProvider).fetch();
       if (_disposed || userId != _userId) return;
+      if (account == null || account.scope == null) {
+        // No computed position on the account (or a legacy unproven one): ours
+        // is handed over if it exists; otherwise the caller opens the fallback.
+        if (local == null) return;
+        await _push(
+          userId,
+          StoredReadingPosition(
+            page: local.page,
+            updatedAt: local.updatedAt ?? DateTime.now(),
+            scope: local.scope,
+          ),
+        );
+        return;
+      }
       if (readingPositionTakesAccount(
         localAt: local?.updatedAt,
-        accountAt: account?.updatedAt,
+        accountAt: account.updatedAt,
       )) {
         final adopted = StoredReadingPosition(
-          page: account!.page,
+          page: account.page,
           updatedAt: account.updatedAt,
+          scope: account.scope,
         );
         await store.writePosition(userId, adopted);
         if (!_disposed) state = adopted.page;
@@ -319,25 +378,50 @@ class MushafReadingPosition extends _$MushafReadingPosition {
       }
       if (local == null) return;
       // Ours wins, or the account knows nothing: the account should hold it.
-      // Nothing is sent when it already holds exactly this page — the common
-      // case — and a value with no moment of its own (the old device-only page,
-      // a restored backup) gets one now, because this is its first chance to
-      // travel. A settled value the account *disagrees* with is handed over
-      // too: the account may have been rolled back to an older row, and the
-      // member's page is the one on this phone.
       final accountHoldsThis =
-          account != null && account.page == local.page && !local.pending;
+          account.page == local.page &&
+          account.scope == local.scope &&
+          !local.pending;
       if (accountHoldsThis) return;
       await _push(
         userId,
         StoredReadingPosition(
           page: local.page,
           updatedAt: local.updatedAt ?? DateTime.now(),
+          scope: local.scope,
         ),
       );
     } on Object {
       // Offline: the device's value stands, and the queue waits for the next
       // navigation or the next session.
     }
+  }
+}
+
+/// The device-local browsing position: the last page turned to/stopped on,
+/// even briefly. It never drives «اقرأ الآن», the wird pointer, points or the
+/// account reading position; only the Mushaf tab's «تابع من حيث وقفت» uses it.
+@Riverpod(keepAlive: true)
+class MushafBrowsingPosition extends _$MushafBrowsingPosition {
+  String? _userId;
+
+  @override
+  int? build() {
+    final userId = ref.watch(currentUserProvider)?.id;
+    _userId = userId;
+    if (userId == null) return null;
+    return ref.watch(mushafPrefsStoreProvider).readBrowsing(userId);
+  }
+
+  /// Records [page] as the last browsed page (local only).
+  Future<void> setPage(int page) async {
+    final clamped = page.clamp(1, AppConstants.totalMushafPages);
+    final userId = _userId ?? ref.read(currentUserProvider)?.id;
+    if (userId == null) {
+      state = clamped;
+      return;
+    }
+    if (state != clamped) state = clamped;
+    await ref.read(mushafPrefsStoreProvider).writeBrowsing(userId, clamped);
   }
 }

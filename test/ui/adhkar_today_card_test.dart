@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_card_schedule.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/ui/widgets/adhkar_today_card.dart';
@@ -41,57 +42,79 @@ Future<void> _pumpCard(
 }
 
 void main() {
-  test('time-state logic follows Fajr and Asr, with a fixed-hour fallback', () {
+  test('card schedule follows all windows and priorities', () {
     final day = DateTime(2026, 12, 20);
-    final fajr = DateTime(2026, 12, 20, 5, 30);
-    final asr = DateTime(2026, 12, 20, 15, 10);
+    DateTime at(int h, [int m = 0]) => DateTime(2026, 12, 20, h, m);
+    final fajr = at(5, 30);
+    final sunrise = at(6, 30);
+    final dhuhr = at(12, 15);
+    final asr = at(15, 20);
+    final maghrib = at(17, 45);
+    final isha = at(19, 15);
+    AdhkarCardSlot slot(DateTime now, {bool Function(String key)? done}) =>
+        adhkarCardSlotFor(
+          now: now,
+          fajr: fajr,
+          sunrise: sunrise,
+          dhuhr: dhuhr,
+          asr: asr,
+          maghrib: maghrib,
+          isha: isha,
+          isCompleted: done,
+        );
 
-    expect(
-      adhkarCardStateFor(now: DateTime(2026, 12, 20, 3), fajr: fajr, asr: asr),
-      AdhkarCardState.sleep,
-    );
-    expect(
-      adhkarCardStateFor(now: fajr, fajr: fajr, asr: asr),
-      AdhkarCardState.morning,
-    );
-    expect(
-      adhkarCardStateFor(
-        now: DateTime(2026, 12, 20, 14, 59),
-        fajr: fajr,
-        asr: asr,
-      ),
-      AdhkarCardState.morning,
-    );
-    expect(
-      adhkarCardStateFor(now: asr, fajr: fajr, asr: asr),
-      AdhkarCardState.evening,
-    );
-    expect(
-      adhkarCardStateFor(
-        now: DateTime(2026, 12, 20, 20, 59),
-        fajr: fajr,
-        asr: asr,
-      ),
-      AdhkarCardState.evening,
-    );
-    expect(
-      adhkarCardStateFor(now: DateTime(2026, 12, 20, 21), fajr: fajr, asr: asr),
-      AdhkarCardState.sleep,
-    );
+    // Before Fajr the night still belongs to sleep.
+    expect(slot(at(3)).state, AdhkarCardState.sleep);
+    expect(slot(at(3)).progressKey, 'sleep');
 
-    // Without prayer times: 04:00–15:00 morning, 15:00–21:00 evening.
+    // Fajr: after-prayer wins over waking; completing it moves straight to
+    // the secondary morning card before sunrise (owner example).
+    expect(slot(fajr).state, AdhkarCardState.afterPrayer);
+    expect(slot(fajr).progressKey, 'after_prayer:fajr');
     expect(
-      adhkarCardStateFor(now: DateTime(2026, 12, 20, 4)),
+      slot(at(6), done: (k) => k == 'after_prayer:fajr').state,
       AdhkarCardState.morning,
     );
+    // If Fajr after-prayer was missed, sunrise leaves waking until 09:00.
+    expect(slot(sunrise).state, AdhkarCardState.waking);
+    expect(slot(at(8, 59)).state, AdhkarCardState.waking);
+
+    // 09:00 waking ends and morning begins.
+    expect(slot(at(9)).state, AdhkarCardState.morning);
+
+    // Dhuhr enters: one-hour after-prayer window; completing it returns to
+    // morning immediately.
+    expect(slot(dhuhr).state, AdhkarCardState.afterPrayer);
+    expect(slot(dhuhr).progressKey, 'after_prayer:dhuhr');
     expect(
-      adhkarCardStateFor(now: DateTime(2026, 12, 20, 15)),
+      slot(at(12, 30), done: (k) => k == 'after_prayer:dhuhr').state,
+      AdhkarCardState.morning,
+    );
+    // After the hour without completion, back to secondary morning.
+    expect(slot(at(13, 16)).state, AdhkarCardState.morning);
+
+    // Asr window then back to morning.
+    expect(slot(asr).progressKey, 'after_prayer:asr');
+    expect(slot(at(16, 21)).state, AdhkarCardState.morning);
+
+    // 18:00 evening; Maghrib window (17:45–18:45) takes priority until done.
+    expect(slot(at(18)).progressKey, 'after_prayer:maghrib');
+    expect(
+      slot(at(18), done: (k) => k == 'after_prayer:maghrib').state,
       AdhkarCardState.evening,
     );
+    expect(slot(at(18, 46)).state, AdhkarCardState.evening);
+
+    // Isha window until 20:15, then sleep; completing Isha returns to evening.
+    expect(slot(isha).progressKey, 'after_prayer:isha');
     expect(
-      adhkarCardStateFor(now: DateTime(2026, 12, 20, 21)),
-      AdhkarCardState.sleep,
+      slot(isha, done: (k) => k == 'after_prayer:isha').state,
+      AdhkarCardState.evening,
     );
+    expect(slot(at(20, 16)).state, AdhkarCardState.sleep);
+
+    // Fixed fallback still gives sensible phases without location.
+    expect(adhkarCardSlotFor(now: at(18)).state, AdhkarCardState.evening);
     expect(day.year, 2026);
   });
 
@@ -99,9 +122,11 @@ void main() {
     tester,
   ) async {
     const expected = <AdhkarCardState, (String, IconData)>{
+      AdhkarCardState.waking: ('أذكار الاستيقاظ', LucideIcons.sunrise),
       AdhkarCardState.morning: ('أذكار الصباح', LucideIcons.sun),
       AdhkarCardState.evening: ('أذكار المساء', LucideIcons.sunset),
       AdhkarCardState.sleep: ('أذكار النوم', LucideIcons.moonStar),
+      AdhkarCardState.afterPrayer: ('أذكار بعد الصلاة', LucideIcons.sparkles),
     };
     for (final entry in expected.entries) {
       final tapped = <AdhkarCardState>[];
@@ -214,11 +239,17 @@ void main() {
       totalCount: 2,
     );
 
-    final eveningState = adhkarCardStateFor(
-      now: DateTime(2026, 12, 20, 17),
+    final eveningSlot = adhkarCardSlotFor(
+      now: DateTime(2026, 12, 20, 18),
       fajr: DateTime(2026, 12, 20, 5, 30),
+      sunrise: DateTime(2026, 12, 20, 6, 30),
+      dhuhr: DateTime(2026, 12, 20, 12, 15),
       asr: DateTime(2026, 12, 20, 15, 10),
+      maghrib: DateTime(2026, 12, 20, 17, 45),
+      isha: DateTime(2026, 12, 20, 19, 15),
+      isCompleted: (_) => false,
     );
+    final eveningState = eveningSlot.state;
     expect(eveningState, AdhkarCardState.evening);
     final evening = service.progressFor(day, 'evening');
     expect(evening.isCompleted, isFalse);

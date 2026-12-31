@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:khatwa/core/time/damascus_time.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// One category's saved progress for one local day.
@@ -45,10 +46,9 @@ class AdhkarProgressStore {
   static const String _fontKey = 'khatwa.adhkar.font.v1';
   static const int maxDays = 14;
 
-  /// The date key used for a local day (`yyyy-MM-dd`).
-  static String dayKey(DateTime date) =>
-      '${date.year}-${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
+  /// The Damascus day key (`yyyy-MM-dd`), the same day boundary the server
+  /// uses for adhkar completions and `my_adhkar_stats`.
+  static String dayKey(DateTime date) => DamascusTime.dayKey(date);
 
   String _keyFor(String day) => '$_prefix.$day';
 

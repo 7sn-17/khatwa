@@ -1,5 +1,6 @@
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/data/models/adhkar_stats.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/data/models/day_stat.dart';
 import 'package:khatwa/data/models/global_rank_row.dart';
 import 'package:khatwa/data/models/group_bid.dart';
@@ -122,10 +123,19 @@ Future<MyTotals> myTotals(Ref ref) =>
 Future<List<DayStat>> myStats(Ref ref, int days) =>
     ref.watch(pointsRepositoryProvider).fetchMyStats(days: days);
 
-/// The caller's own morning/evening adhkar consistency (Profile/Statistics).
-@riverpod
-Future<AdhkarStats> myAdhkarStats(Ref ref) =>
-    ref.watch(pointsRepositoryProvider).fetchMyAdhkarStats();
+/// The caller's own adhkar consistency (Statistics/Profile), merged with any
+/// local completion not yet confirmed by the server so home and statistics
+/// can never disagree about today.
+@Riverpod(keepAlive: true)
+Future<AdhkarStats> myAdhkarStats(Ref ref) async {
+  ref.watch(adhkarProgressRevisionProvider);
+  final server = await ref.watch(pointsRepositoryProvider).fetchMyAdhkarStats();
+  return mergeAdhkarStatsWithLocal(
+    server,
+    ref.read(adhkarProgressProvider),
+    DateTime.now(),
+  );
+}
 
 /// The caller's freeze counter (PRD §7): the real balance, the real price, and
 /// whether buying is actually allowed right now.

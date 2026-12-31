@@ -237,7 +237,11 @@ void main() {
     test(
       'adopts the account position when it is newer (a second phone)',
       () async {
-        repository.account = AccountReadingPosition(page: 40, updatedAt: later);
+        repository.account = AccountReadingPosition(
+          page: 40,
+          updatedAt: later,
+          scope: 'free',
+        );
         container = build();
         // The build answers from the device, and the reconcile follows it.
         expect(container.read(mushafReadingPositionProvider), isNull);
@@ -253,9 +257,13 @@ void main() {
     test('hands the device position over when it is newer', () async {
       await store.writePosition(
         'account-a',
-        StoredReadingPosition(page: 15, updatedAt: at),
+        StoredReadingPosition(page: 15, updatedAt: at, scope: 'free'),
       );
-      repository.account = AccountReadingPosition(page: 8, updatedAt: at);
+      repository.account = AccountReadingPosition(
+        page: 8,
+        updatedAt: at,
+        scope: 'free',
+      );
       container = build();
       expect(container.read(mushafReadingPositionProvider), 15);
       await container.read(mushafReadingPositionProvider.notifier).reconciled();
@@ -264,10 +272,14 @@ void main() {
 
     test('a page turn is saved at once and sent', () async {
       container = build();
-      await container.read(mushafReadingPositionProvider.notifier).setPage(22);
+      await container
+          .read(mushafReadingPositionProvider.notifier)
+          .setPage(22, scope: 'assignment-7');
       expect(container.read(mushafReadingPositionProvider), 22);
       expect(store.readPosition('account-a')!.page, 22);
+      expect(store.readPosition('account-a')!.scope, 'assignment-7');
       expect(repository.saves.map((s) => s.page), <int>[22]);
+      expect(repository.saves.single.scope, 'assignment-7');
       // The account heard about it: nothing is left pending.
       expect(store.readPosition('account-a')!.pending, isFalse);
     });
@@ -275,11 +287,15 @@ void main() {
     test('reopening on the same page is not a navigation', () async {
       await store.writePosition(
         'account-a',
-        StoredReadingPosition(page: 22, updatedAt: at),
+        StoredReadingPosition(page: 22, updatedAt: at, scope: 'free'),
       );
       // The account already holds exactly this: the reconcile has nothing to
       // hand over, so anything saved after this can only come from setPage.
-      repository.account = AccountReadingPosition(page: 22, updatedAt: at);
+      repository.account = AccountReadingPosition(
+        page: 22,
+        updatedAt: at,
+        scope: 'free',
+      );
       container = build();
       expect(container.read(mushafReadingPositionProvider), 22);
       await container.read(mushafReadingPositionProvider.notifier).setPage(22);
@@ -320,9 +336,13 @@ void main() {
     test('saveNow always writes and uploads the current page', () async {
       await store.writePosition(
         'account-a',
-        StoredReadingPosition(page: 22, updatedAt: at),
+        StoredReadingPosition(page: 22, updatedAt: at, scope: 'free'),
       );
-      repository.account = AccountReadingPosition(page: 22, updatedAt: at);
+      repository.account = AccountReadingPosition(
+        page: 22,
+        updatedAt: at,
+        scope: 'free',
+      );
       container = build();
       await container.read(mushafReadingPositionProvider.notifier).saveNow(120);
       expect(store.readPosition('account-a')!.page, 120);
@@ -343,13 +363,97 @@ void main() {
       expect(store.readPosition('account-a')!.pending, isFalse);
     });
 
+    test(
+      'browsing position is local and never moves the read position',
+      () async {
+        container = build();
+        await container
+            .read(mushafBrowsingPositionProvider.notifier)
+            .setPage(90);
+        expect(container.read(mushafBrowsingPositionProvider), 90);
+        expect(store.readBrowsing('account-a'), 90);
+        expect(container.read(mushafReadingPositionProvider), isNull);
+        expect(store.readPosition('account-a'), isNull);
+        expect(repository.saves, isEmpty);
+      },
+    );
+
+    test(
+      'a legacy record without scope becomes browsing, not read position',
+      () async {
+        await store.writePosition(
+          'account-a',
+          const StoredReadingPosition(page: 77, updatedAt: at),
+        );
+        repository.account = AccountReadingPosition(page: 77, updatedAt: later);
+        container = build();
+        expect(container.read(mushafReadingPositionProvider), isNull);
+        expect(store.readBrowsing('account-a'), 77);
+        await container
+            .read(mushafReadingPositionProvider.notifier)
+            .reconciled();
+        // The legacy account row (scope null) is ignored too.
+        expect(container.read(mushafReadingPositionProvider), isNull);
+        expect(repository.saves, isEmpty);
+      },
+    );
+
+    test(
+      'a counted page from another assignment falls back to the new start',
+      () async {
+        container = build();
+        await container
+            .read(mushafReadingPositionProvider.notifier)
+            .setPage(120, scope: 'assignment-old');
+        repository.account = AccountReadingPosition(
+          page: 120,
+          updatedAt: later.add(const Duration(minutes: 1)),
+          scope: 'assignment-old',
+        );
+        final now = DateTime(2026, 12, 31, 10);
+        expect(
+          resolveReaderStartPage(
+            savedPage: 120,
+            savedAt: now,
+            fallbackPage: 1,
+            wirdPages: <int>[1, 2, 3, 4, 5],
+            now: now,
+            savedScope: 'assignment-old',
+            currentScope: 'assignment-new',
+          ),
+          1,
+        );
+        // Mazayada pages of the SAME assignment stay the computed position.
+        expect(
+          resolveReaderStartPage(
+            savedPage: 120,
+            savedAt: now,
+            fallbackPage: 110,
+            wirdPages: <int>[110, 111, 112],
+            now: now,
+            savedScope: 'assignment-same',
+            currentScope: 'assignment-same',
+          ),
+          120,
+        );
+      },
+    );
+
     test("switching accounts loads the other member's page", () async {
-      repository.account = AccountReadingPosition(page: 40, updatedAt: later);
+      repository.account = AccountReadingPosition(
+        page: 40,
+        updatedAt: later,
+        scope: 'free',
+      );
       container = build();
       await container.read(mushafReadingPositionProvider.notifier).reconciled();
       expect(container.read(mushafReadingPositionProvider), 40);
 
-      repository.account = AccountReadingPosition(page: 12, updatedAt: later);
+      repository.account = AccountReadingPosition(
+        page: 12,
+        updatedAt: later,
+        scope: 'free',
+      );
       container.dispose();
       container = build(account: 'account-b');
       expect(container.read(mushafReadingPositionProvider), isNull);
@@ -365,7 +469,7 @@ void main() {
 class _FakePositionRepository extends ReadingPositionRepository {
   AccountReadingPosition? account;
   bool offline = false;
-  final List<({int page, DateTime at})> saves = [];
+  final List<({int page, DateTime at, String? scope})> saves = [];
 
   @override
   Future<AccountReadingPosition?> fetch() async {
@@ -377,10 +481,15 @@ class _FakePositionRepository extends ReadingPositionRepository {
   Future<AccountReadingPosition?> save({
     required int page,
     required DateTime at,
+    String? scope,
     String? idempotencyKey,
   }) async {
     if (offline) throw const ReadingPositionException(offline: true);
-    saves.add((page: page, at: at));
-    return account = AccountReadingPosition(page: page, updatedAt: at);
+    saves.add((page: page, at: at, scope: scope));
+    return account = AccountReadingPosition(
+      page: page,
+      updatedAt: at,
+      scope: scope ?? account?.scope,
+    );
   }
 }

@@ -19,6 +19,7 @@ Future<void> openAdhkarCategory(
   required AdhkarContent content,
   AdhkarProgressService? progress,
   DateTime? day,
+  String? prayerKey,
 }) async {
   final l10n = AppLocalizations.of(context);
   final category = adhkarCategories(l10n).firstWhere((c) => c.id == id);
@@ -46,6 +47,9 @@ Future<void> openAdhkarCategory(
         headerImageAsset: headerImage,
         progressService: progress,
         progressCategory: id,
+        progressKey: id == AdhkarCategoryId.afterPrayer && prayerKey != null
+            ? 'after_prayer:$prayerKey'
+            : null,
         progressDay: day,
       ),
     ),

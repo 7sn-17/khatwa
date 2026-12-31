@@ -301,7 +301,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _positionController = ref.read(mushafReadingPositionProvider.notifier);
     _offlineEngine = ref.read(offlineSyncProvider);
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
@@ -319,6 +318,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
         fallbackPage: widget.initialPage,
         wirdPages: widget.wirdPages,
         now: DateTime.now(),
+        savedScope: saved?.scope,
+        currentScope: widget.assignmentId ?? 'free',
       );
     } else {
       _page = clampMushafPage(widget.initialPage);
@@ -442,8 +443,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
 
   void _savePageNow() {
     unawaited(
-      _positionController
-          .saveNow(_page, waitForUpload: false)
+      ref
+          .read(mushafBrowsingPositionProvider.notifier)
+          .setPage(_page)
           .catchError((Object _) {}),
     );
   }
@@ -532,8 +534,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     ], priority: QcfDownloader.priorityNeighbour);
   }
 
-  Future<void> _remember(int page) =>
-      ref.read(mushafReadingPositionProvider.notifier).setPage(page);
+  Future<void> _rememberBrowsing(int page) =>
+      ref.read(mushafBrowsingPositionProvider.notifier).setPage(page);
 
   /// Follows the account's position when it is newer than this device (a
   /// second phone, or a fresh install), unless the member already turned a
@@ -549,6 +551,8 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
       fallbackPage: widget.initialPage,
       wirdPages: widget.wirdPages,
       now: DateTime.now(),
+      savedScope: record?.scope,
+      currentScope: widget.assignmentId ?? 'free',
     );
     if (target == _page) return;
     _goTo(target);
@@ -643,7 +647,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     final changed = page != _committedPage;
     _committedPage = page;
     if (changed) {
-      unawaited(_remember(page));
+      unawaited(_rememberBrowsing(page));
       _cancelLivePage();
       _scheduleLivePage(page);
       _noteReading(page);
@@ -1069,7 +1073,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _liveTimer?.cancel();
     _liveTimer = null;
     _livePage = page;
-    if (widget.assignmentId == null) return;
     var remaining = _livePageDwell;
     if (startedAt != null) {
       remaining = _livePageDwell - DateTime.now().difference(startedAt);
@@ -1078,6 +1081,9 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _liveTimer = Timer(remaining, () {
       if (!mounted || _livePage != page) return;
       _liveTimer = null;
+      // The page has completed its continuous 25-second dwell: this is the one
+      // moment it becomes a counted read page and may move «اقرأ الآن».
+      unawaited(_markReadPage(page));
       _recordLivePage(page);
       final assignmentId = widget.assignmentId;
       if (assignmentId == null || widget.wirdPages.isEmpty) return;
@@ -1094,6 +1100,17 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _liveTimer?.cancel();
     _liveTimer = null;
     _livePage = null;
+  }
+
+  /// Marks [page] as the computed reading position after its 25-second dwell.
+  ///
+  /// Page turns alone only move [MushafBrowsingPosition]; they never reach
+  /// this method. [assignmentId] scopes the record so a new day/group/khatmah
+  /// falls back to its own start instead of carrying an old assignment's page.
+  Future<void> _markReadPage(int page) {
+    return ref
+        .read(mushafReadingPositionProvider.notifier)
+        .setPage(page, scope: widget.assignmentId ?? 'free');
   }
 
   /// Sends the current page to the server as live reading progress.
@@ -1308,9 +1325,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _leavingReader = true;
     _cancelLivePage();
     try {
-      await ref
-          .read(mushafReadingPositionProvider.notifier)
-          .saveNow(_page, waitForUpload: false);
+      await ref.read(mushafBrowsingPositionProvider.notifier).setPage(_page);
     } on Object {
       // The page is also written on every settle; keep closing.
     }
@@ -1369,7 +1384,10 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
           // New pages built during a drag show only the lightweight loading
           // state until the drag ends.
           allowImplicitScrolling: true,
-          scrollCacheExtent: const ScrollCacheExtent.viewport(1),
+          // A quarter-viewport cache keeps both immediate neighbours built at
+          // rest, while the page after them is not built on the first
+          // millimetres of a slow drag (it only enters cache after 0.75 page).
+          scrollCacheExtent: const ScrollCacheExtent.viewport(0.25),
           itemCount: kMushafPageCount,
           onPageChanged: _onPageChanged,
           itemBuilder: (context, index) => _MushafPageText(
@@ -1513,130 +1531,125 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
                 Positioned.fill(
                   child: ValueListenableBuilder<bool>(
                     valueListenable: _dragChromeHidden,
-                    builder: (context, dragHidden, _) {
-                      if (dragHidden) return const SizedBox.shrink();
-                      return Stack(
-                        children: <Widget>[
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            child: ReaderChromeTopBar(
-                              page: _page,
-                              bookmarked: bookmarked,
-                              menuActive: panel != _ReaderPanel.none,
-                              theme: theme,
-                              onClose: () => Navigator.of(context).maybePop(),
-                              onToggleBookmark: _toggleBookmark,
-                              onShowBookmarks: () =>
-                                  unawaited(_openBookmarks()),
-                              onShare: () => unawaited(_sharePage()),
-                              onOpenMenu: _toggleMenu,
-                            ),
+                    builder: (context, dragHidden, child) => IgnorePointer(
+                      ignoring: dragHidden,
+                      child: Opacity(opacity: dragHidden ? 0 : 1, child: child),
+                    ),
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: ReaderChromeTopBar(
+                            page: _page,
+                            bookmarked: bookmarked,
+                            menuActive: panel != _ReaderPanel.none,
+                            theme: theme,
+                            onClose: () => Navigator.of(context).maybePop(),
+                            onToggleBookmark: _toggleBookmark,
+                            onShowBookmarks: () => unawaited(_openBookmarks()),
+                            onShare: () => unawaited(_sharePage()),
+                            onOpenMenu: _toggleMenu,
                           ),
-                          Positioned(
-                            bottom: chromeBottom,
-                            left: 0,
-                            right: 0,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  if (onFinish != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 10,
-                                      ),
-                                      child: KhatwaGoldButton(
-                                        label: l10n.finishWirdFromReader,
-                                        icon: LucideIcons.circleCheck,
-                                        onPressed: onFinish,
-                                      ),
+                        ),
+                        Positioned(
+                          bottom: chromeBottom,
+                          left: 0,
+                          right: 0,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (onFinish != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: KhatwaGoldButton(
+                                      label: l10n.finishWirdFromReader,
+                                      icon: LucideIcons.circleCheck,
+                                      onPressed: onFinish,
                                     ),
-                                  ReaderProgressPill(
-                                    theme: theme,
-                                    page: _page,
-                                    onSeek: _goTo,
-                                    onSeekStart: _holdChrome,
-                                    onSeekEnd: _scheduleHide,
-                                    onQuickSettings: () =>
-                                        unawaited(_openQuickSettings()),
                                   ),
-                                ],
-                              ),
+                                ReaderProgressPill(
+                                  theme: theme,
+                                  page: _page,
+                                  onSeek: _goTo,
+                                  onSeekStart: _holdChrome,
+                                  onSeekEnd: _scheduleHide,
+                                  onQuickSettings: () =>
+                                      unawaited(_openQuickSettings()),
+                                ),
+                              ],
                             ),
                           ),
-                          if (panel != _ReaderPanel.none) ...<Widget>[
-                            Positioned.fill(
+                        ),
+                        if (panel != _ReaderPanel.none) ...<Widget>[
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _closePanel,
+                            ),
+                          ),
+                          if (panel == _ReaderPanel.menu)
+                            PositionedDirectional(
+                              top: safeTop + 66,
+                              end: 16,
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: _closePanel,
+                                onTap: () {},
+                                child: ReaderMenuPanel(
+                                  theme: theme,
+                                  currentThemeLabel: theme.label(l10n),
+                                  onAppearance: _openAppearance,
+                                  onGoToPage: _openGoToPanel,
+                                  onBookmarks: () =>
+                                      unawaited(_openBookmarks()),
+                                  onTafsir: () =>
+                                      unawaited(_openTafsirForPage()),
+                                  onRecitation: () =>
+                                      unawaited(_toggleRecitationForPage()),
+                                  onCopyPage: () => unawaited(_copyPage()),
+                                  onSettings: () =>
+                                      unawaited(_openQuickSettings()),
+                                ),
                               ),
                             ),
-                            if (panel == _ReaderPanel.menu)
-                              PositionedDirectional(
-                                top: safeTop + 66,
-                                end: 16,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {},
-                                  child: ReaderMenuPanel(
-                                    theme: theme,
-                                    currentThemeLabel: theme.label(l10n),
-                                    onAppearance: _openAppearance,
-                                    onGoToPage: _openGoToPanel,
-                                    onBookmarks: () =>
-                                        unawaited(_openBookmarks()),
-                                    onTafsir: () =>
-                                        unawaited(_openTafsirForPage()),
-                                    onRecitation: () =>
-                                        unawaited(_toggleRecitationForPage()),
-                                    onCopyPage: () => unawaited(_copyPage()),
-                                    onSettings: () =>
-                                        unawaited(_openQuickSettings()),
-                                  ),
+                          if (panel == _ReaderPanel.themes)
+                            Positioned(
+                              left: 16,
+                              right: 16,
+                              bottom: panelBottom,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {},
+                                child: ReaderThemePickerPanel(
+                                  theme: theme,
+                                  selected: theme,
+                                  onSelect: (candidate) =>
+                                      unawaited(_selectReaderTheme(candidate)),
                                 ),
                               ),
-                            if (panel == _ReaderPanel.themes)
-                              Positioned(
-                                left: 16,
-                                right: 16,
-                                bottom: panelBottom,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {},
-                                  child: ReaderThemePickerPanel(
-                                    theme: theme,
-                                    selected: theme,
-                                    onSelect: (candidate) => unawaited(
-                                      _selectReaderTheme(candidate),
-                                    ),
-                                  ),
+                            ),
+                          if (panel == _ReaderPanel.goTo)
+                            Positioned(
+                              left: 16,
+                              right: 16,
+                              bottom: panelBottom,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {},
+                                child: ReaderGoToPagePanel(
+                                  theme: theme,
+                                  currentPage: _page,
+                                  onConfirm: _confirmGoTo,
+                                  onCancel: _closePanel,
                                 ),
                               ),
-                            if (panel == _ReaderPanel.goTo)
-                              Positioned(
-                                left: 16,
-                                right: 16,
-                                bottom: panelBottom,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {},
-                                  child: ReaderGoToPagePanel(
-                                    theme: theme,
-                                    currentPage: _page,
-                                    onConfirm: _confirmGoTo,
-                                    onCancel: _closePanel,
-                                  ),
-                                ),
-                              ),
-                          ],
+                            ),
                         ],
-                      );
-                    },
+                      ],
+                    ),
                   ),
                 ),
               if (mazayadaHeight > 0)

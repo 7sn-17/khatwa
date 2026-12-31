@@ -167,6 +167,10 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   }
 
   void _repeat(int i) {
+    final required = widget.items[i].repeat;
+    // A completed dhikr is final for today: further taps do nothing at all —
+    // no haptic, no reset and no new count.
+    if (_counts[i] >= required) return;
     unawaited(HapticFeedback.selectionClick());
     final now = DateTime.now();
     final wasGroupComplete =
@@ -174,27 +178,28 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     var completedNow = false;
     var started = now;
     setState(() {
-      final required = widget.items[i].repeat;
-      if (_counts[i] >= required) {
-        _counts[i] = 0;
-        _startedAt[i] = null;
-      } else {
-        if (_counts[i] == 0) {
-          _startedAt[i] = now;
-        }
-        started = _startedAt[i] ?? now;
-        _counts[i] = _counts[i] + 1;
-        if (_counts[i] >= required) completedNow = true;
-      }
+      if (_counts[i] == 0) _startedAt[i] = now;
+      started = _startedAt[i] ?? now;
+      _counts[i] = _counts[i] + 1;
+      if (_counts[i] >= required) completedNow = true;
     });
     if (completedNow) {
       final service = widget.progressService;
       final category = _eventCategory;
       if (service != null && category != null) {
+        final key = widget.progressKey;
+        final prayerPrefix =
+            widget.progressCategory == AdhkarCategoryId.afterPrayer &&
+                key != null &&
+                key.startsWith('after_prayer:')
+            ? key.substring('after_prayer:'.length)
+            : null;
         service.recordItemCompleted(
           AdhkarItemEvent(
             category: category,
-            itemId: widget.items[i].id,
+            itemId: prayerPrefix == null
+                ? widget.items[i].id
+                : '$prayerPrefix:${widget.items[i].id}',
             repeat: widget.items[i].repeat,
             totalItems: widget.items.length,
             startedAt: started,

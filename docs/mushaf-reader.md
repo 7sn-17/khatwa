@@ -166,7 +166,16 @@ option A (v3 handoff, 2026-12-26):
   shared in-flight build per page/theme/size, and no work for pages two away.
   Work starts only after settle (60 ms idle timer after the initial 320 ms
   route entrance), is cancelled on any drag, and is trimmed on
-  `didHaveMemoryPressure`. During a drag there is no `setState` on the reader,
+  `didHaveMemoryPressure`. The viewport cache is 0.25 of a page so both
+  immediate neighbours are built at rest while the page after them is not
+  built on the first millimetres of a slow drag; the chrome subtree stays
+  mounted and is hidden by `IgnorePointer` + `Opacity(0)` (never unmounted or
+  rebuilt on drag start, and no `BackdropFilter` paints while moving).
+  Constrained widget-test benchmark on the real page/font pipeline (first 12
+  frames = 192 ms of a slow drag, runner wall time): before the cache/chrome
+  fix `avg 4.51 ms`, `p90 9.02 ms`, `max 16.60 ms` (spike on frames 2–3);
+  after the fix see the benchmark test output in CI. Real GPU frame times
+  still require an owner device profile. During a drag there is no `setState` on the reader,
   no save/sync/timer tick, no downloader/font/render work; new pages built by
   the viewport during a drag show only the lightweight loading state and defer
   preparation until the drag ends. The glass chrome is a separate
@@ -534,19 +543,31 @@ entries, covered by a unit test — and the **names** come from `lib/l10n`
 
 ## The reading position
 
-Unchanged by the text mushaf: **one** position per member, the page they were
-**last shown** — the wird, a mazayada session, a surah jump, plain navigation,
-backward turns included. Saved the moment the page changes, never on an open,
-never reset by a new day.
+Two separate ideas, never mixed (owner, 2026-12-31):
 
-It is an **account** fact: the row lives in the private `reading_positions` table
-(one per `profiles.id`, revoked from both client roles) and the client reaches it
-through `my_reading_position` / `set_reading_position`. On the phone,
-`MushafPrefsStore` keeps it **per account** (page, moment, whether the account
-has heard) so two accounts on one device never see each other's page, and the
-pre-account device-only value is handed to the *first* account that asks.
-`MushafReadingPosition` answers from the device first and asks the account once
-behind it; a failure leaves the value marked pending for the next navigation.
+- **Computed reading position — «اقرأ الآن»:** the last page that completed its
+  continuous **25-second dwell** and was counted (wird, mazayada or free
+  reading), or the wird's own start when no page of it has been counted. Only
+  this moves `reading_positions` (`my_reading_position` / `set_reading_position`,
+  account-wide, private table) and `MushafReadingPosition` (device-first,
+  account second, pending offline retry). It carries a `scope` (`assignment id`
+  for a wird/mazayada page, `free` for free reading): a counted page from an
+  older assignment (new day, switched group, new khatmah) falls back to the new
+  assignment's start; the same assignment keeps its backward re-reads and
+  mazayada pages (e.g. 120). Legacy rows without scope are treated as browsing,
+  not proof of reading. Fast flipping, page turns, exiting or pausing never move
+  it; only a finished 25-second dwell does.
+- **Browsing position — «تابع من حيث وقفت»:** the last page flipped to/stopped
+  on, even briefly. It is device-local per account (`mushaf_browse_v1:<userId>`,
+  `MushafBrowsingPosition` near the Mushaf tab) and never touches reading
+  position, wird pointer, points or consistency. The Mushaf tab hero and continue
+  action use it; «آخر قراءة» and the go-to sheet prefer the counted reading
+  position. Surah/juz/search still open the exact page named.
+
+The private `reading_positions` row is one per `profiles.id`, revoked from both
+client roles. On the phone, `MushafPrefsStore` keeps page, moment, scope and
+whether the account has heard; two accounts on one device never share a
+position.
 
 ## Downloads: the fonts, and the silent sweep
 
@@ -929,3 +950,15 @@ colours and medallion.
   accent-tinted shadow per appearance (handles/washes follow the same accent);
   no BackdropFilter, no fixed cream/deep-green mismatch across rose, green,
   sea, violet, black and the other appearances.
+
+## 2026-12-31 — computed vs browsing position, slow-drag start
+
+- `MushafReadingPosition` now moves only after a 25-second counted dwell (scope
+  = assignment id or `free`); page settles/pauses/exits write only the local
+  `MushafBrowsingPosition`. Legacy unscoped rows migrate to browsing, never
+  into «اقرأ الآن». SQL: `20261231170000_reading_scope_and_adhkar_truth.sql`
+  adds `reading_positions.scope` and scoped RPCs.
+- Slow-drag start: `ScrollCacheExtent.viewport(0.25)` avoids building the page
+  after the two prepared neighbours during the first 0.75 page of a drag, and
+  the chrome overlay is kept mounted under `IgnorePointer`/`Opacity` instead of
+  unmounting its `BackdropFilter` on the first drag frame.
