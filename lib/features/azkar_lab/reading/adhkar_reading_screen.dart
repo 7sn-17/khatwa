@@ -5,6 +5,7 @@ import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
+import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_card.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_colors.dart';
@@ -83,7 +84,9 @@ class AdhkarReadingScreen extends StatefulWidget {
 class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   late List<int> _counts;
   late List<DateTime?> _startedAt;
-  late final DateTime _progressDay;
+  late String _loadedDayKey;
+
+  DateTime get _progressDay => widget.progressDay ?? DateTime.now();
   double _fontSize = AdhkarStyles.defaultFontSize;
   String _fontFamily = AdhkarStyles.arabicFontFamily;
   bool _precached = false;
@@ -93,7 +96,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     super.initState();
     _counts = List<int>.filled(widget.items.length, 0);
     _startedAt = List<DateTime?>.filled(widget.items.length, null);
-    _progressDay = widget.progressDay ?? DateTime.now();
+    _loadedDayKey = AdhkarProgressStore.dayKey(_progressDay);
     final service = widget.progressService;
     final savedFont = service?.fontFamily();
     if (savedFont != null) {
@@ -102,6 +105,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     final key = _localCategoryKey;
     if (service != null && key != null) {
       final saved = service.progressFor(_progressDay, key);
+      _loadedDayKey = AdhkarProgressStore.dayKey(_progressDay);
       for (var i = 0; i < widget.items.length; i++) {
         final item = widget.items[i];
         final value = saved.counts[item.id] ?? 0;
@@ -167,6 +171,18 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   }
 
   void _repeat(int i) {
+    // Crossing Damascus midnight starts a fresh day in the open screen too, so
+    // a completion after midnight is saved/recorded on the new Damascus day.
+    final todayKey = AdhkarProgressStore.dayKey(_progressDay);
+    if (todayKey != _loadedDayKey) {
+      setState(() {
+        for (var j = 0; j < _counts.length; j++) {
+          _counts[j] = 0;
+          _startedAt[j] = null;
+        }
+        _loadedDayKey = todayKey;
+      });
+    }
     final required = widget.items[i].repeat;
     // A completed dhikr is final for today: further taps do nothing at all —
     // no haptic, no reset and no new count.

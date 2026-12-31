@@ -153,9 +153,16 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   number bottom between two accent marks) clearing system bars; one script size;
   basmala image tinted; page turns under finger (cancel warm-up on gesture
   start; chrome steps aside during a drag; no downloader queue/rebuild work on
-  the gesture path; commit on settle), position saved on settle and on app
-  pause to `reading_positions` (single account position; device first, account
-  behind first frame); reading an assignment's page also calls
+  the gesture path; commit on settle). **Computed reading position vs
+  browsing:** only a page that completed its continuous 25s dwell writes
+  `reading_positions`/`MushafReadingPosition` (scope = assignment id or `free`;
+  device first, account second, offline pending retry; legacy unscoped rows
+  become browsing); page turns/pauses/exits write only the local
+  `MushafBrowsingPosition` used by the Mushaf tab «تابع من حيث وقفت». Fast
+  flipping/search never moves «اقرأ الآن»; a counted page from another
+  assignment (new day/group/khatmah) falls back to the new start, while the same
+  assignment keeps backward rereads and mazayada pages. Reading an assignment's
+  page also calls
   `record_reading_page` only after five continuous seconds on it so pages/points
   move live before «أنهيت وردي» (completion still credits its full range);
   live pages outside the assignment count as extra pages and survive turning
@@ -258,6 +265,21 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   their real entries. Other mushaf paths open reader directly. Tab icon
   `kUddaTabIcon` (backpack default) in `navigation_and_feedback.dart`. New
   bundled assets ⇒ full APK release, never OTA.
+- **Adhkar card schedule/points (2026-12-31):** Today card shows waking
+  (Fajr–09:00), morning (from 09:00 / secondary), evening (from 18:00), sleep
+  (after Isha's after-prayer window until Fajr), and per-prayer after-prayer
+  windows (Fajr→sunrise, others adhan+60min) via pure `adhkarCardSlotFor`;
+  time-specific windows outrank waking/sleep and secondary morning/evening;
+  completing shows the completed look ~2.2s then advances. A completed dhikr
+  is final for the day (tapping does nothing, no reset/haptic). After-prayer
+  local keys `after_prayer:<prayer>` send `<prayer>:<item>` and pay 1 point per
+  completed prayer set (max 5/day, idempotent); sleep 5, morning/evening 10/10,
+  adhkar cap 30. `record_adhkar_item` human floor 50ms/repeat; local progress
+  uses Damascus day; `my_adhkar_stats` returns today + per-prayer flags merged
+  with local completion; itemized `my_points_sources(_today)` name every source
+  incl. adhkar groups, streak, rewards, invitations, adjustments, losses and
+  backlog, total = adjusted ranking total. Backlog pages = 1 point per two
+  completed backlog pages per day (odd waits same day).
 - **Adhkar** (`docs/adhkar-screen.md`, `docs/azkar-reading-screen.md`): bundled
   content `assets/adhkar_content/` (411 items: morning 29, evening 30, sleep 15,
   after-prayer 13, waking 3 from Athkari 4.0.10; duas 105 in 13 doors; daily

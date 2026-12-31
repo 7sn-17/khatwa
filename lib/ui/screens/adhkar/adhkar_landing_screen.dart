@@ -131,7 +131,6 @@ class _AdhkarLandingScreenState extends State<AdhkarLandingScreen> {
         id,
         content: content,
         progress: widget.progressService,
-        day: DateTime.now(),
         prayerKey: id == AdhkarCategoryId.afterPrayer
             ? _afterPrayerKey()
             : null,

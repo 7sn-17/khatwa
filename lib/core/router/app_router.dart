@@ -388,7 +388,6 @@ class _AppShellState extends ConsumerState<AppShell> {
           category,
           content: content,
           progress: ref.read(adhkarProgressProvider),
-          day: DateTime.now(),
         );
       } on Object {
         if (!mounted) return;

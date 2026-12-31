@@ -643,9 +643,8 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
         category,
         content: content,
         progress: progress,
-        // The adhkar day is the Damascus day (the server's boundary), not the
-        // prayer location's wall-clock display value.
-        day: DateTime.now(),
+        // Day is resolved at tap/completion time as the Damascus day; keeping
+        // it dynamic lets an open screen cross midnight correctly.
         prayerKey: slot.prayerKey,
       );
     } on Object {
