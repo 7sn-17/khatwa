@@ -40,9 +40,17 @@ class _FakeRankingRepository extends RankingRepository {
 }
 
 void main() {
-  Widget app(Widget child, {required RankingRepository repository}) =>
-      ProviderScope(
-        overrides: [rankingRepositoryProvider.overrideWithValue(repository)],
+  ProviderContainer containerFor(RankingRepository repository) {
+    final container = ProviderContainer(
+      overrides: [rankingRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  Widget app(ProviderContainer container, Widget child) =>
+      UncontrolledProviderScope(
+        container: container,
         child: ScreenUtilInit(
           designSize: const Size(392.73, 800.73),
           splitScreenMode: true,
@@ -154,8 +162,8 @@ void main() {
     );
     await tester.pumpWidget(
       app(
+        containerFor(repo),
         const PointsDeductionsDetailsSheet(period: PointsSourcesPeriod.all),
-        repository: repo,
       ),
     );
     await tester.pumpAndSettle();
@@ -183,8 +191,8 @@ void main() {
     final repo = _FakeRankingRepository();
     await tester.pumpWidget(
       app(
+        containerFor(repo),
         const PointsDeductionsDetailsSheet(period: PointsSourcesPeriod.today),
-        repository: repo,
       ),
     );
     await tester.pumpAndSettle();

@@ -182,7 +182,6 @@ class _DeductionsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final t = KhatwaTokens.of(context);
     final danger = isDark ? KhatwaColors.heartDark : KhatwaColors.danger;
     if (rows.isEmpty) {
       return _SheetEmpty(
@@ -474,7 +473,7 @@ class _SheetError extends StatelessWidget {
             style: KhatwaText.body(t.muted),
           ),
           const SizedBox(height: 12),
-          KhatwaButton(label: l10n.retry, onPressed: onRetry, expand: false),
+          KhatwaButton(label: l10n.retry, onPressed: onRetry),
         ],
       ),
     );
