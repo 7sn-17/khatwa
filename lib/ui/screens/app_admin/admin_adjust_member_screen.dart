@@ -1380,13 +1380,18 @@ class _AdminAdjustMemberScreenState
               ),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: AppTheme.fontFamily,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: accent ? t.pri : t.ink,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              softWrap: true,
+              style: TextStyle(
+                fontFamily: AppTheme.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: accent ? t.pri : t.ink,
+              ),
             ),
           ),
         ],

@@ -66,13 +66,18 @@ Stream<GroupAssignmentChange> groupAssignmentChanges(Ref ref, String groupId) {
 class MyGroups extends _$MyGroups {
   @override
   Future<List<Group>> build() async {
-    final cache = ref.watch(groupDayStoreProvider);
+    GroupDayStore? cache;
+    try {
+      cache = ref.watch(groupDayStoreProvider);
+    } on Object {
+      cache = null;
+    }
     try {
       final groups = await ref.watch(groupRepositoryProvider).fetchMyGroups();
-      await cache.writeMyGroups(groups);
+      await cache?.writeMyGroups(groups);
       return groups;
     } on Object {
-      final cached = cache.readMyGroups();
+      final cached = cache?.readMyGroups();
       if (cached != null) return cached;
       rethrow;
     }

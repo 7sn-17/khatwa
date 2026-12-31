@@ -10,6 +10,7 @@ import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/services/group_day_store.dart';
+import 'package:khatwa/logic/services/offline_sync_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'points_provider.g.dart';
@@ -31,24 +32,31 @@ PointsRepository pointsRepository(Ref ref) => PointsRepository();
 @riverpod
 Future<List<GroupBid>> groupBids(Ref ref, String groupId) async {
   ref.watch(offlineRevisionProvider);
-  final cache = GroupDayStore(ref.watch(sharedPreferencesProvider));
-  final engine = ref.watch(offlineSyncProvider);
+  GroupDayStore? cache;
+  OfflineSyncEngine? engine;
+  try {
+    cache = GroupDayStore(ref.watch(sharedPreferencesProvider));
+    engine = ref.watch(offlineSyncProvider);
+  } on Object {
+    cache = null;
+    engine = null;
+  }
   final user = ref.watch(accountUserProvider);
   final offline = ref.watch(connectivityProvider) == false;
   List<GroupBid> rows;
-  if (offline) {
-    final cached = cache.readGroupBids(groupId) ?? const <GroupBid>[];
-    rows = cached;
+  if (offline && cache != null) {
+    rows = cache.readGroupBids(groupId) ?? const <GroupBid>[];
   } else {
     try {
       rows = await ref.watch(pointsRepositoryProvider).fetchGroupBids(groupId);
-      await cache.writeGroupBids(groupId, rows);
+      await cache?.writeGroupBids(groupId, rows);
     } on Object {
-      final cached = cache.readGroupBids(groupId);
+      final cached = cache?.readGroupBids(groupId);
       if (cached == null) rethrow;
       rows = cached;
     }
   }
+  if (engine == null) return rows;
   return engine.applyBidOverlay(
     groupId,
     rows,

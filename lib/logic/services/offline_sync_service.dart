@@ -119,7 +119,12 @@ class OfflineQueueStore {
     String? groupId,
     String? id,
   }) async {
-    final seq = (_preferences.getInt(_seqKey) ?? 0) + 1;
+    final all = readAll();
+    var maxSeq = _preferences.getInt(_seqKey) ?? 0;
+    for (final existing in all) {
+      if (existing.seq > maxSeq) maxSeq = existing.seq;
+    }
+    final seq = maxSeq + 1;
     final when = (at ?? DateTime.now()).toUtc();
     final action = OfflineAction(
       id: id ?? '${when.microsecondsSinceEpoch}-$seq',
@@ -129,7 +134,7 @@ class OfflineQueueStore {
       groupId: groupId,
       data: data,
     );
-    final all = readAll()..add(action);
+    all.add(action);
     if (all.length > maxActions) {
       // Keep the newest bounded window; older actions are dropped only when
       // the queue is absurdly large, never one at a time in normal use.

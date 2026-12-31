@@ -34,6 +34,7 @@ import 'package:khatwa/logic/providers/reports_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
 import 'package:khatwa/logic/providers/suggestions_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
+import 'package:khatwa/logic/services/group_day_store.dart';
 import 'package:khatwa/ui/models/adhkar_category_view.dart';
 import 'package:khatwa/ui/models/ui_mappers.dart';
 import 'package:khatwa/ui/models/ui_models.dart';
@@ -654,7 +655,12 @@ class _WirdScreenState extends ConsumerState<WirdScreen> {
 
   ({int from, int to, String groupName, String groupId, String assignmentId})?
   _offlineWirdInfo() {
-    final store = ref.read(groupDayStoreProvider);
+    GroupDayStore store;
+    try {
+      store = ref.read(groupDayStoreProvider);
+    } on Object {
+      return null;
+    }
     final cachedGroups = store.readMyGroups() ?? const [];
     final current = ref.read(currentGroupProvider).value;
     final selected = ref.read(selectedGroupIdProvider);

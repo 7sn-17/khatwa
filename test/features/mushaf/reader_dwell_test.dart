@@ -108,12 +108,16 @@ void main() {
       await tester.pump(const Duration(seconds: 24));
       expect(sync.recorded, isEmpty);
 
-      // Turning away before the 25-second mark never credits page 80.
-      await goToPage(tester, '20');
+      // Turn away before the 25-second mark (the default reading direction
+      // advances with a rightward swipe): page 80 is never credited.
+      await tester.drag(find.byType(PageView), const Offset(320, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(sync.recorded, isEmpty);
       await tester.pump(const Duration(seconds: 24));
       expect(sync.recorded, isEmpty);
       await tester.pump(const Duration(seconds: 1));
-      expect(sync.recorded, [20]);
+      expect(sync.recorded, [81]);
       await tester.pump(const Duration(seconds: 26));
     },
   );

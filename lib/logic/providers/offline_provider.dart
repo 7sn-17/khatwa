@@ -90,7 +90,11 @@ OfflineSyncEngine offlineSync(Ref ref) {
 @Riverpod(keepAlive: true)
 int offlinePendingCount(Ref ref) {
   ref.watch(offlineRevisionProvider);
-  return ref.watch(offlineQueueStoreProvider).pendingCount;
+  try {
+    return ref.watch(offlineQueueStoreProvider).pendingCount;
+  } on Object {
+    return 0;
+  }
 }
 
 /// Prepares the shared WorkManager dispatcher and drains anything left from a
