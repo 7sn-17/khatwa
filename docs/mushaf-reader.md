@@ -703,13 +703,13 @@ the one reader everywhere, and it takes effect the next time the reader opens.
 15. **Type and tap**: open go-to page and tap the field — the keyboard appears
     and the panel stays visible above it; drag the progress scrubber and watch
     the page number update live before release.
-16. **Live reading**: open a backlog assignment, read a few pages (staying at
-    least five seconds on each page) and leave the app; reopening resumes at
-    the page reached, and the pages/points appear on the ranking before pressing
-    «أنهيت وردي». Jumping to a page and leaving it in under five seconds records
-    nothing. Extra pages read outside the assignment also count on the pages
-    board, and turning back to an earlier page never removes a page already
-    counted.
+16. **Live reading (25s, 2026-12-31)**: open a backlog assignment, read a page
+    for 25 continuous seconds (one cancellable timer; leaving earlier cancels
+    and returning restarts). The page behind the completion window never counts
+    while the dialog is open; «إنهاء الورد» leaves it uncounted and «مزايدة»
+    starts its 25 seconds from that press. Extra pages read outside the
+    assignment count on the pages board (uncapped), and turning back never
+    removes a page already counted.
 15. **Storage**: after the update, the retired `mushaf_hafs_v1` folder is gone
     and the phone has not kept two copies of the mushaf.
 16. **The tab's four sections** (سور / أجزاء / صفحات / بحث) all open the right
@@ -779,7 +779,14 @@ any page beyond the daily portion:
   بطاقة التلاوة العائمة ما زالت تنقل آيةً آية وتنتقل للسورة المجاورة عند
   الطرف.
 
-## Ranking V3 — pages credit on completion + five-second live reading (2026-12-26/27)
+## Ranking V3 — pages credit on completion + live reading (2026-12-26/27; dwell updated to 25s on 2026-12-31)
+
+> **2026-12-31 update:** the dwell is now **25 continuous seconds** for every
+> page (opening, turn, jump), using one cancellable Timer per page — no periodic
+> ticker and no per-second setState. Leaving cancels; returning restarts. The
+> completion-window page is not counted while the dialog is open: finish leaves
+> it uncounted, mazayada starts the timer from that press. The five-second
+> notes below are historical (2026-12-26/27).
 
 Finishing/marking the wird and completing a bid credit their pages immediately
 on the server, however the member read (in-app or from their own mushaf). The
@@ -794,6 +801,20 @@ harmless no-op for older installed clients. The points/counters live in the
 Ranking V2/V3 economy (`docs/points-economy.md`); past completions blocked by
 the old 30-second rule were backfilled by migration `20261226010000`.
 
+
+## 2026-12-31 — 25-second dwell and completion-window rules
+
+- `_livePageDwell = 25s`; one `_liveTimer` per page started on settle/open/resume
+  and cancelled on gesture start, page change, pause, dispose, and when the
+  completion window opens.
+- On timer fire: record the page live and (when a mazayada session is open and
+  page > wird end) add it to the session via `markPageDwelt`. Mazayada pages
+  are no longer seeded or counted merely by turning onto them.
+- Choosing «إنهاء الورد» on the completion card never records the page behind
+  it; choosing «مزايدة» schedules the 25-second timer from the press timestamp
+  (minus any request time already elapsed) after the session starts.
+- Battery/CPU: no periodic timer, no rebuild per second; the only work is one
+  Timer per page and one network write on expiry (queued offline).
 
 ## 2026-12-27 — tafsir across the Quran, chrome press feedback, appearance grid
 

@@ -289,6 +289,27 @@ Absolute `package:khatwa/...` imports; `package:material_ui/material_ui.dart`
   `failed` — render into inbox `sent` with reason in `error`. One Android
   channel `khatwa_activity` (startup `ensureActivityChannel`); foreground shows
   app banner (`KhatwaToast` + «عرض»), never bare snackbar.
+- **Offline mode (2026-12-31, `docs/offline-mode.md`):** every user action works
+  without internet and is saved in one ordered durable queue
+  (`OfflineQueueStore`, SharedPreferences; `OfflineSyncEngine`) with its real
+  time/idempotency key: pages, wird finish/undo, bid place/increase/decrease/
+  cancel/confirm, measured mazayada session, adhkar (plus legacy queues are
+  adopted once). Sync drains strictly in order, stops at the first retryable
+  failure (partial progress persisted), drops only permanent server refusals,
+  removes legacy entries on success, and never duplicates a replay. Server
+  accepts offline actions up to 7 days on their own assignment day/time,
+  rejects future >15min/too-old, repairs a frozen/missed day (restores freeze,
+  clears absence penalty, re-finalizes group day) and refreshes today's pending
+  assignment when a late pointer moved. Foreground: adaptive single DNS retry
+  while confirmed offline (8/16/32/60s, cancelled on pause/online), auto sync +
+  provider invalidation on reconnect; WorkManager periodic 15min only while the
+  queue is non-empty and cancelled when empty. Today shows an offline card only
+  after confirmed offline (saved wird range + Mushaf/Adhkar/Prayer shortcuts;
+  weak loading shows a small top notice, never the card); pending changes show
+  a subtle saved strip; group bids cache + overlay optimistic bid state; pulls
+  reload network-first; group/day/week caches back offline opens; sign-out
+  clears the queue. Tests: `offline_sync.sql`, `offline_sync_test.dart`,
+  `offline_today_card_test.dart`, updated `reader_dwell_test.dart`.
 - **Caching/loading/empty:** hybrid — dynamic reads (wird/day view/leaderboards/
   groups) network-first, never stale; own facts cache-first, silent refresh.
   `GroupDayStore` offline fallback only for today's row. `KhatwaLoadGate` /
@@ -686,8 +707,11 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   read not pledged: reader finishes wird offers «إنهاء الورد»/«مزايدة»; session
   records exact pages shown (`record_mazayada_session`, own idempotency key,
   started_at); «إنهاء مزايدة» ends; only pages above pointer count (never
-  twice); shrinks open pledge past read; day sessions summed; cap 30 points
-  Ranking V2; one provider `mazayadaSessionControllerProvider` shared by reader
+  twice); shrinks open pledge past read; day sessions summed with NO daily cap
+  (every mazayada page pays 1 point; pages also uncapped); first bid announces
+  its pages, an increase announces only the added delta, a new session after a
+  completed one announces as an addition, decrease/cancel stay silent; one
+  provider `mazayadaSessionControllerProvider` shared by reader
   and Today; offline held with key and landed by `pendingMazayada`; «أنهيت
   مزايدتي» confirms whole day (`complete_mazayada`); no second extra mode/board.
 - **«شجّعه»:** once per sender/recipient/Damascus day; recipient max 5/group/
@@ -701,21 +725,23 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
   - **Wird:** 2 points per **due** page up to 20 (cap 40; no completion bonus
     since owner removed it 2026-12-26 evening). Completion still unlocks extra
     and streak points; adhkar still count while unfinished. Backlog/late pages
-    count in the pages total (capped 60/day) but earn **0 points**; points use
+    count in the pages total (no daily cap) but earn **0 points**; points use
     only the due portion (or the member's own next pages when ahead). **Extra:**
-    1/counted page up to 30. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
+    1/counted page, **no daily cap**. **Adhkar:** morning 10 (Fajr–noon)/evening 10 (Asr–midnight),
     half 5; sleep or prayer group 5 once daily (cap 25). **Streak:** unlimited,
     sublinear `ceil(sqrt(streak days))` on wird completion day (never flat
     1/day). **Rewards:** +15 full week (7/7 Friday), +100 completed khatmah.
-    **Base daily cap 95** (wird 40 + extra 30 + adhkar 25) + unlimited streak +
-    rewards; counted pages cap 60/day; a completed assignment credits its full
+    **Base without mazayada 65** (wird 40 + adhkar 25) + unlimited mazayada +
+    unlimited streak + rewards; counted pages have no daily cap; a completed assignment credits its full
     range for pages, due-only for points; freeze day no daily points; no
     before-noon/first-three bonus.
   - **Integrity (V3 + live reading):** completing/marking the wird and
     completing a bid credit their pages immediately, however the member read;
-    `record_reading_page(assignment, page, shown_at)` records every settled
-    page turn immediately (the opening page still waits five continuous
-    seconds) and claims `page_credits` first so a page is never double-counted
+    `record_reading_page(assignment, page, shown_at)` is called after **25
+    continuous seconds** on a page (one cancellable timer per page; leaving
+    cancels and returning restarts; the page behind the completion card does
+    not count, and «مزايدة» starts the 25s from that press) and claims
+    `page_credits` first so a page is never double-counted
     in the cycle; live pages and due-page points move before completion; a live
     page outside the
     assignment range counts as an extra page on the pages board/ranking and is
@@ -735,8 +761,9 @@ otherwise extend tokens/shared widgets and keep Khatwa recognisable. Details in
     invite-first-wird rules and repairs launch days; `20261226060000` extends
     `my_adhkar_stats()` to all dhikr categories except du'a; `20261226070000`
     removes the +10 completion bonus and recomputes launch days;
-    `20261226080000` adds live reading progress; `20261226130000` adds the
-    five-second dwell and extra live pages; `20261226120000` keeps ranking
+    `20261226080000` adds live reading progress; `20261226130000` adds live
+    dwell and extra live pages (client timer updated to 25 seconds by
+    `20261231100000`); `20261226120000` keeps ranking
     movement inside the current season.
   - **Seasons/ranking:** fixed Sat–Fri week/calendar month/all-time; five
     classifications النقاط (default), الصفحات, الختمات, السلسلة, الدعوات

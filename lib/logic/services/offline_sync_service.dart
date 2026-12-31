@@ -533,6 +533,17 @@ class OfflineSyncEngine {
     );
   }
 
+  String _str(OfflineAction action, String key) =>
+      action.data[key]?.toString() ?? '';
+
+  int _int(OfflineAction action, String key) {
+    final value = action.data[key];
+    return value is num ? value.toInt() : 0;
+  }
+
+  DateTime _date(OfflineAction action, String key) =>
+      DateTime.parse(_str(action, key));
+
   Future<void> _dispatch(
     OfflineAction action, {
     required List<OfflineAction> earlier,
@@ -541,46 +552,46 @@ class OfflineSyncEngine {
     switch (action.kind) {
       case OfflineActionKind.completeWird:
         await _wird.complete(
-          assignmentId: d['assignment_id'] as String,
-          idempotencyKey: d['idempotency_key']! as String,
-          clientTime: DateTime.parse(d['client_time']! as String),
+          assignmentId: _str(action, 'assignment_id'),
+          idempotencyKey: _str(action, 'idempotency_key'),
+          clientTime: _date(action, 'client_time'),
         );
       case OfflineActionKind.undoWird:
         await _wird.undo(
-          d['assignment_id']! as String,
-          clientTime: DateTime.parse(d['client_time']! as String),
+          _str(action, 'assignment_id'),
+          clientTime: _date(action, 'client_time'),
         );
       case OfflineActionKind.placeBid:
         await _points.placeBid(
-          assignmentId: d['assignment_id'] as String,
-          extraPages: (d['extra_pages'] as num).toInt(),
-          clientTime: DateTime.parse(d['client_time']! as String),
+          assignmentId: _str(action, 'assignment_id'),
+          extraPages: _int(action, 'extra_pages'),
+          clientTime: _date(action, 'client_time'),
         );
       case OfflineActionKind.cancelBid:
         await _points.cancelBid(
-          d['bid_id']! as String,
-          clientTime: DateTime.parse(d['client_time']! as String),
+          _str(action, 'bid_id'),
+          clientTime: _date(action, 'client_time'),
         );
       case OfflineActionKind.completeMazayada:
         await _points.completeMazayada(
-          d['assignment_id']! as String,
-          clientTime: DateTime.parse(d['client_time']! as String),
+          _str(action, 'assignment_id'),
+          clientTime: _date(action, 'client_time'),
         );
       case OfflineActionKind.recordMazayadaSession:
         await _points.recordMazayada(
-          assignmentId: d['assignment_id'] as String,
+          assignmentId: _str(action, 'assignment_id'),
           pages: <int>[
             for (final p in (d['pages'] as List<dynamic>? ?? const []))
-              (p as num).toInt(),
+              if (p is num) p.toInt(),
           ],
-          startedAt: DateTime.parse(d['started_at']! as String),
-          idempotencyKey: d['idempotency_key']! as String,
+          startedAt: _date(action, 'started_at'),
+          idempotencyKey: _str(action, 'idempotency_key'),
         );
       case OfflineActionKind.recordPage:
         await _reading.recordReadingPage(
-          assignmentId: d['assignment_id'] as String,
-          page: (d['page'] as num).toInt(),
-          shownAt: DateTime.tryParse('${d['shown_at']}'),
+          assignmentId: _str(action, 'assignment_id'),
+          page: _int(action, 'page'),
+          shownAt: DateTime.tryParse(_str(action, 'shown_at')),
         );
       case OfflineActionKind.recordAdhkar:
         await _reading.recordAdhkarItem(AdhkarItemEvent.fromJson(d));

@@ -182,7 +182,7 @@ which" and stopped there, so the question the screen actually raises — «من 
 جاءت هذه النقاط؟» — was left open (owner's report, 2026-12-15). It now opens
 with **the economy itself**, in the order a day happens — each due page of
 today's assignment (2 points per page including backlog, up to 20; no
-completion bonus), extra reading (1 point a page, up to 30),
+completion bonus), extra reading (1 point a page, uncapped),
 adhkar (10/10/5, cap 25), unlimited sublinear streak (`ceil(sqrt(days))`), and
 rewards (15 full week, 100 khatmah) — then the five boards
 follow, one heading each, and the tie rule closes the window in its own section.

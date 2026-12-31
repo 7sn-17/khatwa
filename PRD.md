@@ -332,10 +332,13 @@ This section is the most important change in this document, based on the product
   counted, or the wird's own, can never be counted again. A measured session also
   shrinks an open pledge past what was read, and a retry (the same idempotency
   key) is the same session, never a second one.
-- **A mazayada pays 1 a page, up to 30 pages a day** (raised 2026-12-26);
-  pages beyond that are still recorded but earn no points. A page is counted
-  once per user/day across all groups and is credited the moment the wird or the
-  bid is completed — however the member read.
+- **A mazayada pays 1 point for every page, with no daily cap** (owner,
+  2026-12-31): every extra page read is recorded and paid, and counted pages
+  have no daily ceiling. A page is counted once per user/day across all groups
+  and is credited the moment the wird or the bid is completed — however the
+  member read. Notifications announce a first bid with its pages, an increase
+  with only the added amount, and a new session after a completed one as an
+  addition; decreasing/cancelling sends no notice.
 - The wird still comes first (`finish_wird_first`), a session cannot cross
   midnight (Damascus), and undoing the wird cancels a measured session while
   returning a commitment to open. See `docs/mazayada-sessions.md`.
@@ -351,23 +354,23 @@ re-scored.
 ```
 Daily points (per member, once per day across all groups):
   Wird      2 points per assignment page, up to 20 pages (cap 40; no completion bonus)
-  Extra     1 point per counted page, up to 30 pages (mazayada)
+  Extra     1 point per counted page (mazayada), NO daily cap
   Adhkar    morning 10 (Fajr–noon; half 5)
             evening 10 (Asr–midnight; half 5)
             sleep or prayer group 5, once daily (cap 25)
   Streak    unlimited, sublinear: ceil(sqrt(streak days)) on wird-completion day
   Rewards   +15 full week (7/7, Friday); +100 completed khatmah (604 pages)
-  Cap       base 95 (wird 40 + extra 30 + adhkar 25) + streak + rewards
-  Pages     counted wird + extra pages, capped at 60/day
+  Base      wird 40 + adhkar 25 (65) + unlimited mazayada + streak + rewards
+  Pages     counted wird + extra pages, no daily cap
 ```
 
 - **No completion bonus:** finishing the daily wird does not add a separate 10
   points; the daily portion pays only its 2 points per due page (up to 20).
-- **Live page progress:** the reader calls `record_reading_page(assignment, page, shown_at)` for every settled page (the opening page still waits five seconds), so pages and due-page points count before the member presses «أنهيت وردي»; the page is credited at most once per reading cycle and the displayed current page follows the reader both ways. Completion still credits the full assignment range, unlocks extra/streak points, and is the only route to weekly/khatmah progress.
+- **Live page progress (25-second continuous dwell):** every page — opening, turn or jump — counts as read only after staying on screen for **25 continuous seconds** using one cancellable timer per page (no periodic ticker, no per-second rebuild). Leaving earlier cancels the credit; returning starts the 25 seconds over. The page behind the completion window never counts while the dialog is open; choosing «إنهاء الورد» does not count it, while «مزايدة» starts its 25-second timer from that press. The page is credited at most once per reading cycle and the displayed current page follows the reader both ways. Completion still credits the full assignment range, unlocks extra/streak points, and is the only route to weekly/khatmah progress.
 - **Finishing/marking the wird and completing a bid credit their pages
   immediately**, however the member read (own mushaf or in-app). A completed
   wird credits its entire assignment range: all pages count on the pages board
-  (max 60/day) but **backlog/late pages earn no points** — points use only
+  with no daily cap but **backlog/late pages earn no points** — points use only
   today's due portion (or the member's own next pages when ahead). Pages are
   credited once per reading cycle (one credit per page per cycle, claimed
   before page_reads, never twice across a transfer, bidder exception, re-read
@@ -387,15 +390,15 @@ Daily points (per member, once per day across all groups):
   day 3 (ceil sqrt 3 = 2) = 5×2 + 10 + 10 + 2 = **32**; 20-page wird
   completed, no adhkar, streak day 10 (ceil sqrt 10 = 4) = 40 + 4 = **44**;
   10-page wird + 15 extra + half morning + sleep group + streak 1 = 20 + 15 +
-  5 + 5 + 1 = **46**; base ceiling = 40 + 30 + 25 = **95** + unlimited streak
-  + weekly (15) / khatmah (100) rewards.
+  5 + 5 + 1 = **46**; base without mazayada = 40 + 25 = **65**, plus unlimited
+  mazayada (1/page), unlimited streak and weekly (15) / khatmah (100) rewards.
 
 **Billable pages (for points):** today's due portion (or the member's own next
 pages when ahead), capped at 20 pages/40 points per day, plus any extra pages
 of a completed bid. Backlog/late pages count on the pages board but earn 0
 points; each distinct page is credited once per reading cycle (never twice
 across a transfer/bidder exception/re-read; a new khatmah cycle is new
-reading) and pages count under the 60-page daily cap.
+reading) and pages have no daily cap.
 
 **Display:**
 - The winner appears first in the day's ranking, with how many pages they read today, when they finished, and how much they bid.
@@ -405,9 +408,9 @@ reading) and pages count under the 60-page daily cap.
 ## 11. Points and Ranking
 
 ### 11.1 Points
-- The points of Section 10.4 (Ranking V2): wird, extra reading, adhkar, streak
-  and bonuses; base components cap at 95/day, plus unlimited sublinear streak
-  points, weekly (15) and khatmah (100) rewards.
+- The points of Section 10.4 (Ranking V2/V3): wird, uncapped mazayada, adhkar,
+  streak and rewards; wird+adhkar base is 65/day, mazayada is unlimited, plus
+  unlimited sublinear streak points, weekly (15) and khatmah (100) rewards.
 - Points are used for ranking, and for buying a freeze (100 points, under
   review against the new scale).
 - In the future points will have another benefit, to be decided later. Now their benefit is ranking and freeze only.
