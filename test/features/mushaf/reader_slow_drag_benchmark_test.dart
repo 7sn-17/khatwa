@@ -109,15 +109,15 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: const MaterialApp(
-          locale: const Locale('ar'),
-          localizationsDelegates: const [
+          locale: Locale('ar'),
+          localizationsDelegates: [
             AppLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const MushafReaderScreen(initialPage: 3),
+          home: MushafReaderScreen(initialPage: 3),
         ),
       ),
     );
