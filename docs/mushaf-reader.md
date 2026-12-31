@@ -174,8 +174,9 @@ option A (v3 handoff, 2026-12-26):
   Constrained widget-test benchmark on the real page/font pipeline (first 12
   frames = 192 ms of a slow drag, runner wall time): before the cache/chrome
   fix `avg 4.51 ms`, `p90 9.02 ms`, `max 16.60 ms` (spike on frames 2–3);
-  after the fix see the benchmark test output in CI. Real GPU frame times
-  still require an owner device profile. During a drag there is no `setState` on the reader,
+  after the fix `avg 3.66 ms`, `p90 6.88 ms`, `max 12.75 ms` (old spike
+  frame 16.60 ms → 12.75 ms max; first frame 5.40 ms → 6.11 ms). Real GPU frame times still require an
+  owner device profile. During a drag there is no `setState` on the reader,
   no save/sync/timer tick, no downloader/font/render work; new pages built by
   the viewport during a drag show only the lightweight loading state and defer
   preparation until the drag ends. The glass chrome is a separate
