@@ -6,7 +6,9 @@ import 'package:khatwa/data/models/group_bid.dart';
 import 'package:khatwa/data/models/my_freeze.dart';
 import 'package:khatwa/data/models/my_totals.dart';
 import 'package:khatwa/data/repositories/points_repository.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_clock.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/prayer/application/prayer_providers.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
 import 'package:khatwa/logic/providers/connectivity_provider.dart';
 import 'package:khatwa/logic/providers/offline_provider.dart';
@@ -130,10 +132,13 @@ Future<List<DayStat>> myStats(Ref ref, int days) =>
 Future<AdhkarStats> myAdhkarStats(Ref ref) async {
   ref.watch(adhkarProgressRevisionProvider);
   final server = await ref.watch(pointsRepositoryProvider).fetchMyAdhkarStats();
+  final controller = ref.read(prayerControllerProvider);
+  final clock = adhkarWindowClockFor(controller);
   return mergeAdhkarStatsWithLocal(
     server,
     ref.read(adhkarProgressProvider),
-    DateTime.now(),
+    clock.now(),
+    clock: clock,
   );
 }
 

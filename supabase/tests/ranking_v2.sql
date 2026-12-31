@@ -358,7 +358,9 @@ begin
   execute 'set local role authenticated';
   begin
     perform public.record_adhkar_item(
-      'waking', 'fast-item', 33, 3, now() - interval '1 second', now()
+      'waking', 'fast-item', 33, 3,
+      (d1 + time '07:00') at time zone 'Asia/Damascus',
+      (d1 + time '07:00:01') at time zone 'Asia/Damascus'
     );
     raised := null;
   exception when others then raised := sqlerrm;
@@ -370,10 +372,14 @@ begin
 
   execute 'set local role authenticated';
   select public.record_adhkar_item(
-    'waking', 'w1', 1, 3, now() - interval '1 second', now()
+    'waking', 'w1', 1, 3,
+    (d1 + time '07:00') at time zone 'Asia/Damascus',
+    (d1 + time '07:00:01') at time zone 'Asia/Damascus'
   ) into b1;
   select public.record_adhkar_item(
-    'waking', 'w1', 1, 3, now() - interval '1 second', now()
+    'waking', 'w1', 1, 3,
+    (d1 + time '07:00') at time zone 'Asia/Damascus',
+    (d1 + time '07:00:01') at time zone 'Asia/Damascus'
   ) into b2;
   execute 'reset role';
   insert into t_check (name, ok, detail)

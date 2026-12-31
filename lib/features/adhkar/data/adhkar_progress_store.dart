@@ -47,14 +47,24 @@ class AdhkarProgressStore {
   static const int maxDays = 14;
 
   /// The Damascus day key (`yyyy-MM-dd`), the same day boundary the server
-  /// uses for adhkar completions and `my_adhkar_stats`.
+  /// uses for day-based facts.
   static String dayKey(DateTime date) => DamascusTime.dayKey(date);
 
-  String _keyFor(String day) => '$_prefix.$day';
+  /// The local anchor-day key (`yyyy-MM-dd`) for a window's start date.
+  ///
+  /// Window anchors are wall-clock dates in the prayer location; taking the
+  /// calendar fields directly avoids a second timezone conversion shifting the
+  /// key at midnight.
+  static String anchorKey(DateTime day) =>
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+
+  String _keyForAnchor(DateTime day) => '$_prefix.${anchorKey(day)}';
 
   /// Loads [category]'s progress for [day], or [AdhkarCategoryProgress.empty].
   AdhkarCategoryProgress load(DateTime day, String category) {
-    final raw = _prefs.getString(_keyFor(dayKey(day)));
+    final raw = _prefs.getString(_keyForAnchor(day));
     if (raw == null) return AdhkarCategoryProgress.empty;
     try {
       final decoded = jsonDecode(raw);
@@ -95,7 +105,7 @@ class AdhkarProgressStore {
     required int completedCount,
     required int totalCount,
   }) async {
-    final key = _keyFor(dayKey(day));
+    final key = _keyForAnchor(day);
     var doc = <String, dynamic>{};
     final raw = _prefs.getString(key);
     if (raw != null) {

@@ -249,10 +249,11 @@ test("penalty renders its effect, amount, duration and reason", () => {
     amount: 25,
     reason: "خصم بسبب البلاغ",
   });
-  assert.equal(points.title, "خصم من نقاطك");
-  assert.ok(points.body.includes("25"));
-  assert.ok(points.body.includes("نقطة"));
-  assert.ok(points.body.includes("خصم بسبب البلاغ"));
+  assert.equal(points.title, "تم خصم من نقاطك");
+  assert.ok(points.body.includes("خمس وعشرين نقطة"));
+  assert.ok(points.body.includes("بسبب"));
+  assert.ok(points.body.includes("\u2068خصم بسبب البلاغ\u2069"));
+  assert.ok(!points.body.includes("مصدر النقاط"));
 
   const mute = renderRow("penalty", {
     type: "mute",
@@ -269,33 +270,65 @@ test("penalty renders its effect, amount, duration and reason", () => {
   assert.equal(warning.body, "تنبيه مهم");
 });
 
-test("points_deduction names the amount and reason in plain words", () => {
+test("points_deduction uses the exact title and plain amount/cause copy", () => {
   const absence = renderRow("points_deduction", {
     amount: 10,
     kind: "absence",
     reason: "absence_penalty",
   });
-  assert.equal(absence.title, "تحديث رصيد النقاط");
-  assert.ok(absence.body.includes("10"));
-  assert.ok(absence.body.includes("غياب"));
+  assert.equal(absence.title, "تم خصم من نقاطك");
+  assert.equal(absence.body, "تم خصم عشر نقاط بسبب الغياب عن ورد اليوم");
   assert.ok(!absence.body.includes("absence_penalty"));
-  assert.ok(absence.body.includes("مصدر النقاط"));
+  assert.ok(!absence.body.includes("مصدر النقاط"));
+  assert.ok(!absence.body.includes("يمكنك"));
+  assert.ok(!absence.body.includes("تحديث"));
 
   const freeze = renderRow("points_deduction", {
     amount: 10,
     kind: "freeze",
     reason: "absence_penalty",
   });
-  assert.ok(freeze.body.includes("تجميد"));
+  assert.equal(freeze.title, "تم خصم من نقاطك");
+  assert.equal(freeze.body, "تم خصم عشر نقاط بسبب التجميد");
 
   const admin = renderRow("points_deduction_admin", {
     amount: 25,
     kind: "adjustment",
     reason: "تسوية رصيد",
   });
-  assert.ok(admin.body.includes("25"));
-  assert.ok(admin.body.includes("تسوية رصيد"));
+  assert.equal(admin.title, "تم خصم من نقاطك");
+  assert.ok(admin.body.startsWith("تم خصم خمس وعشرين نقطة بسبب "));
   assert.ok(admin.body.includes("\u2068تسوية رصيد\u2069"));
+  assert.ok(!admin.body.includes("مصدر النقاط"));
+
+  assert.equal(
+    renderRow("points_deduction", { amount: 1, kind: "absence" }).body,
+    "تم خصم نقطة واحدة بسبب الغياب عن ورد اليوم",
+  );
+  assert.equal(
+    renderRow("points_deduction", { amount: 2, kind: "freeze" }).body,
+    "تم خصم نقطتان بسبب التجميد",
+  );
+  assert.equal(
+    renderRow("points_deduction_admin", {
+      amount: 3,
+      kind: "adjustment",
+      reason: "سبب",
+    }).body,
+    "تم خصم ثلاث نقاط بسبب \u2068سبب\u2069",
+  );
+});
+
+test("penalty dates use Gregorian Arabic month names, never Levantine ones", () => {
+  const out = renderRow("penalty", {
+    type: "warning",
+    ends_at: "2026-12-28T12:00:00Z",
+    reason: "تنبيه تجريبي",
+  });
+  assert.ok(out.body.includes("28 ديسمبر 2026"), JSON.stringify(out.body));
+  for (const name of ["كانون", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "أيلول", "تشرين"]) {
+    assert.ok(!out.body.includes(name), `unexpected Levantine month: ${name}`);
+  }
 });
 
 test("verification_badge renders clear grant/removal copy", () => {

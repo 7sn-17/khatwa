@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/data/repositories/reading_activity_repository.dart';
 import 'package:khatwa/features/adhkar/application/adhkar_progress.dart';
+import 'package:khatwa/features/adhkar/application/adhkar_windows.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_content.dart';
 import 'package:khatwa/features/adhkar/data/adhkar_progress_store.dart';
 import 'package:khatwa/features/azkar_lab/reading/adhkar_assets.dart';
@@ -77,6 +78,11 @@ class AdhkarReadingScreen extends StatefulWidget {
   /// The local day progress is saved under; null uses today at open.
   final DateTime? progressDay;
 
+  /// Prayer-time window clock from the member's prayer settings. When set,
+  /// progress is keyed by the active window anchor (sleep/Isha cross midnight)
+  /// and readings outside the agreed window are not counted.
+  final AdhkarWindowClock? windowClock;
+
   @override
   State<AdhkarReadingScreen> createState() => _AdhkarReadingScreenState();
 }
@@ -85,8 +91,14 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   late List<int> _counts;
   late List<DateTime?> _startedAt;
   late String _loadedDayKey;
+  String? _loadedWindowKey;
 
   DateTime get _progressDay => widget.progressDay ?? DateTime.now();
+
+  bool get _usesWindows =>
+      widget.windowClock != null &&
+      widget.progressCategory != null &&
+      widget.progressCategory != AdhkarCategoryId.duas;
   double _fontSize = AdhkarStyles.defaultFontSize;
   String _fontFamily = AdhkarStyles.arabicFontFamily;
   bool _precached = false;
@@ -102,19 +114,57 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     if (savedFont != null) {
       _fontFamily = adhkarFontOptionFor(savedFont).family;
     }
-    final key = _localCategoryKey;
-    if (service != null && key != null) {
-      final saved = service.progressFor(_progressDay, key);
-      _loadedDayKey = AdhkarProgressStore.dayKey(_progressDay);
-      for (var i = 0; i < widget.items.length; i++) {
-        final item = widget.items[i];
-        final value = saved.counts[item.id] ?? 0;
-        _counts[i] = value <= 0
-            ? 0
-            : value >= item.repeat
-            ? item.repeat
-            : value;
+    if (_usesWindows) {
+      _applyWindowCounts(_currentWindow());
+    } else {
+      final key = _localCategoryKey;
+      if (service != null && key != null) {
+        final saved = service.progressFor(_progressDay, key);
+        _loadedDayKey = AdhkarProgressStore.dayKey(_progressDay);
+        _applyCounts(saved.counts);
       }
+    }
+  }
+
+  AdhkarWindow? _currentWindow() {
+    final clock = widget.windowClock;
+    final category = widget.progressCategory;
+    if (clock == null ||
+        category == null ||
+        category == AdhkarCategoryId.duas) {
+      return null;
+    }
+    return clock.activeForCategory(kCategoryKey[category] ?? category.name);
+  }
+
+  void _applyCounts(Map<String, int> counts) {
+    for (var i = 0; i < widget.items.length; i++) {
+      final item = widget.items[i];
+      final value = counts[item.id] ?? 0;
+      _counts[i] = value <= 0
+          ? 0
+          : value >= item.repeat
+          ? item.repeat
+          : value;
+      _startedAt[i] = null;
+    }
+  }
+
+  void _applyWindowCounts(AdhkarWindow? window) {
+    if (window == null) {
+      _counts = List<int>.filled(widget.items.length, 0);
+      _startedAt = List<DateTime?>.filled(widget.items.length, null);
+      _loadedWindowKey = null;
+      _loadedDayKey = '';
+      return;
+    }
+    _loadedWindowKey = window.windowKey;
+    _loadedDayKey = AdhkarProgressStore.anchorKey(window.anchorDay);
+    final service = widget.progressService;
+    if (service == null) {
+      _applyCounts(const <String, int>{});
+    } else {
+      _applyCounts(service.progressForWindow(window).counts);
     }
   }
 
@@ -171,17 +221,29 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
   }
 
   void _repeat(int i) {
-    // Crossing Damascus midnight starts a fresh day in the open screen too, so
-    // a completion after midnight is saved/recorded on the new Damascus day.
-    final todayKey = AdhkarProgressStore.dayKey(_progressDay);
-    if (todayKey != _loadedDayKey) {
-      setState(() {
-        for (var j = 0; j < _counts.length; j++) {
-          _counts[j] = 0;
-          _startedAt[j] = null;
-        }
-        _loadedDayKey = todayKey;
-      });
+    final useWindows = _usesWindows;
+    AdhkarWindow? window;
+    if (useWindows) {
+      // Crossing a window boundary (Fajr, a prayer, 09:00, 18:00) starts the
+      // new window's progress and never carries counts across windows.
+      window = _currentWindow();
+      if (window?.windowKey != _loadedWindowKey) {
+        setState(() {
+          _applyWindowCounts(window);
+        });
+      }
+    } else {
+      // Legacy/test path: crossing Damascus midnight starts a fresh day.
+      final todayKey = AdhkarProgressStore.dayKey(_progressDay);
+      if (todayKey != _loadedDayKey) {
+        setState(() {
+          for (var j = 0; j < _counts.length; j++) {
+            _counts[j] = 0;
+            _startedAt[j] = null;
+          }
+          _loadedDayKey = todayKey;
+        });
+      }
     }
     final required = widget.items[i].repeat;
     // A completed dhikr is final for today: further taps do nothing at all —
@@ -199,16 +261,17 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
       _counts[i] = _counts[i] + 1;
       if (_counts[i] >= required) completedNow = true;
     });
-    if (completedNow) {
+    if (completedNow && (!useWindows || window != null)) {
       final service = widget.progressService;
       final category = _eventCategory;
       if (service != null && category != null) {
         final key = widget.progressKey;
         final prayerPrefix =
-            widget.progressCategory == AdhkarCategoryId.afterPrayer &&
-                key != null &&
-                key.startsWith('after_prayer:')
-            ? key.substring('after_prayer:'.length)
+            widget.progressCategory == AdhkarCategoryId.afterPrayer
+            ? (window?.prayerKey ??
+                  (key != null && key.startsWith('after_prayer:')
+                      ? key.substring('after_prayer:'.length)
+                      : null))
             : null;
         service.recordItemCompleted(
           AdhkarItemEvent(
@@ -226,12 +289,14 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     }
     final nowGroupComplete =
         widget.items.isNotEmpty && _completed == widget.items.length;
-    if (!wasGroupComplete && nowGroupComplete) {
+    if (!wasGroupComplete &&
+        nowGroupComplete &&
+        (!useWindows || window != null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _celebrateGroup();
       });
     }
-    _persistProgress();
+    if (!useWindows || window != null) _persistProgress(window);
   }
 
   void _celebrateGroup() {
@@ -246,9 +311,9 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     );
   }
 
-  void _persistProgress() {
+  void _persistProgress([AdhkarWindow? window]) {
     final service = widget.progressService;
-    final key = _localCategoryKey;
+    final key = window?.progressKey ?? _localCategoryKey;
     if (service == null || key == null) return;
     final counts = <String, int>{};
     for (var i = 0; i < widget.items.length; i++) {
@@ -256,7 +321,7 @@ class _AdhkarReadingScreenState extends State<AdhkarReadingScreen> {
     }
     unawaited(
       service.saveProgress(
-        day: _progressDay,
+        day: window?.anchorDay ?? _progressDay,
         category: key,
         counts: counts,
         completedCount: _completed,

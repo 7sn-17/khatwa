@@ -3808,7 +3808,7 @@
       }
     }
   },
-  "notifKindPoints": "Points deduction",
+  "notifKindPoints": "Deduction",
   "pointsSourceAdhkar": "Adhkar",
   "pointsSourceStreak": "Streak",
   "pointsSourceRewards": "Rewards",
@@ -4031,17 +4031,26 @@
   ,"adminAdjustAutoPointsAfter": "Wird and extra points are recalculated automatically on the server"
   ,"adminAdjustNextPageShort": "Next: page {page}"
   ,"@adminAdjustNextPageShort": {"placeholders":{"page":{"type":"int"}}}
-  ,"seasonAnnouncementTitleBoth": "Top of the month and week"
-  ,"seasonAnnouncementTitleMonth": "Top of the month"
+  ,"seasonAnnouncementTitleBoth": "Top of {month} and the week"
+  ,"@seasonAnnouncementTitleBoth": {"placeholders":{"month":{"type":"String"}}}
+  ,"seasonAnnouncementTitleBothPlain": "Top of the month and the week"
+  ,"seasonAnnouncementTitleMonth": "Top of {month}"
+  ,"@seasonAnnouncementTitleMonth": {"placeholders":{"month":{"type":"String"}}}
+  ,"seasonAnnouncementTitleMonthPlain": "Top of the month"
   ,"seasonAnnouncementTitleWeek": "Top of the week"
-  ,"seasonAnnouncementMonth": "Top of the finished month"
-  ,"seasonAnnouncementWeek": "Top of the finished week"
-  ,"seasonAnnouncementMonthSub": "The highest points in the finished calendar month"
-  ,"seasonAnnouncementWeekSub": "The highest points in the finished week (Saturday to Friday)"
+  ,"seasonAnnouncementTitleWeekRange": "Top of the week {range}"
+  ,"@seasonAnnouncementTitleWeekRange": {"placeholders":{"range":{"type":"String"}}}
+  ,"seasonAnnouncementMonth": "Month leaders"
+  ,"seasonAnnouncementMonthChampion": "{month} leaders"
+  ,"@seasonAnnouncementMonthChampion": {"placeholders":{"month":{"type":"String"}}}
+  ,"seasonAnnouncementWeek": "Week leaders"
+  ,"seasonAnnouncementMonthSub": "Highest points during the month"
+  ,"seasonAnnouncementWeekSub": "Highest points from Saturday to Friday"
+  ,"seasonAnnouncementPodiumLine": "Highest points"
   ,"seasonAnnouncementViewRanking": "View ranking"
   ,"seasonAnnouncementYouTop": "You are in the top three — place {place}"
   ,"@seasonAnnouncementYouTop": {"placeholders":{"place":{"type":"int"}}}
-  ,"seasonAnnouncementInboxTitle": "Top of the month and week"
-  ,"seasonAnnouncementInboxMonth": "Top of the month"
-  ,"seasonAnnouncementInboxWeek": "Top of the week"
+  ,"seasonAnnouncementInboxTitle": "Month and week leaders"
+  ,"seasonAnnouncementInboxMonth": "Month leaders"
+  ,"seasonAnnouncementInboxWeek": "Week leaders"
 }

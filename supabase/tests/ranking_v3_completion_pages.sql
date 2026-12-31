@@ -242,7 +242,9 @@ begin
                      json_build_object('sub', uc)::text, true);
   execute 'set local role authenticated';
   perform public.record_adhkar_item(
-    'morning', 'r3-m1', 1, 1, now() - interval '1 second', now()
+    'morning', 'r3-m1', 1, 1,
+    (today - 1 + time '10:00') at time zone 'Asia/Damascus',
+    (today - 1 + time '10:00:01') at time zone 'Asia/Damascus'
   );
   execute 'reset role';
   select total_items into x from public.adhkar_item_completions

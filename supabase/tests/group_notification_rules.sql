@@ -355,6 +355,30 @@ begin
   insert into t_check (name, ok, detail)
   values ('monthly section is first and weekly is beneath it', x = 1, 'ok=' || x);
 
+  select title || ' | ' || body into msg
+  from public.notifications_log
+  where user_id = ua and type = 'season_announcement' and day = week_end
+  limit 1;
+  insert into t_check (name, ok, detail)
+  values ('season announcement names April 2027 and the week dates, never «المنتهي»',
+    msg like 'أوائل شهر أبريل 2027 والأسبوع | أبطال أبريل 2027: %'
+      and msg like '%أبطال الأسبوع (24 – 30 أبريل 2027): %'
+      and msg not like '%المنتهي%'
+      and msg not like '%كانون%' and msg not like '%شباط%'
+      and msg not like '%آذار%' and msg not like '%نيسان%'
+      and msg not like '%أيار%' and msg not like '%حزيران%'
+      and msg not like '%تموز%' and msg not like '%أيلول%'
+      and msg not like '%تشرين%',
+    coalesce(msg, 'null'));
+
+  select public.gregorian_week_text(date '2026-12-26', date '2027-01-01')
+    into msg;
+  insert into t_check (name, ok, detail)
+  values ('week and month labels use standard Gregorian names across year boundaries',
+    public.gregorian_month_year_text(date '2027-01-15') = 'يناير 2027'
+      and msg = '26 ديسمبر 2026 – 1 يناير 2027',
+    coalesce(msg, 'null'));
+
   perform public.close_season('week', week_end);
   perform public.close_season('month', month_end);
   select count(*) into n from public.notifications_log
