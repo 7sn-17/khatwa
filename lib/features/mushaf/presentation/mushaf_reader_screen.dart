@@ -31,8 +31,11 @@ import 'package:khatwa/features/mushaf/presentation/tafsir_sheet.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/mazayada_provider.dart';
 import 'package:khatwa/logic/providers/mushaf_reader_provider.dart';
+import 'package:khatwa/logic/providers/offline_provider.dart';
 import 'package:khatwa/logic/providers/reading_activity_provider.dart';
 import 'package:khatwa/logic/providers/wird_provider.dart';
+import 'package:khatwa/logic/services/mazayada_session_store.dart';
+import 'package:khatwa/logic/services/offline_sync_service.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
 import 'package:khatwa/ui/widgets/khatwa_widgets.dart';
@@ -247,6 +250,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   bool _leavingReader = false;
 
   late final MushafReadingPosition _positionController;
+  late final OfflineSyncEngine _offlineEngine;
 
   /// How far the current gesture has travelled along that axis.
   ///
@@ -296,6 +300,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _positionController = ref.read(mushafReadingPositionProvider.notifier);
+    _offlineEngine = ref.read(offlineSyncProvider);
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
     // One reading position for every entry point: the last page the member
@@ -384,27 +389,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   }
 
   @override
-  void deactivate() {
-    super.deactivate();
-    _closeOnDetach();
-  }
-
-  void _closeOnDetach() {
-    _cancelLivePage();
-    unawaited(_positionController.saveNow(_page, waitForUpload: false));
-    final assignmentId = widget.assignmentId;
-    if (assignmentId == null) return;
-    try {
-      final provider = mazayadaSessionControllerProvider(assignmentId);
-      if (ref.read(provider) != null) {
-        unawaited(ref.read(provider.notifier).end());
-      }
-    } on Object {
-      // Best effort while leaving the tree.
-    }
-  }
-
-  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
@@ -415,6 +399,32 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     // Last-chance fallback for a route removed without the exit handler: keep
     // the current page locally and close an open mazayada session.
     unawaited(_positionController.saveNow(_page, waitForUpload: false));
+    final assignmentId = widget.assignmentId;
+    if (assignmentId != null) {
+      try {
+        final store = MazayadaSessionStore(_offlineEngine.preferences);
+        final session = store.readOpen(assignmentId);
+        if (session != null) {
+          unawaited(store.clearOpen(assignmentId));
+          if (session.isToday && session.pages.isNotEmpty) {
+            final key =
+                '${session.assignmentId}:'
+                '${session.startedAt.microsecondsSinceEpoch}';
+            unawaited(
+              _offlineEngine.recordMazayadaSession(
+                assignmentId: session.assignmentId,
+                groupId: session.groupId,
+                pages: session.pages,
+                startedAt: session.startedAt,
+                idempotencyKey: key,
+              ),
+            );
+          }
+        }
+      } on Object {
+        // Best effort while the widget tree is going away.
+      }
+    }
     _transform
       ..removeListener(_onTransform)
       ..dispose();
