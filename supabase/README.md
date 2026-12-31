@@ -32,7 +32,7 @@ Crashlytics only; never Firestore, never Firebase Auth.
 - `tests/` — SQL verification scripts (`phase_1_*`) runnable with the Supabase
   MCP `execute_sql` tool or `psql`.
   > **Edge Functions are deployed through the MCP tool** (`deploy_edge_function`),
-  > which versions them: `send-notifications` is at **v34** (it addresses FCM by
+  > which versions them: `send-notifications` is at **v36** (it addresses FCM by
   > **Firebase Installation ID** — `message.fid`, not the deprecated
   > `message.token` — and delivers a row that cannot be pushed into the inbox
   > instead of losing it: no registered device, a dead FID FCM answers
@@ -1868,6 +1868,8 @@ Notes:
 | `20261231170000_reading_scope_and_adhkar_truth.sql` | Computed reading position scope (`reading_positions.scope`, scoped RPCs); adhkar 50 ms/repeat floor and 7-day online stats today + per-prayer flags; after-prayer per-prayer points (1 point each ×5, sleep 5, adhkar cap 30), recompute breakdown columns; itemized points-source RPCs (all sources + losses, exact adjusted total, legacy columns kept). Tests: `reading_position.sql`, `points_sources_complete.sql`, `adhkar_profile_stats.sql`, `ranking_v2.sql`. |
 | `20261231180000_backlog_two_pages_point.sql` | Backlog pages earn one point per two completed backlog pages per day (odd page waits for the same day); due pages and uncapped mazayada stay separate; `global_points_days`/`points_ledger` store `backlog_points`, points-source RPCs show `backlog` as its own source with exact total. Tests: `backlog_points_test.sql`, `live_reading_progress.sql`, `points_sources_complete.sql`, full harness. |
 | `20261231190000_points_source_details_deductions.sql` | Points-source redesign backend: `my_points_reward_details(p_period)` (achievement khatmah/legacy-speed + encouragement full-week, one row each with reason/value/date summing to rewards) and `my_points_deduction_details(p_period)` (absence/freeze/admin adjustment with reason/value/date summing to losses); `my_points_sources(_today)` adds `legacy` remainder so rows sum exactly to total; deduction notice trigger on negative `member_adjustments` queues deduped `points_deduction` (streak switch) / `points_deduction_admin` notices and removes them when the adjustment is cleared. Tests: `points_source_details_test.sql`, `send-notifications/render_test.mjs`. |
+| `20270101090000_points_copy_and_season_months.sql` | Deduction notice single shape: partial report `points_deduction` suppresses the legacy `penalty` row so the `member_adjustments` trigger's `points_deduction_admin` notice is the one notice; `enqueue_season_announcements` writes dated Gregorian labels (`أوائل شهر أبريل 2027`, week range) using standard Arabic month names (يناير…ديسمبر), never «الشهر المنتهي». Helpers `arabic_gregorian_month`, `gregorian_month_year_text`, `gregorian_week_text`. Tests: `group_notification_rules.sql`, `reports_admin_redesign.sql`, `send-notifications/render_test.mjs`. |
+| `20270101093000_adhkar_time_windows.sql` | Adhkar once per time window: all five Damascus prayer hours; `adhkar_window_for(category,item,completed_at)` → `(window_key, window_day, prayer_key)` with waking Fajr–09:00, morning Fajr–18:00, evening 18:00–next Fajr, sleep Isha–next Fajr, after-prayer prayer→next prayer (pre-prayer rejected, Isha→next Fajr); `adhkar_item_completions.window_key` + safe backfill; `record_adhkar_item` stores the window anchor/day, returns false outside the window, recomputes that anchor day; `recompute_user_day` morning/evening windows; `my_adhkar_stats` today flags follow the active window (night anchor yesterday before Fajr). Tests: `adhkar_windows_test.sql`, `offline_sync.sql`, `points_sources_complete.sql`. |
 
 - **One-time Wajed Shaker production repair (2026-12-31):** applied directly to
   the remote project as temporary data-only migrations and then removed from
@@ -1912,3 +1914,13 @@ Notes:
   and the notification type check including `points_deduction` /
   `points_deduction_admin`. `send-notifications` deployed as version 35 with
   `verify_jwt: false` and renders both new kinds.
+
+- **Applied to production `nauuumdjpdqnqgcdtwkb` (2027-01-01, before OTA)**:
+  `20270101090000_points_copy_and_season_months.sql` and
+  `20270101093000_adhkar_time_windows.sql`; verified live `adhkar_window_for`
+  (sleep 23:50 and 00:10 both `sleep:2026-12-31`), five Damascus prayer-hour
+  helpers, `adhkar_item_completions.window_key` (250 existing rows safely
+  backfilled), and partial report penalty dedupe. `send-notifications` deployed
+  as **version 36** with `verify_jwt: false` and the exact deduction copy
+  «تم خصم من نقاطك» / «تم خصم <المقدار> بسبب <السبب>». No APK/.fptc was ever
+  uploaded to Supabase.
