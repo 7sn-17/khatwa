@@ -104,8 +104,8 @@ void main() {
       );
       await tester.pumpWidget(
         app(
+          containerFor(repo),
           const PointsRewardsDetailsSheet(period: PointsSourcesPeriod.all),
-          repository: repo,
         ),
       );
       await tester.pumpAndSettle();
