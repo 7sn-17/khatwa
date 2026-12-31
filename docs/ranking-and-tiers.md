@@ -9,17 +9,20 @@
   the app settings.
 - **Classifications, in order:** النقاط (default), الصفحات, الختمات, السلسلة,
   الدعوات. «النشاط الدوري» is gone.
-- **Pages are completion facts + live reading (V3):** finishing/marking the wird
-  and completing a bid credit their pages immediately; `record_reading_page`
-  credits a page only after the reader stays on it for five continuous seconds
-  (a quick jump does not count), before «أنهيت وردي»; there is no 30-second
-  display rule. Live pages outside the assignment range count as extra pages on
-  the pages board (kept when turning back), while extra points still follow the
-  wird-done rule. A completed assignment credits its **full range** (backlog +
-  today's due portion) for the pages board, counted once per member/day across
-  groups, capped at 60/day; backlog/late pages earn no points (due-only points:
-  2/page up to 20, cap 40 — no completion bonus). Undo keeps
-  live-read pages and drops completion-credited pages. Older completed catch-up days from
+- **Pages are completion facts + live reading (V3, dwell 25s from 2026-12-31):**
+  finishing/marking the wird and completing a bid credit their pages immediately;
+  `record_reading_page` credits a page only after the reader stays on it for
+  **25 continuous seconds** (one cancellable Timer per page; leaving cancels and
+  returning restarts), before «أنهيت وردي»; there is no 30-second display rule.
+  The page behind the completion card never counts while it is open: finish
+  leaves it uncounted and mazayada starts its 25s from that press. Live pages
+  outside the assignment range count as extra pages on the pages board (kept
+  when turning back), while extra points still follow the wird-done rule. A
+  completed assignment credits its **full range** (backlog + today's due
+  portion) for the pages board, counted once per member/day across groups, with
+  **no daily cap**; backlog/late pages earn no points (due-only points: 2/page
+  up to 20, cap 40 — no completion bonus). Undo keeps live-read pages and drops
+  completion-credited pages. Older completed catch-up days from
   2026-12-25 were repaired by the backlog backfill. A frozen day cannot be completed;
   streak counters stay live on the board without waiting for midnight; the
   legacy `record_page_display` is a no-op. Past completions blocked by the old
