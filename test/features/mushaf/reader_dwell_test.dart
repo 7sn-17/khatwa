@@ -187,8 +187,11 @@ void main() {
     await tester.pump(const Duration(seconds: 25));
     expect(c.read(mushafReadingPositionProvider), 74);
     // Flip onwards and leave before 25 seconds: browsing moves, reading stays.
-    await goToPage(tester, '75');
-    await tester.pump(const Duration(milliseconds: 500));
+    // Chrome auto-hid after 4s, so use the pager's own swipe rather than the
+    // menu helper.
+    await tester.drag(find.byType(PageView), const Offset(500, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1200));
     expect(c.read(mushafBrowsingPositionProvider), 75);
     expect(c.read(mushafReadingPositionProvider), 74);
     await tester.pumpWidget(const SizedBox());

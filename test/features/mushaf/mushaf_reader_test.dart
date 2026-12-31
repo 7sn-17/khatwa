@@ -395,7 +395,11 @@ void main() {
     })!;
     await MushafPrefsStore(preferences).writePosition(
       userId,
-      StoredReadingPosition(page: 89, updatedAt: DateTime(2026, 12, 26, 10)),
+      StoredReadingPosition(
+        page: 89,
+        updatedAt: DateTime(2026, 12, 26, 10),
+        scope: 'free',
+      ),
     );
     final container = ProviderContainer(
       overrides: [
@@ -456,6 +460,7 @@ void main() {
             AccountReadingPosition(
               page: 89,
               updatedAt: DateTime(2026, 12, 28, 10),
+              scope: 'free',
             ),
           ),
         ),
@@ -505,7 +510,11 @@ void main() {
     })!;
     await MushafPrefsStore(preferences).writePosition(
       userId,
-      StoredReadingPosition(page: 120, updatedAt: DateTime.now()),
+      StoredReadingPosition(
+        page: 120,
+        updatedAt: DateTime.now(),
+        scope: 'free',
+      ),
     );
     final container = ProviderContainer(
       overrides: [
@@ -562,6 +571,7 @@ void main() {
         StoredReadingPosition(
           page: 110,
           updatedAt: DateTime.now().subtract(const Duration(days: 1)),
+          scope: 'free',
         ),
       );
       final container = ProviderContainer(

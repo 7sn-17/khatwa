@@ -1866,6 +1866,7 @@ Notes:
 | `20261231120000_pointer_sync_and_session_refresh.sql` | Pointer consistency: `on_completion_inserted` and legacy `complete_bid` now advance `user_progress.page_pointer` as well as the group membership pointer; a late offline measured mazayada on a past day refreshes today's pending assignment after its pointer moved. Test: `offline_sync.sql` (1.1 pointer check). |
 | `20261231140000_group_notifications_announcements.sql` | Group-size finish/bid push rules (≤10 all, 11–15 first 5, ≥16 first 1), first-bid rank + delta increases, undo dedupe; removes `winner` and `weekly_summary`; adds `season_announcement` combined weekly/monthly top-three in-app popup/inbox; nudge limits (unlimited ≤10, first 5 >10); 7-day retention; popup read includes `data`. Test: `group_notification_rules.sql`. |
 | `20261231170000_reading_scope_and_adhkar_truth.sql` | Computed reading position scope (`reading_positions.scope`, scoped RPCs); adhkar 50 ms/repeat floor and 7-day online stats today + per-prayer flags; after-prayer per-prayer points (1 point each ×5, sleep 5, adhkar cap 30), recompute breakdown columns; itemized points-source RPCs (all sources + losses, exact adjusted total, legacy columns kept). Tests: `reading_position.sql`, `points_sources_complete.sql`, `adhkar_profile_stats.sql`, `ranking_v2.sql`. |
+| `20261231180000_backlog_two_pages_point.sql` | Backlog pages earn one point per two completed backlog pages per day (odd page waits for the same day); due pages and uncapped mazayada stay separate; `global_points_days`/`points_ledger` store `backlog_points`, points-source RPCs show `backlog` as its own source with exact total. Tests: `backlog_points_test.sql`, `live_reading_progress.sql`, `points_sources_complete.sql`, full harness. |
 
 - **One-time Wajed Shaker production repair (2026-12-31):** applied directly to
   the remote project as temporary data-only migrations and then removed from
@@ -1887,3 +1888,19 @@ Notes:
   These backend changes are live for the owner's experimental APK; the source
   lives on `fix/mazayada-audit` until owner approval (nothing was released or
   merged).
+
+- **Applied to production `nauuumdjpdqnqgcdtwkb` (2026-12-31, before OTA)**:
+  `20261231170000_reading_scope_and_adhkar_truth.sql` and
+  `20261231180000_backlog_two_pages_point.sql`. Verified live:
+  `my_adhkar_stats` returns today and per-prayer flags,
+  `record_adhkar_item` uses the 50 ms/repeat floor and recomputes per completed
+  prayer set, `recompute_user_day` stores backlog/adhkar breakdown columns, and
+  the itemized `my_points_sources`/`my_points_sources_today` RPCs include
+  backlog and losses with legacy columns preserved for old builds.
+- **One-time adhkar production repair (2026-12-31):** SQL logs showed 14
+  `too_fast` rejections under the old 250 ms floor. Re-inserted the six
+  provably completed items that were silently rejected: Hasan Al-Jurk's five
+  missing morning items (`athkari-m-20,22,23,24,25`, day 2026-12-31) and
+  Abdullah Neen's missing `athkari-m-28`; recomputed both days. Verified
+  Hasan's `my_adhkar_stats` now reports morning `1/1` and evening `1/1`, morning
+  items 29/29. No one-time repair SQL lives in the repo migrations.

@@ -261,6 +261,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   bool _leavingReader = false;
 
   late final OfflineSyncEngine _offlineEngine;
+  late final MushafBrowsingPosition _browsingController;
   MazayadaSession? _latestSession;
 
   /// Stops any pending or in-flight neighbour warm-up. Called on the gesture
@@ -301,6 +302,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _offlineEngine = ref.read(offlineSyncProvider);
+    _browsingController = ref.read(mushafBrowsingPositionProvider.notifier);
     final highlight = widget.highlightLocation;
     if (highlight != null) _seed = QcfSeed(highlight);
     // One reading position for every entry point: the last page the member
@@ -441,12 +443,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   }
 
   void _savePageNow() {
-    unawaited(
-      ref
-          .read(mushafBrowsingPositionProvider.notifier)
-          .setPage(_page)
-          .catchError((Object _) {}),
-    );
+    unawaited(_browsingController.setPage(_page).catchError((Object _) {}));
   }
 
   @override
@@ -533,8 +530,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     ], priority: QcfDownloader.priorityNeighbour);
   }
 
-  Future<void> _rememberBrowsing(int page) =>
-      ref.read(mushafBrowsingPositionProvider.notifier).setPage(page);
+  Future<void> _rememberBrowsing(int page) => _browsingController.setPage(page);
 
   /// Follows the account's position when it is newer than this device (a
   /// second phone, or a fresh install), unless the member already turned a
@@ -1324,7 +1320,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
     _leavingReader = true;
     _cancelLivePage();
     try {
-      await ref.read(mushafBrowsingPositionProvider.notifier).setPage(_page);
+      await _browsingController.setPage(_page);
     } on Object {
       // The page is also written on every settle; keep closing.
     }

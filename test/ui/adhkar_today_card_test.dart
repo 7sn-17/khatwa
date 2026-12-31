@@ -245,7 +245,7 @@ void main() {
       sunrise: DateTime(2026, 12, 20, 6, 30),
       dhuhr: DateTime(2026, 12, 20, 12, 15),
       asr: DateTime(2026, 12, 20, 15, 10),
-      maghrib: DateTime(2026, 12, 20, 17, 45),
+      maghrib: DateTime(2026, 12, 20, 17, 0),
       isha: DateTime(2026, 12, 20, 19, 15),
       isCompleted: (_) => false,
     );

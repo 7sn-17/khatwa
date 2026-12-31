@@ -87,12 +87,14 @@ void main() {
       progressCategory: AdhkarCategoryId.morning,
       progressDay: DateTime(2026, 12, 20),
     );
-    await tester.tap(find.byKey(const ValueKey('repeat_b')));
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('repeat_a')));
     await tester.pump();
     expect(events, hasLength(1));
     expect(events.single.category, 'morning');
-    expect(events.single.itemId, 'b');
-    expect(events.single.repeat, 1);
+    expect(events.single.itemId, 'a');
+    expect(events.single.repeat, 2);
     expect(events.single.totalItems, 2);
     service.dispose();
   });
