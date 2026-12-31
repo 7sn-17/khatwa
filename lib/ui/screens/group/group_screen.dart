@@ -35,6 +35,7 @@ import 'package:khatwa/ui/screens/wird/wird_screen.dart'
 import 'package:khatwa/ui/widgets/design/encourage_heart.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_celebration.dart';
 import 'package:khatwa/ui/widgets/design/khatwa_image.dart';
+import 'package:khatwa/ui/widgets/design/offline_saved_label.dart';
 import 'package:khatwa/ui/widgets/design/points_message.dart';
 import 'package:khatwa/ui/widgets/design/verification_badge.dart';
 import 'package:khatwa/ui/widgets/design/wird_message.dart';
@@ -1167,6 +1168,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
     final line = isDark ? KhatwaColors.darkLine : KhatwaColors.lightLine;
     final ink = isDark ? KhatwaColors.darkInk : KhatwaColors.lightInk;
     final tabIndex = _tabController.index;
+    final savedOffline = ref.watch(connectivityProvider) == false;
 
     // The real data for this group, once per build: the group row, today's
     // wird, the day view, the week's points and today's counts. The demo stores
@@ -1450,6 +1452,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen>
                       children: <Widget>[
                         _WirdTab(
                           group: headerGroup,
+                          savedOffline: savedOffline,
                           onRefresh: _refresh,
                           today: today,
                           isAdmin: _isAdmin,
@@ -1916,6 +1919,7 @@ class _GroupTabButton extends StatelessWidget {
 class _WirdTab extends StatelessWidget {
   const _WirdTab({
     required this.group,
+    required this.savedOffline,
     required this.onRefresh,
     required this.today,
     required this.isAdmin,
@@ -1937,6 +1941,7 @@ class _WirdTab extends StatelessWidget {
   });
 
   final UiGroup group;
+  final bool savedOffline;
   final Future<void> Function() onRefresh;
   final TodayWirdView today;
 
@@ -1973,6 +1978,7 @@ class _WirdTab extends StatelessWidget {
         children: <Widget>[
           _HeroWirdCard(
             today: today,
+            savedOffline: savedOffline,
             finished: finished,
             undoing: undoing,
             rewound: rewound,
@@ -2009,6 +2015,7 @@ class _WirdTab extends StatelessWidget {
 class _HeroWirdCard extends StatelessWidget {
   const _HeroWirdCard({
     required this.today,
+    required this.savedOffline,
     required this.finished,
     required this.undoing,
     required this.rewound,
@@ -2024,6 +2031,7 @@ class _HeroWirdCard extends StatelessWidget {
   });
 
   final TodayWirdView today;
+  final bool savedOffline;
   final bool finished;
   final bool undoing;
   final bool rewound;
@@ -2095,6 +2103,10 @@ class _HeroWirdCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    if (savedOffline) ...<Widget>[
+                      const OfflineSavedLabel(),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
                       l10n.wirdToday,
                       style: TextStyle(
