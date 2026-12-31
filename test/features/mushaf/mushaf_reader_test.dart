@@ -132,6 +132,10 @@ void main() {
       await tester.pump();
 
       expect(currentPage(tester), 1);
+      expect(
+        tester.widget<PageView>(find.byType(PageView)).physics,
+        isA<PageScrollPhysics>(),
+      );
 
       // The forward swipe of this mode: down = swipe up, right = swipe right,
       // left = swipe left.
@@ -156,6 +160,72 @@ void main() {
       await settleOverlay(tester);
     });
   }
+
+  testWidgets(
+    'a forward quarter-page drag with a natural rebound never turns back',
+    (tester) async {
+      await tester.pumpWidget(reader(initialPage: 3));
+      await tester.pump();
+
+      // The old custom gesture formula read a forward 25% drag plus a small
+      // backward lift as a turn to the PREVIOUS page. Native PageScrollPhysics
+      // must never do that: the settled page stays 3 or advances, never 2.
+      final width = tester.getSize(find.byType(PageView)).width;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      await gesture.moveBy(Offset(width * 0.25, 0));
+      await tester.pump(const Duration(milliseconds: 80));
+      // The tiny natural rebound of lifting a finger on a touch screen.
+      await gesture.moveBy(const Offset(-6, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.up();
+      await settleTurn(tester);
+
+      expect(
+        currentPage(tester),
+        greaterThanOrEqualTo(3),
+        reason:
+            'a forward drag with rebound must never go to the previous page',
+      );
+      await settleOverlay(tester);
+    },
+  );
+
+  testWidgets('two-finger pinch zooms without turning; one finger pages', (
+    tester,
+  ) async {
+    await tester.pumpWidget(reader(initialPage: 4));
+    await tester.pump();
+
+    final center = tester.getCenter(find.byType(PageView));
+    final first = await tester.startGesture(
+      center - const Offset(40, 0),
+      pointer: 1,
+    );
+    final second = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 2,
+    );
+    await tester.pump();
+    await first.moveBy(const Offset(-60, 0));
+    await second.moveBy(const Offset(60, 0));
+    await tester.pump();
+    await first.up();
+    await second.up();
+    await tester.pump();
+    expect(currentPage(tester), 4);
+    final zoomed = tester
+        .widgetList<Transform>(find.byType(Transform))
+        .any((transform) => transform.transform.getMaxScaleOnAxis() > 1.01);
+    expect(zoomed, isTrue, reason: 'pinch must scale the page');
+
+    // A one-finger drag still pages while the page is zoomed.
+    await tester.drag(find.byType(PageView), const Offset(320, 0));
+    await settleTurn(tester);
+    expect(currentPage(tester), 5);
+    await settleOverlay(tester);
+  });
 
   testWidgets('a fresh install opens on the natural page turn', (tester) async {
     await tester.pumpWidget(reader());

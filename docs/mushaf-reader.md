@@ -145,14 +145,43 @@ option A (v3 handoff, 2026-12-26):
 - **Theme picker panel**: sixteen preview circles with «ع» in each theme's
   ink, label «للمصحف فقط», selected circle carries a gold ring; taps persist
   immediately and keep the panel open to compare themes.
-- **Page-turn performance**: warm-up timers and any in-flight glyph rasterisation
-  are cancelled on gesture start; the page drag hides the glass chrome so no
-  blur recomputes over a moving page; the gesture path schedules no downloader
-  queue or neighbour rasterisation; the halfway point does not rebuild the
-  reader; positions commit on settle and on app pause. The pager keeps one
-  neighbour page either side (3 pages, not 5) and neighbour glyph warm-up waits
-  for the route entrance to finish before running at idle; it stops immediately
-  if the member starts another turn.
+- **Page-turn performance (radical rebuild, 2026-12-31)**: the pager is a
+  normal `PageView` with Flutter's own `PageScrollPhysics`; there is no
+  `NeverScrollableScrollPhysics`, no manual `jumpTo` on the drag path and no
+  custom threshold/velocity equation. One-finger drag belongs to the pager
+  alone; pinch zoom and two-finger pan live in a separate layer whose
+  `ScaleGestureRecognizer` rejects single-pointer acceptance, and double-tap
+  zoom stays on the page's paper tap. A forward quarter-page drag with a natural
+  backward rebound on lift can never turn to the previous page (native physics
+  snaps to the current page or the next one).
+  Each page is **one recorded `ui.Picture`** prepared once (paper, strips, QCF
+  lines, surah band, basmala) plus word rectangles computed during that same
+  preparation — no per-word `Text` widgets, `FittedBox`es, `GlobalKey`s, or
+  post-frame `localToGlobal` measurements. The page body paints the cached
+  picture with one `CustomPaint`; selection, bookmark ribbons and the
+  recitation wash remain light overlays. A reference-counted LRU (capacity 5)
+  owns the pictures and disposes them when no widget references them.
+  At settle the two immediate neighbours are prepared fully — pack data, font,
+  picture and one throw-away rasterisation via `warmQcfPagePicture` — with a
+  shared in-flight build per page/theme/size, and no work for pages two away.
+  Work starts only after settle (60 ms idle timer after the initial 320 ms
+  route entrance), is cancelled on any drag, and is trimmed on
+  `didHaveMemoryPressure`. During a drag there is no `setState` on the reader,
+  no save/sync/timer tick, no downloader/font/render work; new pages built by
+  the viewport during a drag show only the lightweight loading state and defer
+  preparation until the drag ends. The glass chrome is a separate
+  `ValueListenableBuilder` layer hidden by a `ValueNotifier` during the drag, so
+  hiding/showing it rebuilds neither the reader nor the page and no
+  `BackdropFilter` is painted over a moving page. Page commits, dwell timers,
+  reading position and neighbour preparation all happen at settle or on app
+  pause.
+  **Font-memory evidence:** `QcfFontLoader` tracks cumulative `loadedBytes`;
+  Flutter still has no font unload, so reading N pages accumulates at least
+  N+2 families (the two prepared neighbours) at the font manifest's measured
+  average 344 KB raw per page (604 fonts = 198.48 MiB raw; average 138.5 word
+  `Text` widgets per page before this change vs one picture after). The change
+  removes the former extra ±2 font preloads and all per-word widget layout;
+  long-session engine font memory is measured on device, not claimed as freed.
 
 ## Selection and the floating bar
 

@@ -21,6 +21,13 @@ class QcfFontLoader {
 
   final Set<int> _loaded = <int>{};
   final Map<int, Future<bool>> _loading = <int, Future<bool>>{};
+  int _loadedBytes = 0;
+
+  /// Raw TTF bytes registered in the engine by this loader.
+  ///
+  /// Flutter has no font unload, so this is cumulative for the process; it
+  /// exists to measure long reading sessions honestly.
+  int get loadedBytes => _loadedBytes;
 
   /// The engine family name of [page]'s font.
   static String familyOf(int page) => 'QCF_P${page.toString().padLeft(3, '0')}';
@@ -49,6 +56,7 @@ class QcfFontLoader {
         ..addFont(Future<ByteData>.syncValue(ByteData.sublistView(bytes)));
       await loader.load();
       _loaded.add(page);
+      _loadedBytes += bytes.length;
       return true;
     } on Object {
       return false;
