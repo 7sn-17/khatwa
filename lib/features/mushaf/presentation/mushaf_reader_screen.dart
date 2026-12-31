@@ -29,6 +29,7 @@ import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/application/recitation_controller.dart';
 import 'package:khatwa/features/mushaf/application/wird_reading.dart';
+import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/mushaf_run_store.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
 import 'package:khatwa/features/mushaf/data/qcf_pack.dart';
@@ -158,7 +159,7 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   late int _page;
 
   /// Prepared single-drawing pages around the one on screen.
-  final QcfPageRenderCache _renderCache = QcfPageRenderCache(capacity: 5);
+  final QcfPageRenderCache _renderCache = QcfPageRenderCache();
 
   /// True while the member is turning pages. Every heavy path checks this and
   /// stays off the gesture until it settles.
@@ -268,8 +269,6 @@ class _MushafReaderScreenState extends ConsumerState<MushafReaderScreen>
   late final MushafReadingPosition _positionController;
   late final OfflineSyncEngine _offlineEngine;
   MazayadaSession? _latestSession;
-
-  ReadingDirection get _direction => _readingDirection;
 
   /// Stops any pending or in-flight neighbour warm-up. Called on the gesture
   /// path so rasterising a neighbour never competes with the member's finger.

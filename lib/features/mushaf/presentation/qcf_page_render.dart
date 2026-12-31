@@ -3,7 +3,6 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:khatwa/features/mushaf/data/mushaf_metadata.dart';
 import 'package:khatwa/features/mushaf/data/qcf_font_loader.dart';
@@ -40,11 +39,13 @@ class QcfPageImages {
   static Future<QcfPageImages>? _loading;
 
   /// Loads the three page images once per process.
-  static Future<QcfPageImages> load() =>
-      _loading ??= _load().catchError((Object error) {
-        _loading = null;
-        throw error;
-      });
+  static Future<QcfPageImages> load() {
+    final existing = _loading;
+    if (existing != null) return existing;
+    final loading = _load();
+    _loading = loading;
+    return loading;
+  }
 
   static Future<ui.Image?> _image(String asset) async {
     try {
@@ -259,9 +260,9 @@ class QcfPageRenderCache {
     QcfPageRenderKey key,
     Future<QcfPageRender?> Function() build,
   ) {
-    if (_closed) return Future<QcfPageRender?>.value();
+    if (_closed) return Future<QcfPageRender?>.syncValue(null);
     final hit = get(key);
-    if (hit != null) return Future<QcfPageRender?>.value(hit);
+    if (hit != null) return Future<QcfPageRender?>.syncValue(hit);
     final flying = _inflight[key];
     if (flying != null) return flying;
     final future = () async {
@@ -270,7 +271,7 @@ class QcfPageRenderCache {
         if (render != null) put(render);
         return render;
       } finally {
-        _inflight.remove(key);
+        _inflight.remove(key)?.ignore();
       }
     }();
     _inflight[key] = future;
@@ -744,7 +745,7 @@ void _paintTextLine(
   }
   final scale = rowWidth <= 0
       ? 1.0
-      : math.min(1.0, math.max(0, size.width) / rowWidth);
+      : math.min<double>(1, math.max(0, size.width) / rowWidth);
   var cursor = (size.width + rowWidth * scale) / 2;
   for (var i = 0; i < painters.length; i++) {
     final painter = painters[i];
@@ -754,9 +755,10 @@ void _paintTextLine(
     final left = cursor - pad - width;
     final top = centerY - height / 2;
     if (width > 0 && height > 0) {
-      canvas.save();
-      canvas.translate(left, top);
-      canvas.scale(scale);
+      canvas
+        ..save()
+        ..translate(left, top)
+        ..scale(scale);
       painter.paint(canvas, Offset.zero);
       canvas.restore();
     }
@@ -811,14 +813,13 @@ Rect _paintSurahHeader(
     textDirection: TextDirection.rtl,
     textScaler: TextScaler.noScaling,
     maxLines: 1,
-    softWrap: false,
   )..layout();
   final boxWidth =
       bandWidth *
       (SurahHeaderBand.cartoucheRight - SurahHeaderBand.cartoucheLeft);
   final boxHeight = bandHeight * 0.62;
-  final scale = math.min(
-    1.0,
+  final scale = math.min<double>(
+    1,
     math.min(
       boxWidth / math.max(1, painter.width),
       boxHeight / math.max(1, painter.height),
@@ -826,12 +827,13 @@ Rect _paintSurahHeader(
   );
   final drawWidth = painter.width * scale;
   final drawHeight = painter.height * scale;
-  canvas.save();
-  canvas.translate(
-    left + (bandWidth - drawWidth) / 2,
-    top + (bandHeight - drawHeight) / 2,
-  );
-  canvas.scale(scale);
+  canvas
+    ..save()
+    ..translate(
+      left + (bandWidth - drawWidth) / 2,
+      top + (bandHeight - drawHeight) / 2,
+    )
+    ..scale(scale);
   painter.paint(canvas, Offset.zero);
   canvas.restore();
   painter.dispose();

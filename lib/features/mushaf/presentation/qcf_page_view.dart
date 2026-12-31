@@ -155,20 +155,16 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
   void initState() {
     super.initState();
     widget.dragging?.addListener(_onDraggingChanged);
-    unawaited(
-      QcfPageImages.load().catchError(
-        (Object _) => const QcfPageImages.empty(),
-      ),
-    );
+    unawaited(QcfPageImages.load());
     _begin();
     widget.cursor?.addListener(_onCursor);
     _onCursor();
   }
 
   @override
-  void didUpdateWidget(covariant QcfPageView old) {
-    super.didUpdateWidget(old);
-    if (old.page != widget.page) {
+  void didUpdateWidget(covariant QcfPageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page) {
       _renderGeneration++;
       _pendingRenderKey = null;
       _renderDeferred = false;
@@ -178,14 +174,14 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
       _wordOffset = 0;
       _onCursor();
     }
-    if (old.cursor != widget.cursor) {
-      old.cursor?.removeListener(_onCursor);
+    if (oldWidget.cursor != widget.cursor) {
+      oldWidget.cursor?.removeListener(_onCursor);
       widget.cursor?.addListener(_onCursor);
       _offsetFor = null;
       _onCursor();
     }
-    if (old.dragging != widget.dragging) {
-      old.dragging?.removeListener(_onDraggingChanged);
+    if (oldWidget.dragging != widget.dragging) {
+      oldWidget.dragging?.removeListener(_onDraggingChanged);
       widget.dragging?.addListener(_onDraggingChanged);
     }
   }
@@ -344,7 +340,12 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
     }
   }
 
-  Widget _ready(BuildContext context, QcfPage page, ReaderTheme theme) {
+  Widget _ready(
+    BuildContext context,
+    QcfPage page,
+    ReaderTheme theme,
+    Set<String> bookmarked,
+  ) {
     final l10n = AppLocalizations.of(context);
     final localeName = Localizations.localeOf(context).toString();
     return LayoutBuilder(
@@ -375,6 +376,9 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
             wordOffset: _wordOffset,
             seed: widget.seed,
             captureKey: widget.captureKey,
+            bookmarkedAyahs: bookmarked,
+            onToggleBookmark: (locations) =>
+                unawaited(_toggleBookmark(locations)),
           );
         }
         _scheduleRender(
@@ -392,6 +396,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
   @override
   Widget build(BuildContext context) {
     final runtime = ref.watch(qcfRuntimeProvider).value;
+    final bookmarked = ref.watch(mushafAyahBookmarksProvider).toSet();
     final theme = resolveReaderTheme(
       ref.watch(readerThemeControllerProvider),
       Theme.of(context).brightness,
@@ -402,7 +407,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
     if (_future == null) _begin();
     final cached = runtime.data.pageIfLoaded(widget.page);
     if (cached != null && runtime.fonts.isLoaded(widget.page)) {
-      return _ready(context, cached, theme);
+      return _ready(context, cached, theme, bookmarked);
     }
     return FutureBuilder<_PageReady>(
       future: _future,
@@ -411,7 +416,7 @@ class _QcfPageViewState extends ConsumerState<QcfPageView> {
         if (ready == null || !ready.fontLoaded) {
           return _QcfPageLoading(slow: _slow, theme: theme);
         }
-        return _ready(context, ready.page, theme);
+        return _ready(context, ready.page, theme, bookmarked);
       },
     );
   }
@@ -645,9 +650,9 @@ class QcfPageBodyState extends State<QcfPageBody> {
   }
 
   @override
-  void didUpdateWidget(covariant QcfPageBody old) {
-    super.didUpdateWidget(old);
-    if (old.render != widget.render) {
+  void didUpdateWidget(covariant QcfPageBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.render != widget.render) {
       _widgetRender?.release();
       _widgetRender = null;
       final provided = widget.render;
@@ -656,8 +661,8 @@ class QcfPageBodyState extends State<QcfPageBody> {
         _widgetRender = provided;
       }
     }
-    if (!identical(old.page, widget.page) ||
-        old.page.page != widget.page.page) {
+    if (!identical(oldWidget.page, widget.page) ||
+        oldWidget.page.page != widget.page.page) {
       _selectionNotifier.value = null;
       _render = null;
       _rects = <Rect>[];
@@ -673,7 +678,7 @@ class QcfPageBodyState extends State<QcfPageBody> {
       _pendingSeed = widget.seed;
       return;
     }
-    if (widget.seed != null && !identical(widget.seed, old.seed)) {
+    if (widget.seed != null && !identical(widget.seed, oldWidget.seed)) {
       _pendingSeed = widget.seed;
       _applySeed(inBuild: true);
     }

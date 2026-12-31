@@ -390,7 +390,7 @@ void main() {
     expect(body.bottom - last, lessThan(slot * 1.5));
   });
 
-  testWidgets("the basmala is in the prepared drawing on its own line", (
+  testWidgets('the basmala is in the prepared drawing on its own line', (
     tester,
   ) async {
     await tester.pumpWidget(harness(pageOf(2)));
