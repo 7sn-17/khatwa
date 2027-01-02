@@ -3,21 +3,17 @@ import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
 import 'package:khatwa/core/time/clock_label.dart';
 import 'package:khatwa/core/time/gregorian_date.dart';
-import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/patch_diagnostics.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
-import 'package:khatwa/logic/providers/auth_provider.dart';
-import 'package:khatwa/logic/providers/verification_badge_provider.dart';
 import 'package:khatwa/ui/widgets/design/lu_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Local OTA diagnostics shown in Profile **only to the app owner** (the
-/// server's gold owner badge), so a silent rollback, a blacklisted patch or a
-/// missing patch file can be understood without guessing and never appears to
-/// ordinary members.
+/// Local OTA diagnostics, opened only through the hidden gesture on the
+/// version number in the About screen. It is never shown in Profile or any
+/// other visible surface.
 ///
 /// The important boot/recovery facts stay visible; engine details (catalog URL,
 /// strategy, last check, native message) expand on demand. Everything here
@@ -35,13 +31,6 @@ class _OtaDiagnosticsCardState extends ConsumerState<OtaDiagnosticsCard> {
 
   @override
   Widget build(BuildContext context) {
-    final ownerId = ref.watch(accountUserProvider)?.id;
-    final tiers = ownerId == null
-        ? null
-        : ref.watch(verificationBadgesProvider).value?[ownerId];
-    if (tiers == null || !tiers.contains(VerificationBadgeTier.gold)) {
-      return const SizedBox.shrink();
-    }
     final l10n = AppLocalizations.of(context);
     final t = KhatwaTokens.of(context);
     final patch = ref.watch(patchControllerProvider);

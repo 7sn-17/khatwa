@@ -145,13 +145,17 @@ patchability changes. `flutter_patcher` stays pinned exactly (`1.1.3`).
   `clearBlacklist()` resets bad/crash flags but keeps the accepted sequence
   high-water mark; a hard circuit-breaker rollback of the same sequence is
   therefore recoverable by a newer published sequence, while missing files and
-  transient failures are repaired in place. Profile → «حالة التحديثات»
-  (`OtaDiagnosticsCard`, shown only to the app owner's gold owner badge and
-  hidden from every other member) shows persisted boot reason/crash
-  count/message/time,
+  transient failures are repaired in place. The diagnostics card
+  (`OtaDiagnosticsCard`) is hidden from Profile and every visible surface for
+  every account; it opens only through the secret gesture: **five consecutive
+  long presses on the version number at the bottom of About within 6 seconds**
+  (reset window) push `OtaDiagnosticsScreen`. The About version footer shows the
+  ordinary current version only. Anyone taught the gesture can open the full
+  diagnostics; it shows persisted boot reason/crash count/message/time,
   staged-file presence, recovery reason/result/time, known/running/accepted
   seqs and expandable engine details. Tests: `patch_controller_test.dart`,
-  `patch_diagnostics_test.dart`, `patch_bootstrap_test.dart`.
+  `patch_diagnostics_test.dart`, `patch_bootstrap_test.dart`,
+  `ota_diagnostics_gate_test.dart`.
 - Catalogs read order: jsDelivr → Statically → raw.githubusercontent → GitHub
   Releases → Supabase (`app_catalogs`), free mirrors first because GitHub is
   blocked on some networks. CI purges jsDelivr on publish. Never mirror APK or

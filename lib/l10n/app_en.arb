@@ -620,6 +620,14 @@
   "createGroup": "إنشاء مجموعة",
   "creating": "جارٍ الإنشاء…",
   "currentVersion": "الإصدار الحالي",
+  "aboutVersion": "Version {version}",
+  "@aboutVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "daily": "يومي",
   "darkMode": "ليلي",
   "dayNight": "الوضع النهاري / الليلي",

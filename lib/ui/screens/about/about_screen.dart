@@ -1,6 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
+import 'package:khatwa/features/updates/application/installed_app.dart';
+import 'package:khatwa/features/updates/presentation/ota_diagnostics_gate.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/ui/widgets/hero_arc.dart';
 import 'package:khatwa/ui/widgets/navigation_and_feedback.dart';
@@ -344,6 +347,8 @@ class AboutScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              const _AboutVersionFooter(),
             ],
           ),
         ),
@@ -357,6 +362,42 @@ class AboutScreen extends StatelessWidget {
         ? AppConstants.privacyPolicyUrl(english: english)
         : AppConstants.termsOfUseUrl(english: english);
     await _openLink(url);
+  }
+}
+
+/// Ordinary version footer; its version number is also the hidden target for
+/// the diagnostics gesture (five consecutive long presses within six seconds).
+class _AboutVersionFooter extends ConsumerWidget {
+  const _AboutVersionFooter();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final version = ref.watch(installedVersionProvider).value;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = isDark ? KhatwaColors.darkMuted : KhatwaColors.lightMuted;
+    final label = version == null
+        ? l10n.currentVersion
+        : l10n.aboutVersion(version.toString());
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+      child: Center(
+        child: OtaDiagnosticsGate(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: muted,
+                fontFamily: AppTheme.fontFamily,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
