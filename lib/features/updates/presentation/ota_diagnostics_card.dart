@@ -35,10 +35,10 @@ class _OtaDiagnosticsCardState extends ConsumerState<OtaDiagnosticsCard> {
 
   @override
   Widget build(BuildContext context) {
-    final account = ref.watch(accountUserProvider);
-    final tiers = account == null
+    final ownerId = ref.watch(accountUserProvider)?.id;
+    final tiers = ownerId == null
         ? null
-        : ref.watch(verificationBadgesProvider).value?[account.id];
+        : ref.watch(verificationBadgesProvider).value?[ownerId];
     if (tiers == null || !tiers.contains(VerificationBadgeTier.gold)) {
       return const SizedBox.shrink();
     }

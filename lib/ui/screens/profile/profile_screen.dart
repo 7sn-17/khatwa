@@ -195,9 +195,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // One source for both (owner, 2026-12-13).
     final referral = ref.watch(referralStatsProvider).value;
     final hasRedeemed = referral?.hasRedeemed ?? false;
-    final badgeTiers = account?.id == null
+    final ownerId = account?.id;
+    final badgeTiers = ownerId == null
         ? null
-        : ref.watch(verificationBadgesProvider).value?[account!.id];
+        : ref.watch(verificationBadgesProvider).value?[ownerId];
     final isOwner =
         badgeTiers != null && badgeTiers.contains(VerificationBadgeTier.gold);
     var streak = 0;
