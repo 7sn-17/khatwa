@@ -175,10 +175,28 @@ come and go; closing the client under an in-flight request is what produced
 
 - **Automatic rollback.** The native engine verifies the whole file (host
   fingerprint, payload SHA-256, Ed25519 signature, sequence) and installs it
-  atomically. If the patched build fails to start, the patch is turned off and
-  blacklisted and the built-in code runs again (`maxCrashCount: 1`, plus an
-  immediate trip if the patch's own code throws). The app never needs to be
-  reinstalled.
+  atomically. If the patched build fails to start repeatedly, the patch is
+  turned off and blacklisted and the built-in code runs again. Khatwa raises
+  `maxCrashCount` to **3** (from flutter_patcher's default 1) and shortens
+  `verifyAfter` to **5s**, so a single transient failed start (a process kill
+  before the first frame, one startup error, or a missing patch file) never
+  permanently blacklists a healthy patch; a genuinely broken patch still trips
+  after three consecutive failures. A Dart error once the patch's own code
+  started still quarantines immediately.
+- **Silent recovery (2027-01-02).** On every cold start `PatchController.boot`
+  records the native boot status/message/crashCount/recordedAt and whether the
+  staged `.fptc` exists. If the patch rolled back, was blacklisted, is missing,
+  or its staged file disappeared, the **same** cold start bypasses the
+  cold-start floor/cooldown and runs a completely silent recovery: no progress
+  strip, no toast, no dialog, no notification and no pending «ما الجديد»
+  announcement. It clears the local blacklist when needed, reuses the staged
+  file if present (otherwise re-downloads the latest cumulative catalog patch),
+  and applies it for the next start. With `maxCrashCount: 3`, a missing native
+  patch file leaves the active candidate in place long enough to reapply the
+  same sequence in place. flutter_patcher's `clearBlacklist()` keeps the
+  accepted-sequence high-water mark, so a hard circuit-breaker rollback of the
+  same sequence needs a newer published sequence (which old and new bases both
+  accept and recovery checks immediately).
 - **Signed.** The host is built trusting one Ed25519 key; a device installs only
   files signed by it, so the download channel need not be trusted.
 - **Fail-soft everywhere.** OTA never blocks a screen, never throws to the UI,
@@ -241,15 +259,39 @@ flashes on a resume — but a **manual** check (and its failure) always shows.
 
 ## Visibility: the Profile updater card
 
-`Profile → التحديثات` has a **"فحص التحديثات"** button and an expandable status
-card, built so a silent failure can never hide:
+`Profile → التحديثات` has a **"فحص التحديثات"** button and a persisted
+diagnostics card (`OtaDiagnosticsCard`, «حالة التحديثات»), built so a silent
+failure can never hide. The diagnostics card is rendered **only for the app
+owner** (the server's gold owner badge) and is hidden from every other member;
+ordinary members never see boot or recovery diagnostics anywhere in the app.
 
 - the button runs the release check **and** the OTA check immediately, bypassing
   every cooldown, then reports both outcomes in a snackbar;
-- the card shows the installed build, the catalog URL, the last check time and
-  its result, the host strategy and signing flag, the engine availability, the
-  running patch `seq`, the accepted `seq`, the last boot status and the last
-  install result.
+- the card shows the installed build, the last known/running/accepted patch
+  `seq`, the latest boot status and classified reason (`healthy`, `noPatch`,
+  `missingPatch`, `missingFile`, `circuitBreaker`, `bootFailed`, `hookFailed`,
+  `versionMismatch`, `unknown`), failed-boot count, whether the staged `.fptc`
+  is present, the automatic recovery reason/result/time, and — expanded — the
+  catalog URL, engine availability, strategy/signing, last check/next check,
+  last result, native boot message and recorded time. Everything is persisted
+  in `patch_diagnostic_v1` so it survives a restart.
+
+### Patch storage
+
+- `flutter_patcher` keeps the active candidate's files in Android internal
+  `filesDir/flutter_patcher_<strategy>` and its state (active candidate,
+  accepted-sequence high-water mark, crash counters, local blacklist) in
+  `shared_prefs/flutter_patcher_<strategy>.xml`.
+- Khatwa's downloaded `.fptc` lives in app-support `ota/` (not cache), so
+  Android's «مسح التخزين المؤقت» does not remove it and low storage does not
+  normally delete app-private files. «مسح بيانات التطبيق» or reinstalling wipes
+  everything (including the blacklist/high-water mark), which is why it
+  appeared to fix the device.
+- If the staged `.fptc` disappears, the next boot detects `missingFile` and
+  silently downloads it again; if the native patch file disappears, the boot
+  report is `soBootFailed`/`bytecodeBootFailed` and recovery reapplies the
+  staged file (or re-downloads it) while the active candidate is still present
+  thanks to the raised crash threshold.
 
 ### Scheduling
 
@@ -733,8 +775,12 @@ baseline, so patching works again from that build onward.
   64 MB interface cap (see "Why the `so` strategy" above). Build with
   `--strategy so`.
 - **A patch trips the circuit breaker.** `lastBootDiagnostic.status` is
-  `droppedCircuitBreaker`; withdraw the patch (or publish a fixed one, which gets
-  a higher sequence). The blacklist is per device, so a fixed patch installs.
+  `droppedCircuitBreaker`; the app clears the local blacklist and runs a silent
+  recovery check on the same cold start. A missing file or transient failure is
+  repaired in place; if the same sequence genuinely crashed three times, native
+  flutter_patcher keeps its accepted-sequence high-water mark, so publish a
+  fixed patch with a higher sequence (withdrawn/broken patches should not be
+  re-run). The diagnostics card shows the persisted boot/recovery reason.
 
 The gate itself lives in **`tool/check_ota_gate.sh`**, so the release job and the
 self-test run the same code — a rule you cannot demonstrate is a rule you are only

@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:khatwa/features/updates/application/patch_diagnostics.dart';
 import 'package:khatwa/features/updates/domain/update_failure.dart';
 
 part 'patch_state.freezed.dart';
@@ -74,12 +75,46 @@ abstract class PatchState with _$PatchState {
     String? bootStatus,
     bool? bootHealthy,
 
+    /// The native engine's developer message for the latest boot.
+    String? bootMessage,
+
+    /// Consecutive failed starts counted by the native engine.
+    int? bootCrashCount,
+
+    /// When the native engine recorded the latest boot decision.
+    DateTime? bootRecordedAt,
+
+    /// Classified reason for the latest boot (persisted across launches).
+    PatchBootReason? bootReason,
+
+    /// The last patch sequence known to have been installed/run.
+    int? lastKnownSeq,
+
+    /// Whether the staged `.fptc` file was present (null when unknown).
+    bool? patchFilePresent,
+
+    /// Why the last silent recovery was requested.
+    PatchBootReason? lastRecoveryReason,
+
+    /// When the last silent recovery was attempted.
+    DateTime? lastRecoveryAt,
+
+    /// Outcome code of the last recovery attempt.
+    String? lastRecoveryResult,
+
+    /// Whether the last recovery attempt installed a patch.
+    bool? lastRecoverySucceeded,
+
     /// The engine's reply to the last install attempt.
     String? applyResult,
 
     /// True when the last check was requested by the user (the banner shows
     /// progress and failures instead of staying quiet).
     @Default(false) bool forced,
+
+    /// True for an automatic recovery check: it runs in the background with no
+    /// banner, toast or dialog.
+    @Default(false) bool silent,
   }) = _PatchState;
 
   const PatchState._();
@@ -95,10 +130,12 @@ abstract class PatchState with _$PatchState {
   /// running / failed (so a tap always gives feedback). A quiet background
   /// check is deliberately excluded so the strip never flashes on a resume.
   bool get shouldShowBanner =>
-      phase == PatchPhase.downloading ||
-      phase == PatchPhase.applying ||
-      phase == PatchPhase.pendingRestart ||
-      (forced && (phase == PatchPhase.checking || phase == PatchPhase.failed));
+      !silent &&
+      (phase == PatchPhase.downloading ||
+          phase == PatchPhase.applying ||
+          phase == PatchPhase.pendingRestart ||
+          (forced &&
+              (phase == PatchPhase.checking || phase == PatchPhase.failed)));
 
   /// Whether a downloaded patch is waiting for a restart.
   bool get pendingRestart => phase == PatchPhase.pendingRestart;

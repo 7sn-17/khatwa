@@ -117,6 +117,41 @@ patchability changes. `flutter_patcher` stays pinned exactly (`1.1.3`).
   session and ≤1/60min; OTA catalog ≤1/resume and ≥30min apart, cold start
   skips if run within 5min + per-process jitter; conditional `If-None-Match`
   requests; shared long-lived `http.Client` never closed by providers.
+- **OTA crash protection & silent recovery (2027-01-02):** `PatchBootstrap`
+  initializes `flutter_patcher` with `maxCrashCount: 3` (native default 1
+  blacklisted a healthy patch after one transient failed start / process kill
+  / missing file) and `verifyAfter: 5s`; `main.dart` installs its
+  `FlutterError.onError` before init so the plugin wraps it. On every boot
+  `PatchController` records the native boot status/message/crashCount/recordedAt
+  plus the staged-file presence in persisted `patch_diagnostic_v1` and
+  `PatchState`; `classifyPatchBoot` explains `healthy` / `noPatch` /
+  `missingPatch` / `missingFile` / `circuitBreaker` / `bootFailed` /
+  `hookFailed` / `versionMismatch` / `unknown`. Any unhealthy/missing known
+  patch (or a missing staged `.fptc`) sets `_recoveryPending`, and the same
+  cold start (and resume) bypasses the cold-start floor/cooldown and runs a
+  **completely silent** recovery check: no banner (`PatchState.silent` removes
+  `shouldShowBanner`), no toast/dialog/notification, no pending announcement.
+  Recovery clears the local blacklist when the boot reason is circuit breaker
+  (or on a `blacklisted` apply result), reuses the staged `.fptc` when it still
+  matches size, otherwise re-downloads it, and reapplies the catalog's latest
+  cumulative patch for this build (including a sequence already accepted while
+  the native active candidate still exists, repairing missing native files).
+  Native `flutter_patcher` stores the active patch in internal
+  `filesDir/flutter_patcher_<strategy>` and state/blacklist/high-water in
+  `shared_prefs/flutter_patcher_<strategy>.xml`; Android "clear cache" does not
+  remove them, "clear data"/reinstall does, and low storage does not normally
+  delete app-private files. The staged `.fptc` lives in app-support `ota/`
+  (not cache); a missing staged file is detected on boot and restored. Native
+  `clearBlacklist()` resets bad/crash flags but keeps the accepted sequence
+  high-water mark; a hard circuit-breaker rollback of the same sequence is
+  therefore recoverable by a newer published sequence, while missing files and
+  transient failures are repaired in place. Profile → «حالة التحديثات»
+  (`OtaDiagnosticsCard`, shown only to the app owner's gold owner badge and
+  hidden from every other member) shows persisted boot reason/crash
+  count/message/time,
+  staged-file presence, recovery reason/result/time, known/running/accepted
+  seqs and expandable engine details. Tests: `patch_controller_test.dart`,
+  `patch_diagnostics_test.dart`, `patch_bootstrap_test.dart`.
 - Catalogs read order: jsDelivr → Statically → raw.githubusercontent → GitHub
   Releases → Supabase (`app_catalogs`), free mirrors first because GitHub is
   blocked on some networks. CI purges jsDelivr on publish. Never mirror APK or

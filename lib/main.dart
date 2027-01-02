@@ -19,6 +19,14 @@ void main() {
       () async {
         WidgetsFlutterBinding.ensureInitialized();
 
+        // Install the app's error handler before arming OTA crash protection,
+        // so flutter_patcher wraps it and can still report boot-phase errors
+        // without losing the app's own logging.
+        FlutterError.onError = (details) {
+          FlutterError.presentError(details);
+          debugPrint('FlutterError: ${details.exceptionAsString()}');
+        };
+
         // Arm OTA crash protection before the first frame. Best-effort: a
         // failure here never delays or blocks launch (see PatchBootstrap).
         await PatchBootstrap.initialize();
@@ -31,11 +39,6 @@ void main() {
         } on Object catch (error) {
           debugPrint('Media session unavailable: $error');
         }
-
-        FlutterError.onError = (details) {
-          FlutterError.presentError(details);
-          debugPrint('FlutterError: ${details.exceptionAsString()}');
-        };
 
         // A failed build must show the message, not a grey or frozen frame.
         ErrorWidget.builder = (details) =>
