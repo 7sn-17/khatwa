@@ -261,9 +261,12 @@ flashes on a resume — but a **manual** check (and its failure) always shows.
 
 `Profile → التحديثات` has a **"فحص التحديثات"** button and a persisted
 diagnostics card (`OtaDiagnosticsCard`, «حالة التحديثات»), built so a silent
-failure can never hide. The diagnostics card is rendered **only for the app
-owner** (the server's gold owner badge) and is hidden from every other member;
-ordinary members never see boot or recovery diagnostics anywhere in the app.
+failure can never hide. The card is **not shown in Profile or any visible
+surface for any account**. It opens only through the hidden gesture: **five
+consecutive long presses on the version number at the bottom of About within 6
+seconds** (the About footer otherwise just shows the ordinary version). Anyone
+taught the gesture can open the full diagnostics screen; ordinary users never
+see boot or recovery diagnostics anywhere in the app.
 
 - the button runs the release check **and** the OTA check immediately, bypassing
   every cooldown, then reports both outcomes in a snackbar;
