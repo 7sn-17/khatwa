@@ -11,16 +11,29 @@ import 'package:flutter_patcher/flutter_patcher.dart';
 class PatchBootstrap {
   PatchBootstrap._();
 
-  /// Arms crash protection.
+  /// Consecutive failed starts tolerated before the native engine turns a
+  /// patch off and blacklists it.
   ///
-  /// The default `maxCrashCount` (1) turns a patch off after a single failed
-  /// start, so a broken patch costs the user one bad launch at most; a Dart
-  /// error thrown once the patch's code has run turns it off immediately
-  /// whatever this value is. A successful start resets the counter.
+  /// `flutter_patcher` defaults to 1 (fail-fast), so one transient failed start
+  /// — Android reclaiming/killing the process before the first frame on older
+  /// Android versions, a single startup error, or a missing patch file — used
+  /// to permanently blacklist a healthy patch. Three lets a healthy patch retry
+  /// and lets the recovery path repair the same sequence, while a genuinely
+  /// broken patch still trips the breaker quickly.
+  static const int maxCrashCount = 3;
+
+  /// How long after the first frame an uncaught Dart error still counts as a
+  /// failed start. Kept short so a later, unrelated runtime error never rolls
+  /// back a working patch.
+  static const Duration verifyAfter = Duration(seconds: 5);
+
+  /// Arms crash protection.
   static Future<void> initialize() async {
     try {
-      await FlutterPatcher.init(verifyAfter: const Duration(seconds: 8))
-          .timeout(const Duration(seconds: 5));
+      await FlutterPatcher.init(
+        maxCrashCount: maxCrashCount,
+        verifyAfter: verifyAfter,
+      ).timeout(const Duration(seconds: 5));
     } on Object catch (error) {
       // OTA is optional; a failure here must never delay or block launch.
       debugPrint('flutter_patcher init skipped: $error');

@@ -28,6 +28,8 @@ class PatchBootReport {
     this.healthy = true,
     this.status = 'noPatch',
     this.message,
+    this.crashCount,
+    this.recordedAt,
   });
 
   /// The `seq` of the patch this start is running, or null when none.
@@ -41,6 +43,13 @@ class PatchBootReport {
 
   /// A developer-facing description.
   final String? message;
+
+  /// Consecutive failed starts counted for the patch, when the engine reports
+  /// one (`soBootFailed`, `bytecodeBootFailed`, `droppedCircuitBreaker`).
+  final int? crashCount;
+
+  /// When the native engine recorded this boot decision.
+  final DateTime? recordedAt;
 }
 
 /// What the host says about this install: the build it targets and how it
@@ -87,6 +96,12 @@ abstract interface class PatchEngine {
 
   /// Removes the installed patch (the next cold start runs the built-in code).
   Future<void> rollback();
+
+  /// Clears this device's local patch blacklist and failure counters.
+  ///
+  /// Used by the silent recovery path after a circuit-breaker rollback so the
+  /// next install attempt is not rejected as blacklisted.
+  Future<void> clearBlacklist();
 }
 
 /// The real engine, backed by `flutter_patcher`.
@@ -148,6 +163,8 @@ class FlutterPatcherEngine implements PatchEngine {
         healthy: diagnostic.isHealthy,
         status: diagnostic.status.name,
         message: diagnostic.message,
+        crashCount: diagnostic.crashCount,
+        recordedAt: diagnostic.recordedAt,
       );
     } on Object catch (error) {
       _log('lastBoot', error);
@@ -161,6 +178,15 @@ class FlutterPatcherEngine implements PatchEngine {
       await FlutterPatcher.rollback();
     } on Object catch (error) {
       _log('rollback', error);
+    }
+  }
+
+  @override
+  Future<void> clearBlacklist() async {
+    try {
+      await FlutterPatcher.clearBlacklist();
+    } on Object catch (error) {
+      _log('clearBlacklist', error);
     }
   }
 

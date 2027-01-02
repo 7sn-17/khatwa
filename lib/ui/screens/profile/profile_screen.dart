@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:khatwa/core/constants/app_constants.dart';
 import 'package:khatwa/core/theme/app_theme.dart';
 import 'package:khatwa/core/theme/design_tokens.dart';
+import 'package:khatwa/data/models/verification_badge.dart';
 import 'package:khatwa/features/mushaf/application/mushaf_providers.dart';
 import 'package:khatwa/features/mushaf/application/qcf_providers.dart';
 import 'package:khatwa/features/mushaf/data/qcf_downloader.dart';
@@ -14,6 +15,7 @@ import 'package:khatwa/features/updates/application/check_everything.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
+import 'package:khatwa/features/updates/presentation/ota_diagnostics_card.dart';
 import 'package:khatwa/l10n/app_localizations.dart';
 import 'package:khatwa/logic/providers/app_admin_provider.dart';
 import 'package:khatwa/logic/providers/auth_provider.dart';
@@ -26,6 +28,7 @@ import 'package:khatwa/logic/providers/points_provider.dart';
 import 'package:khatwa/logic/providers/profile_controller.dart';
 import 'package:khatwa/logic/providers/referral_provider.dart';
 import 'package:khatwa/logic/providers/selected_group_provider.dart';
+import 'package:khatwa/logic/providers/verification_badge_provider.dart';
 import 'package:khatwa/ui/screens/about/about_screen.dart';
 import 'package:khatwa/ui/screens/app_admin/admin_dashboard_screen.dart';
 import 'package:khatwa/ui/screens/group/group_screen.dart';
@@ -192,6 +195,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // One source for both (owner, 2026-12-13).
     final referral = ref.watch(referralStatsProvider).value;
     final hasRedeemed = referral?.hasRedeemed ?? false;
+    final badgeTiers = account?.id == null
+        ? null
+        : ref.watch(verificationBadgesProvider).value?[account!.id];
+    final isOwner =
+        badgeTiers != null && badgeTiers.contains(VerificationBadgeTier.gold);
     var streak = 0;
     var streakFrozen = false;
     if (current != null) {
@@ -391,6 +399,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ],
                 ),
+                if (isOwner) ...<Widget>[
+                  const SizedBox(height: 8),
+                  const OtaDiagnosticsCard(),
+                ],
                 _SectionLabel(label: l10n.accountSection),
                 _RowsCard(
                   cardColor: card,

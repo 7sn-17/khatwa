@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:khatwa/core/storage/shared_preferences_provider.dart';
 import 'package:khatwa/features/updates/application/installed_app.dart';
 import 'package:khatwa/features/updates/application/patch_controller.dart';
+import 'package:khatwa/features/updates/application/patch_diagnostics.dart';
 import 'package:khatwa/features/updates/application/patch_engine.dart';
 import 'package:khatwa/features/updates/application/patch_state.dart';
 import 'package:khatwa/features/updates/application/update_controller.dart';
@@ -22,16 +23,22 @@ class _FakeEngine implements PatchEngine {
     this.available = true,
     this.boot = const PatchBootReport(),
     this.applyOk = true,
+    this.applyError,
+    this.rejectBlacklistedUntilCleared = false,
     this.targetInfo = const PatchTargetInfo(),
   });
 
   final bool available;
-  final PatchBootReport boot;
+  PatchBootReport boot;
   final bool applyOk;
+  final String? applyError;
+  final bool rejectBlacklistedUntilCleared;
   final PatchTargetInfo targetInfo;
 
   String? appliedPath;
   int installs = 0;
+  int clearBlacklistCalls = 0;
+  int rollbackCalls = 0;
 
   /// How many times the controller asked the engine whether this build can be
   /// patched at all. A 32-bit device must never get this far.
@@ -50,9 +57,16 @@ class _FakeEngine implements PatchEngine {
   Future<PatchApplyOutcome> applyFile(String path) async {
     installs++;
     appliedPath = path;
+    if (rejectBlacklistedUntilCleared && clearBlacklistCalls == 0) {
+      return const PatchApplyOutcome(
+        ok: false,
+        error: 'blacklisted',
+        message: 'blacklisted',
+      );
+    }
     return PatchApplyOutcome(
       ok: applyOk,
-      error: applyOk ? null : 'signatureInvalid',
+      error: applyOk ? null : (applyError ?? 'signatureInvalid'),
     );
   }
 
@@ -60,7 +74,14 @@ class _FakeEngine implements PatchEngine {
   Future<PatchBootReport> lastBoot() async => boot;
 
   @override
-  Future<void> rollback() async {}
+  Future<void> rollback() async {
+    rollbackCalls++;
+  }
+
+  @override
+  Future<void> clearBlacklist() async {
+    clearBlacklistCalls++;
+  }
 }
 
 void main() {
@@ -130,13 +151,21 @@ void main() {
   }
 
   Future<
-    ({ProviderContainer container, _FakeEngine engine, SharedPreferences prefs})
+    ({
+      ProviderContainer container,
+      _FakeEngine engine,
+      SharedPreferences prefs,
+      Directory directory,
+    })
   >
   mount({
     int seq = 900,
     int acceptedSeq = 0,
     bool available = true,
     bool applyOk = true,
+    String? applyError,
+    bool rejectBlacklistedUntilCleared = false,
+    PatchBootReport boot = const PatchBootReport(),
     Map<String, Object> prefs = const <String, Object>{},
     http.Client? client,
     AndroidAbi abi = AndroidAbi.arm64,
@@ -147,6 +176,9 @@ void main() {
     final engine = _FakeEngine(
       available: available,
       applyOk: applyOk,
+      applyError: applyError,
+      rejectBlacklistedUntilCleared: rejectBlacklistedUntilCleared,
+      boot: boot,
       targetInfo: PatchTargetInfo(
         strategy: 'so',
         signed: true,
@@ -162,7 +194,12 @@ void main() {
     );
     final sub = container.listen(patchControllerProvider, (p, n) {});
     addTearDown(sub.close);
-    return (container: container, engine: engine, prefs: sharedPrefs);
+    return (
+      container: container,
+      engine: engine,
+      prefs: sharedPrefs,
+      directory: dir,
+    );
   }
 
   test(
@@ -506,5 +543,173 @@ void main() {
 
     expect(await controller.boot(), isNull);
     expect(prefs.getInt(PatchController.pendingSeqKey), isNull);
+  });
+
+  test(
+    'a circuit-breaker rollback recovers silently on the same cold start',
+    () async {
+      final mounted = await mount(
+        acceptedSeq: 900,
+        rejectBlacklistedUntilCleared: true,
+        boot: PatchBootReport(
+          status: 'droppedCircuitBreaker',
+          patchSeq: 900,
+          healthy: false,
+          crashCount: 3,
+          recordedAt: DateTime(2026, 12, 31, 20),
+        ),
+        prefs: <String, Object>{
+          PatchController.launchedKey: true,
+          PatchController.pendingSeqKey: 900,
+          PatchController.lastKnownSeqKey: 900,
+          PatchController.lastCheckKey: DateTime.now().millisecondsSinceEpoch,
+        },
+      );
+      final controller = mounted.container.read(
+        patchControllerProvider.notifier,
+      );
+
+      expect(await controller.boot(), isNull);
+      expect(mounted.engine.clearBlacklistCalls, 0);
+      await controller.checkOnStart();
+
+      final state = mounted.container.read(patchControllerProvider);
+      expect(mounted.engine.clearBlacklistCalls, greaterThanOrEqualTo(1));
+      expect(mounted.engine.installs, 1);
+      expect(mounted.engine.rollbackCalls, 0);
+      expect(state.silent, isTrue);
+      expect(state.shouldShowBanner, isFalse);
+      expect(state.lastRecoverySucceeded, isTrue);
+      expect(state.lastRecoveryReason, PatchBootReason.circuitBreaker);
+      expect(state.bootCrashCount, 3);
+      expect(mounted.prefs.getInt(PatchController.pendingSeqKey), isNull);
+      expect(mounted.prefs.getInt(PatchController.lastKnownSeqKey), 900);
+      final diag = jsonDecode(
+        mounted.prefs.getString(PatchController.diagnosticKey)!,
+      ) as Map<String, dynamic>;
+      expect(diag['bootReason'], 'circuitBreaker');
+      expect(diag['recoverySucceeded'], isTrue);
+      expect(diag['recoveryResult'], 'installed:900');
+    },
+  );
+
+  test(
+    'a deleted staged patch file is detected and downloaded again on boot',
+    () async {
+      final mounted = await mount(
+        boot: const PatchBootReport(
+          status: 'patched',
+          patchSeq: 900,
+          healthy: true,
+        ),
+        prefs: <String, Object>{
+          PatchController.launchedKey: true,
+          PatchController.lastKnownSeqKey: 900,
+          PatchController.installedFileNameKey: '18-arm64-v8a.fptc',
+          PatchController.lastCheckKey: DateTime.now().millisecondsSinceEpoch,
+        },
+      );
+      final controller = mounted.container.read(
+        patchControllerProvider.notifier,
+      );
+      expect(
+        File('${mounted.directory.path}/18-arm64-v8a.fptc').existsSync(),
+        isFalse,
+      );
+
+      await controller.boot();
+      final afterBoot = mounted.container.read(patchControllerProvider);
+      expect(afterBoot.bootReason, PatchBootReason.missingFile);
+      expect(afterBoot.patchFilePresent, isFalse);
+
+      await controller.checkOnStart();
+      final state = mounted.container.read(patchControllerProvider);
+      expect(mounted.engine.installs, 1);
+      expect(state.lastRecoverySucceeded, isTrue);
+      expect(state.silent, isTrue);
+      expect(state.shouldShowBanner, isFalse);
+      expect(
+        File('${mounted.directory.path}/18-arm64-v8a.fptc').existsSync(),
+        isTrue,
+      );
+      expect(
+        File('${mounted.directory.path}/18-arm64-v8a.fptc').lengthSync(),
+        patchBytes.length,
+      );
+    },
+  );
+
+  test(
+    'one failed start retries the same patch instead of blacklisting it',
+    () async {
+      final mounted = await mount(
+        boot: const PatchBootReport(
+          status: 'soBootFailed',
+          patchSeq: 900,
+          healthy: false,
+          crashCount: 1,
+        ),
+        prefs: <String, Object>{
+          PatchController.launchedKey: true,
+          PatchController.pendingSeqKey: 900,
+          PatchController.lastKnownSeqKey: 900,
+          PatchController.installedFileNameKey: '18-arm64-v8a.fptc',
+          PatchController.lastCheckKey: DateTime.now().millisecondsSinceEpoch,
+        },
+      );
+      final staged = File('${mounted.directory.path}/18-arm64-v8a.fptc');
+      await staged.writeAsBytes(patchBytes);
+      final controller = mounted.container.read(
+        patchControllerProvider.notifier,
+      );
+
+      expect(await controller.boot(), isNull);
+      final afterBoot = mounted.container.read(patchControllerProvider);
+      expect(afterBoot.bootReason, PatchBootReason.bootFailed);
+      expect(afterBoot.bootCrashCount, 1);
+      expect(mounted.prefs.getInt(PatchController.pendingSeqKey), isNull);
+
+      await controller.checkOnStart();
+      final state = mounted.container.read(patchControllerProvider);
+      expect(mounted.engine.clearBlacklistCalls, 0);
+      expect(mounted.engine.installs, 1);
+      expect(state.lastRecoverySucceeded, isTrue);
+      expect(state.silent, isTrue);
+      expect(state.shouldShowBanner, isFalse);
+      expect(mounted.prefs.getInt(PatchController.lastKnownSeqKey), 900);
+    },
+  );
+
+  test(
+    'a missing native patch with a healthy boot still recovers silently',
+    () async {
+      final mounted = await mount(
+        boot: const PatchBootReport(
+          status: 'patched',
+          patchSeq: 900,
+          healthy: true,
+        ),
+        prefs: <String, Object>{
+          PatchController.launchedKey: true,
+          PatchController.lastKnownSeqKey: 900,
+          PatchController.installedFileNameKey: '18-arm64-v8a.fptc',
+        },
+      );
+      final controller = mounted.container.read(
+        patchControllerProvider.notifier,
+      );
+      await controller.boot();
+      final afterBoot = mounted.container.read(patchControllerProvider);
+      expect(afterBoot.bootReason, PatchBootReason.missingFile);
+      expect(afterBoot.lastRecoveryReason, PatchBootReason.missingFile);
+    },
+  );
+
+  test('normal background patch install is not marked silent', () async {
+    final mounted = await mount();
+    await mounted.container.read(patchControllerProvider.notifier).checkNow();
+    final state = mounted.container.read(patchControllerProvider);
+    expect(state.silent, isFalse);
+    expect(state.shouldShowBanner, isTrue);
   });
 }
