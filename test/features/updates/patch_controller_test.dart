@@ -597,11 +597,7 @@ void main() {
     'a deleted staged patch file is detected and downloaded again on boot',
     () async {
       final mounted = await mount(
-        boot: const PatchBootReport(
-          status: 'patched',
-          patchSeq: 900,
-          healthy: true,
-        ),
+        boot: const PatchBootReport(status: 'patched', patchSeq: 900),
         prefs: <String, Object>{
           PatchController.launchedKey: true,
           PatchController.lastKnownSeqKey: 900,
@@ -684,11 +680,7 @@ void main() {
     'a missing native patch with a healthy boot still recovers silently',
     () async {
       final mounted = await mount(
-        boot: const PatchBootReport(
-          status: 'patched',
-          patchSeq: 900,
-          healthy: true,
-        ),
+        boot: const PatchBootReport(status: 'patched', patchSeq: 900),
         prefs: <String, Object>{
           PatchController.launchedKey: true,
           PatchController.lastKnownSeqKey: 900,

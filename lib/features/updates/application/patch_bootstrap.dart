@@ -30,10 +30,10 @@ class PatchBootstrap {
   /// Arms crash protection.
   static Future<void> initialize() async {
     try {
-      await FlutterPatcher.init(
-        maxCrashCount: maxCrashCount,
-        verifyAfter: verifyAfter,
-      ).timeout(const Duration(seconds: 5));
+      // flutter_patcher's default verifyAfter is already 5 seconds; keep
+      // [verifyAfter] documented above and pass only the raised crash limit.
+      await FlutterPatcher.init(maxCrashCount: maxCrashCount)
+          .timeout(const Duration(seconds: 5));
     } on Object catch (error) {
       // OTA is optional; a failure here must never delay or block launch.
       debugPrint('flutter_patcher init skipped: $error');

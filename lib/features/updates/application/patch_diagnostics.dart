@@ -103,6 +103,39 @@ class PatchDiagnostic {
     this.recoverySucceeded,
   });
 
+  /// Parses the persisted map; malformed values become null instead of
+  /// breaking startup diagnostics.
+  factory PatchDiagnostic.fromJson(Map<String, Object?> json) {
+    T? asT<T>(Object? value) => value is T ? value : null;
+    DateTime? time(Object? value) =>
+        value is int ? DateTime.fromMillisecondsSinceEpoch(value) : null;
+    PatchBootReason? reason(Object? value) {
+      if (value is! String) return null;
+      for (final candidate in PatchBootReason.values) {
+        if (candidate.name == value) return candidate;
+      }
+      return null;
+    }
+
+    return PatchDiagnostic(
+      bootStatus: asT<String>(json['bootStatus']),
+      bootHealthy: asT<bool>(json['bootHealthy']),
+      bootPatchSeq: asT<int>(json['bootPatchSeq']),
+      bootMessage: asT<String>(json['bootMessage']),
+      bootCrashCount: asT<int>(json['bootCrashCount']),
+      bootRecordedAt: time(json['bootRecordedAt']),
+      bootReason: reason(json['bootReason']),
+      stagedFilePresent: asT<bool>(json['stagedFilePresent']),
+      bootSeenAt: time(json['bootSeenAt']),
+      lastKnownSeq: asT<int>(json['lastKnownSeq']),
+      recoveryPending: json['recoveryPending'] == true,
+      recoveryReason: reason(json['recoveryReason']),
+      recoveryAt: time(json['recoveryAt']),
+      recoveryResult: asT<String>(json['recoveryResult']),
+      recoverySucceeded: asT<bool>(json['recoverySucceeded']),
+    );
+  }
+
   /// Native boot status name (`patched`, `droppedCircuitBreaker`, …).
   final String? bootStatus;
 
@@ -202,37 +235,4 @@ class PatchDiagnostic {
     if (recoveryResult != null) 'recoveryResult': recoveryResult,
     if (recoverySucceeded != null) 'recoverySucceeded': recoverySucceeded,
   };
-
-  /// Parses the persisted map; malformed values become null instead of
-  /// breaking startup diagnostics.
-  factory PatchDiagnostic.fromJson(Map<String, Object?> json) {
-    T? asT<T>(Object? value) => value is T ? value : null;
-    DateTime? time(Object? value) =>
-        value is int ? DateTime.fromMillisecondsSinceEpoch(value) : null;
-    PatchBootReason? reason(Object? value) {
-      if (value is! String) return null;
-      for (final candidate in PatchBootReason.values) {
-        if (candidate.name == value) return candidate;
-      }
-      return null;
-    }
-
-    return PatchDiagnostic(
-      bootStatus: asT<String>(json['bootStatus']),
-      bootHealthy: asT<bool>(json['bootHealthy']),
-      bootPatchSeq: asT<int>(json['bootPatchSeq']),
-      bootMessage: asT<String>(json['bootMessage']),
-      bootCrashCount: asT<int>(json['bootCrashCount']),
-      bootRecordedAt: time(json['bootRecordedAt']),
-      bootReason: reason(json['bootReason']),
-      stagedFilePresent: asT<bool>(json['stagedFilePresent']),
-      bootSeenAt: time(json['bootSeenAt']),
-      lastKnownSeq: asT<int>(json['lastKnownSeq']),
-      recoveryPending: json['recoveryPending'] == true,
-      recoveryReason: reason(json['recoveryReason']),
-      recoveryAt: time(json['recoveryAt']),
-      recoveryResult: asT<String>(json['recoveryResult']),
-      recoverySucceeded: asT<bool>(json['recoverySucceeded']),
-    );
-  }
 }

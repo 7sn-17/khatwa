@@ -45,7 +45,7 @@ void main() {
       );
       expect(
         classifyPatchBoot(
-          boot: const PatchBootReport(status: 'noPatch'),
+          boot: const PatchBootReport(),
           lastKnownSeq: 900,
           hadPending: false,
           stagedFilePresent: null,
@@ -54,7 +54,7 @@ void main() {
       );
       expect(
         classifyPatchBoot(
-          boot: const PatchBootReport(status: 'noPatch'),
+          boot: const PatchBootReport(),
           lastKnownSeq: 0,
           hadPending: false,
           stagedFilePresent: null,
